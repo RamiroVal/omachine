@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "rami.game-mode",
+  "name": "Game Mode",
+  "version": "0.2.0",
+  "author": "rami",
+  "license": "MIT",
+  "description": "Modo consola de Omarchy: biblioteca de juegos instalados (Steam, Heroic/Epic, GOG, sideload) a pantalla completa, navegable con mando y con pantalla de ajustes.",
+  "kinds": [
+    "service",
+    "overlay",
+    "bar-widget"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Service.qml",
+    "overlay": "GameMode.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Game Mode",
+    "description": "Abre o cierra el modo consola controlado por mando",
+    "category": "Gaming",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

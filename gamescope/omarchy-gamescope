@@ -1,0 +1,73 @@
+#!/bin/bash
+
+# omarchy-gamescope -- lanza un comando dentro de un compositor gamescope.
+#
+# Es la capa "renderizado de juegos" del modo consola: mientras Hyprland
+# gestiona el desktop, gamescope se encarga de lo que Hyprland no hace bien
+# para juegos (FSR, limite de FPS, fullscreen sin bordes). Un lanzador del
+# modo consola puede envolver su comando con este wrapper:
+#
+#   "action": "omarchy-gamescope lutris"
+#   "action": "omarchy-gamescope --fps 144 retroarch"
+#
+# La resolucion interna se detecta del monitor actual via hyprctl, asi que el
+# mismo wrapper sirve en un portatil y en un monitor 4K.
+
+set -euo pipefail
+
+fps="${OMARCHY_GAMESCOPE_FPS:-60}"
+res_w=""
+res_h=""
+
+usage() {
+  cat <<'EOF'
+Usage: omarchy-gamescope [--fps N] <command> [args...]
+
+Wraps <command> in gamescope on the current monitor's resolution.
+EOF
+}
+
+while (($# > 0)); do
+  case "$1" in
+  --fps)
+    fps="${2:?--fps requires a value}"
+    shift 2
+    ;;
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  --)
+    shift
+    break
+    ;;
+  -*)
+    echo "unknown option: $1" >&2
+    usage >&2
+    exit 1
+    ;;
+  *)
+    break
+    ;;
+  esac
+done
+
+(($# > 0)) || { usage >&2; exit 1; }
+
+# Resolucion del monitor primario; falla a 1080p si hyprctl no responde.
+read -r res_w res_h < <(
+  hyprctl -j monitors 2>/dev/null \
+    | jq -r '.[0] | "\(.width) \(.height)"' 2>/dev/null \
+    || true
+)
+[[ -n $res_w && -n $res_h ]] || { res_w=1920; res_h=1080; }
+
+exec gamescope \
+  --fullscreen \
+  --rt \
+  --backend wayland \
+  -f \
+  -r "$fps" \
+  -W "$res_w" \
+  -H "$res_h" \
+  -- "$@"
