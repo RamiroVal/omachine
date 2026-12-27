@@ -22,3 +22,6 @@ QStringList allSources();
 QStringList enabledSources(const LibraryPaths &paths);
 
 QJsonObject scanLibrary(const LibraryPaths &paths, const QStringList &sources);
+
+// The games of the account that aren't installed. Only Steam's for now.
+QJsonObject scanAvailable(const LibraryPaths &paths);

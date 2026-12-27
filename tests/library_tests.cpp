@@ -12,6 +12,98 @@
 
 using namespace Qt::StringLiterals;
 
+namespace {
+QByteArray number(quint64 value, int bytes = 4)
+{
+    QByteArray out;
+    for (int i = 0; i < bytes; ++i)
+        out += char(value >> (8 * i));
+    return out;
+}
+
+// Binary VDF. With "strings", names are positions in that table.
+struct Binary {
+    QByteArrayList *strings = nullptr;
+
+    QByteArray key(const QByteArray &name) const
+    {
+        if (!strings)
+            return name + '\0';
+        if (!strings->contains(name))
+            *strings << name;
+        return number(quint64(strings->indexOf(name)));
+    }
+    QByteArray text(const QByteArray &name, const QByteArray &value) const { return '\1' + key(name) + value + '\0'; }
+    QByteArray integer(const QByteArray &name, quint32 value) const { return '\2' + key(name) + number(value); }
+    QByteArray object(const QByteArray &name, const QByteArray &content) const { return '\0' + key(name) + content + '\x08'; }
+    QByteArray app(quint32 id, const QByteArray &title, const QByteArray &type) const
+    {
+        return object("appinfo", integer("appid", id) + object("common", text("name", title) + text("type", type))) + '\x08';
+    }
+};
+
+QByteArray joined(const QByteArrayList &strings)
+{
+    QByteArray out;
+    for (const QByteArray &string : strings)
+        out += string + '\0';
+    return out;
+}
+
+struct App {
+    quint32 id;
+    QByteArray title;
+    QByteArray type = "game";
+};
+
+QByteArray packages(const QList<QPair<quint32, QList<quint32>>> &list)
+{
+    const Binary vdf;
+    QByteArray out = number(0x06565528) + number(1);
+    for (const auto &[package, apps] : list) {
+        QByteArray ids;
+        for (int i = 0; i < apps.size(); ++i)
+            ids += vdf.integer(QByteArray::number(i), apps[i]);
+        out += number(package) + QByteArray(32, 'x') + vdf.object(QByteArray::number(package), vdf.object("appids", ids)) + '\x08';
+    }
+    return out + number(0xFFFFFFFF);
+}
+
+QByteArray singleFile(const QList<App> &apps, bool table)
+{
+    QByteArrayList strings;
+    const Binary vdf{table ? &strings : nullptr};
+    QByteArray entries;
+    for (const App &app : apps) {
+        const QByteArray body = QByteArray(60, 'x') + vdf.app(app.id, app.title, app.type);
+        entries += number(app.id) + number(quint64(body.size())) + body;
+    }
+    entries += number(0);
+    if (!table)
+        return number(0x07564428) + number(1) + entries;
+    return number(0x07564429) + number(1) + number(quint64(16 + entries.size()), 8) + entries
+        + number(quint64(strings.size())) + joined(strings);
+}
+
+QByteArray shard(const QList<App> &apps)
+{
+    QByteArrayList strings;
+    const Binary vdf{&strings};
+    QByteArray index, data;
+    for (const App &app : apps) {
+        const QByteArray body = QByteArray(20, 'x') + vdf.app(app.id, app.title, app.type);
+        const QByteArray summary(62, 'x');
+        index += number(app.id) + number(quint64(data.size())) + number(quint64(body.size()))
+            + number(quint64(summary.size())) + summary;
+        data += body;
+    }
+    const QByteArray table = joined(strings);
+    return number(0x0756442A) + number(1) + number(0) + number(256) + number(quint64(apps.size()))
+        + number(quint64(index.size())) + number(quint64(strings.size())) + number(quint64(table.size()))
+        + number(quint64(data.size())) + number(0) + number(0) + index + table + data;
+}
+}
+
 class LibraryTests : public QObject {
     Q_OBJECT
 
@@ -38,6 +130,14 @@ class LibraryTests : public QObject {
     QJsonArray games(const QStringList &sources) const
     {
         return scanLibrary(m_paths, sources).value("games"_L1).toArray();
+    }
+
+    QStringList available() const
+    {
+        QStringList titles;
+        for (const QJsonValue &game : scanAvailable(m_paths).value("games"_L1).toArray())
+            titles << game["title"_L1].toString();
+        return titles;
     }
 
     const QString kSteam = u".local/share/Steam"_s;
@@ -123,6 +223,81 @@ private slots:
         const QJsonArray found = games({u"steam"_s});
         QCOMPARE(found.size(), 2);
         QCOMPARE(found[1]["installPath"_L1].toString(), drive + u"/steamapps/common/b"_s);
+    }
+
+    void steamListsTheGamesOfTheAccountThatAreNotInstalled_data()
+    {
+        QTest::addColumn<QString>("file");
+        QTest::addColumn<QByteArray>("content");
+        const QList<App> apps{{10, "Installed"}, {11, "Waiting"}, {12, "Zebra™", "Game"}, {13, "Tool", "Tool"},
+                              {14, "Someone else's"}, {15, "Steam's"}};
+        QTest::newRow("before 2024") << u"appinfo.vdf"_s << singleFile(apps, false);
+        QTest::newRow("with a string table") << u"appinfo.vdf"_s << singleFile(apps, true);
+        QTest::newRow("split") << u"appinfo/appinfo_00.vdf"_s << shard(apps);
+    }
+
+    void steamListsTheGamesOfTheAccountThatAreNotInstalled()
+    {
+        QFETCH(QString, file);
+        QFETCH(QByteArray, content);
+        const QString cache = kSteam + u"/appcache/"_s;
+        write(cache + u"packageinfo.vdf"_s, packages({{0, {15}}, {7, {10, 11}}, {8, {12, 13, 99}}}));
+        write(cache + file, content);
+        write(cache + u"librarycache/12/library_600x900.jpg"_s, "x");
+        write(kSteam + u"/userdata/7/config/localconfig.vdf"_s,
+              "\"UserLocalConfigStore\" { \"Software\" { \"valve\" { \"Steam\" { \"apps\" { \"12\" "
+              "{ \"LastPlayed\" \"1797194909\" \"Playtime\" \"71\" } } } } } }");
+        steamApp(kSteam, "10", "Installed", "a");
+        steamApp(kSteam, "11", "Waiting", "b", "1026");
+
+        QCOMPARE(available(), QStringList({u"Waiting"_s, u"Zebra™"_s}));
+        const QJsonValue game = scanAvailable(m_paths).value("games"_L1)[1];
+        QCOMPARE(game["id"_L1].toString(), u"steam-12"_s);
+        QCOMPARE(game["playtimeMinutes"_L1].toInt(), 71);
+        QVERIFY(game["cover"_L1].toString().endsWith("12/library_600x900.jpg"_L1));
+        QVERIFY(game["installPath"_L1].isNull());
+        QCOMPARE(games({u"steam"_s}).size(), 1);
+    }
+
+    void steamPrefersTheSplitCache()
+    {
+        const QString cache = kSteam + u"/appcache/"_s;
+        write(cache + u"packageinfo.vdf"_s, packages({{7, {1, 2}}}));
+        write(cache + u"appinfo.vdf"_s, singleFile({{1, "Old name"}, {2, "Only here"}}, true));
+        write(cache + u"appinfo/appinfo_0a.vdf"_s, shard({{1, "New name"}}));
+        QCOMPARE(available(), QStringList({u"New name"_s, u"Only here"_s}));
+    }
+
+    void steamSurvivesDamagedCaches()
+    {
+        QVERIFY(available().isEmpty());
+        const QString cache = kSteam + u"/appcache/"_s;
+        const QByteArray owned = packages({{7, {1, 2}}, {8, {3}}});
+        const QByteArray split = shard({{1, "One"}, {2, "Two"}});
+        const QByteArray single = singleFile({{1, "One"}, {2, "Two"}}, true);
+
+        write(cache + u"packageinfo.vdf"_s, owned);
+        for (const auto &[name, whole] : {std::pair(u"appinfo/appinfo_00.vdf"_s, split), {u"appinfo.vdf"_s, single}}) {
+            for (qsizetype size = 0; size < whole.size(); ++size) {
+                write(cache + name, whole.first(size));
+                available();
+            }
+            for (qsizetype i = 0; i < whole.size(); ++i) {
+                QByteArray damaged = whole;
+                damaged[i] = '\xff';
+                write(cache + name, damaged);
+                available();
+            }
+            QVERIFY(QFile::remove(m_home->filePath(cache + name)));
+        }
+        write(cache + u"appinfo/appinfo_00.vdf"_s, split);
+        QCOMPARE(available().size(), 2);
+        for (qsizetype size = 0; size < owned.size(); ++size) {
+            write(cache + u"packageinfo.vdf"_s, owned.first(size));
+            available();
+        }
+        write(cache + u"packageinfo.vdf"_s, number(0x06565528) + number(1) + number(5) + QByteArray(32, 'x') + QByteArray("\0a\0", 3).repeated(100000));
+        QVERIFY(available().isEmpty());
     }
 
     void heroicGamesKeepTheirWine()

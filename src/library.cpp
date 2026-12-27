@@ -1,5 +1,6 @@
 #include "library.h"
 
+#include "steam_catalog.h"
 #include "vdf.h"
 
 #include <QDateTime>
@@ -127,24 +128,41 @@ QString steamArt(const QString &steam, const QString &appId, const QStringList &
     return {};
 }
 
+QStringList steamRoots(const QString &steam)
+{
+    QStringList roots;
+    const VdfNode folders = parseVdf(readFile(steam + u"/steamapps/libraryfolders.vdf"_s)).at({u"libraryfolders"_s});
+    for (const VdfNode &folder : folders.children)
+        roots << folder.value(u"path"_s);
+    roots << steam;
+    roots.removeAll(QString());
+    return roots;
+}
+
+void addSteamArt(Game &game, const QString &steam)
+{
+    game.cover = steamArt(steam, game.appId, {u"library_600x900.jpg"_s, u"library_capsule.jpg"_s});
+    game.hero = steamArt(steam, game.appId, {u"library_hero.jpg"_s});
+    game.logo = steamArt(steam, game.appId, {u"logo.png"_s});
+}
+
+// Bit 4 means fully installed, and stays set while an update is waiting.
+bool isInstalled(const VdfNode &manifest)
+{
+    return manifest.value(u"StateFlags"_s).toInt() & 4;
+}
+
 QList<Game> scanSteam(const LibraryPaths &paths)
 {
     const QString steam = paths.steam();
     if (!QFileInfo(steam).isDir())
         return {};
 
-    QStringList roots;
-    const VdfNode folders = parseVdf(readFile(steam + u"/steamapps/libraryfolders.vdf"_s)).at({u"libraryfolders"_s});
-    for (const VdfNode &folder : folders.children)
-        roots << folder.value(u"path"_s);
-    roots << steam;
-
+    const QStringList roots = steamRoots(steam);
     const auto activity = steamActivity(steam);
     QSet<QString> seen;
     QList<Game> games;
-    for (const QString &root : std::as_const(roots)) {
-        if (root.isEmpty())
-            continue;
+    for (const QString &root : roots) {
         const QDir apps(root + u"/steamapps"_s);
         for (const QString &manifest : apps.entryList({u"appmanifest_*.acf"_s}, QDir::Files)) {
             const VdfNode state = parseVdf(readFile(apps.filePath(manifest))).at({u"AppState"_s});
@@ -153,10 +171,7 @@ QList<Game> scanSteam(const LibraryPaths &paths)
             game.appId = state.value(u"appid"_s);
             game.title = state.value(u"name"_s);
             const QString folder = state.value(u"installdir"_s);
-
-            // Bit 4 means fully installed, and stays set while an update is waiting.
-            const bool installed = state.value(u"StateFlags"_s).toInt() & 4;
-            if (game.appId.isEmpty() || game.title.isEmpty() || folder.isEmpty() || !installed)
+            if (game.appId.isEmpty() || game.title.isEmpty() || folder.isEmpty() || !isInstalled(state))
                 continue;
 
             // Proton and the runtimes ship a toolmanifest.vdf; 228980 is the redistributables.
@@ -172,12 +187,40 @@ QList<Game> scanSteam(const LibraryPaths &paths)
             game.updated = state.value(u"LastUpdated"_s).toLongLong();
             game.playtimeMinutes = played.minutes;
             game.bytes = state.value(u"SizeOnDisk"_s).toDouble();
-            game.cover = steamArt(steam, game.appId, {u"library_600x900.jpg"_s, u"library_capsule.jpg"_s});
-            game.hero = steamArt(steam, game.appId, {u"library_hero.jpg"_s});
-            game.logo = steamArt(steam, game.appId, {u"logo.png"_s});
+            addSteamArt(game, steam);
             game.launch = {u"steam"_s, u"-applaunch"_s, game.appId};
             games << game;
         }
+    }
+    return games;
+}
+
+QList<Game> scanSteamAvailable(const LibraryPaths &paths)
+{
+    const QString steam = paths.steam();
+    QSet<quint32> apps = steamPackageApps(steam);
+    for (const QString &root : steamRoots(steam)) {
+        const QDir folder(root + u"/steamapps"_s);
+        for (const QString &manifest : folder.entryList({u"appmanifest_*.acf"_s}, QDir::Files)) {
+            const VdfNode state = parseVdf(readFile(folder.filePath(manifest))).at({u"AppState"_s});
+            if (isInstalled(state))
+                apps.remove(state.value(u"appid"_s).toUInt());
+        }
+    }
+
+    const auto titles = steamGameTitles(steam, apps);
+    const auto activity = steamActivity(steam);
+    QList<Game> games;
+    for (auto it = titles.cbegin(); it != titles.cend(); ++it) {
+        Game game;
+        game.source = u"steam"_s;
+        game.appId = QString::number(it.key());
+        game.title = it.value();
+        const Played played = activity.value(game.appId);
+        game.lastPlayed = played.last;
+        game.playtimeMinutes = played.minutes;
+        addSteamArt(game, steam);
+        games << game;
     }
     return games;
 }
@@ -517,6 +560,28 @@ QList<Game> scanAmazon(const LibraryPaths &paths)
     return games;
 }
 
+QJsonArray toJson(const LibraryPaths &paths, QList<Game> &games)
+{
+    for (Game &game : games) {
+        const QString folder = paths.art(game.source + u'-' + game.appId);
+        for (const auto &[name, slot] : {std::pair(u"/cover"_s, &game.cover), {u"/hero"_s, &game.hero}, {u"/logo"_s, &game.logo}}) {
+            const QString image = existing(folder + name);
+            if (!image.isEmpty())
+                *slot = image;
+        }
+    }
+
+    std::sort(games.begin(), games.end(), [](const Game &a, const Game &b) {
+        const int order = a.title.compare(b.title, Qt::CaseInsensitive);
+        return order != 0 ? order < 0 : a.appId < b.appId;
+    });
+
+    QJsonArray list;
+    for (const Game &game : std::as_const(games))
+        list << game.json();
+    return list;
+}
+
 }
 
 QStringList allSources()
@@ -549,25 +614,14 @@ QJsonObject scanLibrary(const LibraryPaths &paths, const QStringList &sources)
     if (sources.contains("amazon"_L1))
         games += scanAmazon(paths);
 
-    for (Game &game : games) {
-        const QString folder = paths.art(game.source + u'-' + game.appId);
-        for (const auto &[name, slot] : {std::pair(u"/cover"_s, &game.cover), {u"/hero"_s, &game.hero}, {u"/logo"_s, &game.logo}}) {
-            const QString image = existing(folder + name);
-            if (!image.isEmpty())
-                *slot = image;
-        }
-    }
-
-    std::sort(games.begin(), games.end(), [](const Game &a, const Game &b) {
-        const int order = a.title.compare(b.title, Qt::CaseInsensitive);
-        return order != 0 ? order < 0 : a.appId < b.appId;
-    });
-
-    QJsonArray list;
-    for (const Game &game : std::as_const(games))
-        list << game.json();
     QJsonObject enabled;
     for (const QString &source : allSources())
         enabled.insert(source, sources.contains(source));
-    return {{u"games"_s, list}, {u"sources"_s, enabled}};
+    return {{u"games"_s, toJson(paths, games)}, {u"sources"_s, enabled}};
+}
+
+QJsonObject scanAvailable(const LibraryPaths &paths)
+{
+    QList<Game> games = scanSteamAvailable(paths);
+    return {{u"games"_s, toJson(paths, games)}};
 }

@@ -59,6 +59,7 @@ How the pieces talk:
 - **Scripts → launcher**: Quickshell IPC, target `launcher`: `status`, `hide`,
   `back`, `close`, `locked`, `lockFailed`, `input`.
 - **Library**: `omachine-library` prints the installed games as JSON and exits.
+  With `--available` it prints the ones that could be installed instead.
 - **Launching**: the launcher starts `omachine-run`, which outlives it, waits
   for the game and opens the launcher again. The game travels in the environment
   (`OMACHINE_GAME`), never in the arguments, which other users can read.

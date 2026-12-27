@@ -11,16 +11,18 @@ int main(int argc, char *argv[])
     LibraryPaths paths;
     paths.home = QDir::homePath();
 
-    QStringList sources;
+    QJsonObject library;
     if (argc == 1) {
-        sources = enabledSources(paths);
+        library = scanLibrary(paths, enabledSources(paths));
+    } else if (argc == 2 && std::strcmp(argv[1], "--available") == 0) {
+        library = scanAvailable(paths);
     } else if (argc == 3 && std::strcmp(argv[1], "--sources") == 0) {
-        sources = QString::fromLocal8Bit(argv[2]).split(u',', Qt::SkipEmptyParts);
+        library = scanLibrary(paths, QString::fromLocal8Bit(argv[2]).split(u',', Qt::SkipEmptyParts));
     } else {
-        std::fputs("usage: omachine-library [--sources steam,epic,gog,sideload,amazon]\n", stderr);
+        std::fputs("usage: omachine-library [--sources steam,epic,gog,sideload,amazon | --available]\n", stderr);
         return 2;
     }
 
-    const QByteArray json = QJsonDocument(scanLibrary(paths, sources)).toJson(QJsonDocument::Compact) + '\n';
+    const QByteArray json = QJsonDocument(library).toJson(QJsonDocument::Compact) + '\n';
     return std::fwrite(json.constData(), 1, json.size(), stdout) == size_t(json.size()) ? 0 : 1;
 }
