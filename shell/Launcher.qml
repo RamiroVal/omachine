@@ -34,17 +34,18 @@ FocusScope {
   function openTools() { Quickshell.execDetached([Quickshell.shellPath("../bin/omalauncher-console"), "tools"]) }
 
   function input(action) {
-    var opened = menu.opened, entry = menu.index, section = root.section, game = view.game
+    var opened = menu.opened, entry = menu.index, section = root.section, game = view.game, exiting = Store.exiting
     act(action)
     if (menu.opened !== opened) { if (action !== "accept" || menu.opened) Sounds.play(menu.opened ? "open" : "back") }
     else if (menu.index !== entry && action !== "accept") Sounds.play("move")
     else if (view.game !== game && root.section === section) Sounds.play("move")
-    else if (action === "back" && (Store.leaving || Store.exiting)) Sounds.play("back")
+    else if (action === "back" && !exiting && (Store.leaving || Store.exiting)) Sounds.play("back")
   }
 
   function act(action) {
     if (action.startsWith("+")) return
-    if (Store.leaving || Store.exiting || Store.locked || Store.tools) return
+    if (Store.exiting) { Store.hurry(); return }
+    if (Store.leaving || Store.locked || Store.tools) return
     mouseInUse = false
     if (idle.running) idle.restart()
     if (action === "close") { Store.leave(); return }
@@ -219,7 +220,7 @@ FocusScope {
   Rectangle {
     anchors.fill: parent
     color: Theme.background
-    opacity: Store.exiting ? 1 : 0
+    opacity: Store.exiting && !Theme.animated ? 1 : 0
     visible: opacity > 0
     Behavior on opacity { NumberAnimation { duration: Theme.duration(160); easing.type: Easing.OutCubic } }
     Label { anchors.centerIn: parent; text: I18n.t("launcher.leaving"); size: 24; font.bold: true }

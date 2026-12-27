@@ -58,7 +58,7 @@ is open. With something full screen it does nothing: in a game, it is Steam's.
 
 It starts with its logo being assembled out of pixels, in a different way each time;
 any button skips it. It isn't shown when returning from a game or with Omarchy's
-animations off.
+animations off. When leaving, the logo comes apart once the desktop is ready.
 
 Moving around, choosing and going back make short sounds, unless turned off under
 Menu > Sounds.

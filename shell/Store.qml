@@ -155,6 +155,9 @@ Singleton {
   }
 
   property bool exiting: false
+  property bool desktopReady: false
+  property bool hurried: false
+  function hurry() { hurried = true; if (desktopReady) quit() }
   function leave() {
     if (exiting) return
     exiting = true
@@ -163,7 +166,7 @@ Singleton {
   Process {
     id: desktop
     command: [Quickshell.shellPath("../bin/omalauncher-console"), "leave"]
-    onExited: root.quit()
+    onExited: { root.desktopReady = true; if (root.hurried || !Theme.animated) root.quit() }
   }
   Timer { interval: 10000; running: root.exiting; onTriggered: root.quit() }
 
