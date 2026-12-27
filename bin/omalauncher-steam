@@ -1,0 +1,38 @@
+#!/bin/bash
+
+hidden="special:omalauncher"
+
+release() {
+  local who="${1:-}"
+  hyprctl eval "
+    if omalauncher_steam and ('$who' == '' or omalauncher_steam.who == '$who') then
+      omalauncher_steam.rule:set_enabled(false)
+      for _, window in ipairs(hl.get_windows()) do
+        if window.class == 'steam' and window.workspace and window.workspace.name == '$hidden' then
+          hl.dispatch(hl.dsp.window.close({ window = window }))
+        end
+      end
+    end" >/dev/null
+}
+
+case "${1:-}" in
+hide)
+  hyprctl -j clients | jq -e --arg hidden "$hidden" \
+    'any(.[]; .class == "steam" and .title == "Steam" and .workspace.name != $hidden)' >/dev/null && exit 0
+  hyprctl eval "
+    omalauncher_steam = omalauncher_steam or { rule = hl.window_rule({
+      match = { class = '^steam\$', title = '^Steam\$' },
+      workspace = '$hidden silent', no_initial_focus = true }) }
+    omalauncher_steam.rule:set_enabled(true)
+    omalauncher_steam.who = '${2:?}'" >/dev/null
+  ;;
+release) release "${2:-}" ;;
+open)
+  release
+  exec steam "${2:?}"
+  ;;
+*)
+  echo "usage: omalauncher-steam hide <who> | release [who] | open <url>" >&2
+  exit 1
+  ;;
+esac

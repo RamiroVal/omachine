@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=OmaLauncher
+Comment=Tus juegos instalados, a pantalla completa y con mando
+Exec=omalauncher
+Icon=omalauncher
+Terminal=false
+Categories=Game;

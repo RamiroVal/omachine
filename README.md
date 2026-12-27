@@ -1,153 +1,119 @@
-# Project-Game-Omarchy
+# OmaLauncher
 
-Modo consola para Omarchy 4 (Quattro): una interfaz full-screen de **biblioteca
-de juegos instalados** navegable con mando — al estilo Big Picture / SteamOS —
-pero dibujada con la estetica de Omarchy, porque es un plugin mas de QuickShell.
+Your installed games, full screen, in Omarchy's theme. It is a Quickshell shell
+of its own that replaces Omarchy's while in use, like SteamOS's console mode, and
+exits when a game starts, leaving all its memory to the game.
 
-## Que hay dentro
-
-```
-Project-Game-Omarchy/
-├── install.sh            Instala/enlaza el plugin y lo habilita en la barra
-├── plugin/               El plugin de QuickShell (id: rami.game-mode)
-│   ├── manifest.json     Contrato de la shell: service + overlay + bar-widget
-│   ├── Service.qml       Cerebro: dueno del daemon del mando, de la biblioteca
-│   │                     y de los lanzamientos
-│   ├── GameMode.qml      La interfaz full-screen (el overlay)
-│   ├── BarWidget.qml     Boton de la barra para entrar/salir
-│   └── bin/
-│       ├── omarchy-game-moded          Daemon evdev (Python stdlib)
-│       ├── omarchy-library             Escanea juegos instalados (un JSON)
-│       └── omarchy-game-mode-config    Lee/escribe ajustes del modo consola
-├── gamescope/            Capa de renderizado de juegos (opcional, ver abajo)
-│   └── omarchy-gamescope  Envuelve un juego en gamescope (FSR, FPS, etc.)
-└── hypr/
-    └── game-mode.lua     Snippet opcional: workspace gaming + atajo de teclado
-```
-
-## Como funciona
-
-Son tres capas, como en SteamOS:
-
-1. **La UI ("modo consola")** es un overlay de QuickShell. Muestra **solo
-   juegos instalados** en tu equipo, escaneando las fuentes reales:
-   - **Steam**: `libraryfolders.vdf` + `appmanifest_*.acf` (multi-libreria).
-     Lanzar con `steam -applaunch <appid>`. Portadas de `librarycache/`.
-   - **Epic** (via Heroic): `legendaryConfig/legendary/installed.json`.
-     Lanzar con el `legendary` de Heroic (`LEGENDARY_CONFIG_PATH`), pasando
-     `--wine` / `--wine-prefix` del `GamesConfig/` para respetar el prefix.
-   - **GOG** (via Heroic): `gog_store/installed.json`, lanzando con `gogdl`
-     y su `--auth-config-path`.
-   - **Sideload**: `sideload_apps/*.json` (ejecutable directo).
-   - **Amazon** (via Heroic): `nile_store/installed.json`, lanzando con `nile`.
-2. **Gamescope** puede envolver cada juego. `omarchy-gamescope` detecta tu
-   resolucion con `hyprctl` y lanza el comando dentro de gamescope full-screen.
-   Por defecto los juegos se lanzan **directo** (sin gamescope); los ajustes
-   de Pantalla guardan resolucion/refresco listos para cuando quieras envolver.
-3. **Hyprland** se queda como compositor del desktop; `hypr/game-mode.lua`
-   muestra como mandar los juegos a un workspace dedicado y abrirlos a
-   pantalla completa (revisa la sintaxis vigente en la wiki de Hyprland antes
-   de activarla, cambia seguido).
-
-El escaneo (`omarchy-library`) corre al abrir el modo consola y cada 30s, asi
-instalar o desinstalar un juego se refleja solo. Los escaneos respetan que
-fuentes estan activadas (Ajustes > Fuentes).
-
-## Controles
-
-| Entrada | Biblioteca | Detalle | Ajustes |
-|---|---|---|---|
-| D-Pad / stick izq | mover foco en la rejilla | — | seccion / fila |
-| A (south) | lanzar juego · entrar en Ajustes | lanzar | entrar · activar fila |
-| B (east) | cerrar | volver | volver un nivel |
-| Y (north) | abrir detalle | volver | volver un nivel |
-| LB / RB | cambiar pestaña (fuente) | — | cambiar seccion |
-| RT | alternar orden A-Z / Z-A | — | — |
-| Start | abrir Ajustes | volver | volver |
-| PS / Xbox / Steam | abrir y cerrar el modo consola | | |
-
-Tambien funciona con teclado: flechas, Enter, Tab (pestañas), Y (detalle),
-S (ajustes), Esc (cerrar).
-
-## Ajustes (pantalla de ajustes del modo consola)
-
-- **Pantalla**: modo ventana, resolucion y refresco. Se persisten para usarse
-  con gamescope.
-- **Fuentes**: activa/desactiva cada fuente escaneada (Steam, Epic, GOG,
-  Sideload, Amazon). Persiste y reescanea al cambiar.
-- **Energia**: bloquear, suspender, apagar o reiniciar (con confirmacion).
-- **Mando**: dispositivo concreto (o "Automatico") y boton de invocacion
-  (mode / select / start).
-- **Acerca de**: versiones de los componentes.
-
-Los ajustes se guardan en `~/.config/omarchy/extensions/game-mode.json`
-(fuentes, recientes, pantalla) y en la entrada del widget en `shell.json`
-(dispositivo y boton de invocacion del mando).
-
-## Instalar
+## Install
 
 ```bash
-cd ~/Datos/Documents/Programacion/Project-Game-Omarchy
-./install.sh
+./install.sh            # builds and links into ~/.local
+./install.sh --remove
 ```
 
-Eso enlaza `plugin/` en `~/.config/omarchy/plugins/rami.game-mode/` (edicion
-en vivo), instala `omarchy-gamescope` en `~/.local/bin`, y habilita el widget
-en la barra. Para una copia real en vez de symlink: `./install.sh --copy`.
+Open it from the app launcher or with `omalauncher`, which also closes it when it
+is already open.
 
-Si editas QML, la shell no recarga sola los entry points; corre:
+## Controls
 
-```bash
-omarchy-shell shell rescanPlugins
+| Action | Gamepad | Keyboard |
+|---|---|---|
+| Move | D-pad or stick | Arrows |
+| Play / select | A | Enter, Space |
+| Back / exit | B | Esc |
+| Game options | X | X |
+| Menu | Menu (≡) | M |
+| Switch section | LB / RB | Tab |
+| Jump by letter | LT / RT | Page Up / Page Down |
+| Tools | View + Menu (⧉ + ≡) | Super + S |
+
+The Xbox (or PS) button opens OmaLauncher from the desktop and closes it when it
+is open. With something full screen it does nothing: in a game, it is Steam's.
+
+It starts with its logo being assembled out of pixels, in a different way each time;
+any button skips it. It isn't shown when returning from a game or with Omarchy's
+animations off.
+
+Moving around, choosing and going back make short sounds, unless turned off under
+Menú > Sonidos.
+
+The top bar shows the CPU and GPU temperature, the RAM in use, the gamepad (with
+its battery when wireless), the computer's battery if it has one, and the time.
+
+## How it is built
+
+```
+shell/        The interface (QML). shell.qml is the window; Launcher.qml, input
+              and screens; Store.qml, games and settings; Theme.qml, the theme
+src/          omalauncher-library, the scanner (C++ and Qt Core): prints the
+              installed games as JSON and exits
+              omalauncher-art, which downloads missing artwork once and exits
+              omalauncher-pad, the gamepad service (C++ without Qt): the only one
+              always running; in a game it only listens for the Xbox, View and Menu buttons
+              omalauncher-sound, the interface sounds, synthesized in memory: runs
+              while the launcher or the tools are open
+              omalauncher-stats, the sensors: runs while the launcher is visible
+tests/        Tests for the scanner, artwork, gamepad, game runner and console mode
+bin/          omalauncher, which opens or closes the launcher
+              omalauncher-run, which starts a game, waits for it and returns
+              omalauncher-console, which swaps one shell for the other
+              omalauncher-steam, which hides Steam's window
+              omalauncher-tools, the tools; omalauncher-media, the media keys
+bin/look      Draws the launcher into an image, without using the screen
+hypr/         console.lua, what Hyprland does in console mode
+gamescope/    Optional gamescope wrapper; not used yet
 ```
 
-Entrar al modo consola:
+Games come from Steam and, through Heroic, from Epic, GOG, Amazon and sideloaded
+ones. Stores are switched under Menú > Tiendas and saved in
+`~/.config/omalauncher/config.json`.
 
-- Icono de mando en la barra (brilla cuando hay un mando conectado), o
-- `omarchy-shell shell toggle rami.game-mode`, o
-- El boton PS/Xbox/Steam del mando.
+Epic, GOG and Amazon rarely provide a logo or large backgrounds. For those games
+OmaLauncher asks GOG's public database (gamesdb.gog.com) for the same game on
+Steam and downloads its artwork to `~/.cache/omalauncher/art`. Only the game's
+identifier is sent. Turn it off under Menú > Descargar imágenes.
 
-## Estados del mando
+Windows games use the Wine or Proton picked in Heroic, without opening Heroic.
+Proton runs inside the Steam runtime it asks for, if installed. When a game
+doesn't open, its log is in `~/.cache/omalauncher/launch.log`.
 
-- **Pasivo**: el daemon lee el mando y nada mas; todo lo demas lo ve igual.
-- **Capturando**: al abrir el modo consola se hace `EVIOCGRAB`, asi el boton
-  de invocacion no se filtra a la ventana con foco. Al lanzar un juego se
-  suelta (y al cerrar el modo consola), porque el grab es device-wide y un
-  juego que lee evdev veria un mando mudo. El kernel suelta el grab solo si
-  el proceso muere.
+Steam and Heroic read the gamepad even in the background, so they are closed when
+a non-Steam game starts, unless they are downloading or have another game open.
+Turn it off under Menú > Cerrar Steam y Heroic al jugar.
 
-El daemon y los helpers son Python stdlib puro: no hay instalacion de
-dependencias. `legendary`, `gogdl` y `nile` se toman de los binarios que ya
-incluye Heroic en `/opt/Heroic/resources/.../build/bin/x64/linux/`.
+## Console mode
 
-## Sobre gamescope-session y steam-session (tu duda)
+While OmaLauncher is on screen Omarchy's shell is off (bar, notifications, menu),
+and it stays off during the game. It returns when leaving to the desktop, if
+OmaLauncher fails, and to lock the screen or suspend. A transient systemd unit,
+`omalauncher-console`, watches over it. If it ever failed to return:
+`omarchy restart shell`.
 
-Ambos son para una **sesion de login entera** de modo consola — arrancar el
-PC directamente a la interfaz tipo consola en vez de al desktop. Es lo que
-distingue "modo consola dentro del desktop" (lo que hace este proyecto) de
-"consola como sesion" (SteamOS / Bazzite). No estan en los repos oficiales de
-pacman: son paquetes de **AUR**.
+Hyprland keeps running underneath with other key bindings (`hypr/console.lua`, in
+memory, without touching your configuration):
 
-| Paquete (AUR) | Que es |
+| Keys | Action |
 |---|---|
-| `gamescope-session-git` | Los archivos comunes de sesion del proyecto OpenGamingCollective/ChimeraOS: la sesion Wayland (`.desktop` en `/usr/share/wayland-sessions`), un servicio systemd por instancia, y el selector `gamescope-session-plus` |
-| `gamescope-session-steam-git` | Construye sobre el anterior: una sesion de gamescope que arranca Steam en Big Picture. Depende de `gamescope-session-git` |
-| `steam-session` | Version mas ligera del mismo concepto (sesion que lanza Steam BP sobre gamescope). Tambien AUR |
+| Super + S | Tools: apps over the game, in the scratchpad |
+| Super + Esc | Back to the desktop |
+| Volume, brightness, media, lid | As usual |
 
-`steam-session` ademas esta en el repositorio de colabora/valve para
-distribuciones con flatpak (Fedora/Nobara lo usan); en Arch se instala del
-AUR. `gamescope` (el micro-compositor en si) SI esta en pacman `[extra]`.
+Super + W, Super + F, Alt + Tab and Super + arrows also work inside the tools.
+Picking an app opens it and lights up its icon, picking it again minimizes it, and
+once more brings it back. Y (or Delete, or a right click) closes it, after asking. A window that was already open on the desktop is brought
+over, and goes back to its workspace when leaving.
 
-Para usarlos necesitas un display manager (SDDM) con autologin, o entrar por
-TTY. Con Omarchy (uwsm) lo natural es una segunda sesion UWSM. Ese es el
-paso 3 de la arquitectura — puedes empezar con la UI dentro del desktop y
-dejarlo para despues; el proyecto funciona sin ellos.
+The controls sit above the apps. On the gamepad, LT / RT change the volume, LB / RB
+the brightness, and X mutes; up and down switch rows, and A on a slider lets left
+and right move it. Sliders can also be dragged with the mouse.
 
-## Siguiente paso natural
+The volume and brightness indicator is `bin/console/omarchy-osd`, which comes
+before Omarchy's in the PATH of these bindings. It opens on a change and closes by
+itself.
 
-- Que los ajustes de Pantalla se apliquen de verdad envolviendo con
-  `omarchy-gamescope` (resolucion, FSR, limite de FPS) cuando el juego lo
-  pida.
-- Un "modo gaming" que apague blur/animaciones de Hyprland y mande los juegos
-  a un workspace dedicado (`hypr/game-mode.lua` es el germen).
-- La sesion consola real con gamescope-session para arrancar directo.
+## Development
+
+```bash
+cmake -B build && cmake --build build && ctest --test-dir build
+bin/look /tmp/library.png nextTab right
+```

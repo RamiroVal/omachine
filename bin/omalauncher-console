@@ -1,0 +1,130 @@
+#!/bin/bash
+
+self="$(realpath "$0")"
+launcher="$(dirname "$self")/../shell/shell.qml"
+unit="${OMALAUNCHER_UNIT:-omalauncher-console}"
+omarchy="${OMARCHY_PATH:-/usr/share/omarchy}/shell"
+left="$XDG_RUNTIME_DIR/$unit-left"
+players="${OMALAUNCHER_PLAYERS:-quickshell -n -p .*/bin/\.\./shell/shell\.qml$|/omalauncher-run |/omalauncher( --(return|from-pad).*)?$}"
+
+active() { systemctl --user is-active --quiet "$unit"; }
+shell_pid() { pgrep -f "quickshell -n -p $omarchy\$"; }
+# With the screen off the state is unknown, which counts as locked.
+unlocked() { omarchy-hyprland-session-locked; (($? == 1)); }
+tell_launcher() { timeout 2 quickshell ipc -p "$launcher" call launcher "$@" >/dev/null 2>&1; }
+
+hypr() {
+  local here; here="$(dirname "$self")"
+  hyprctl eval "omalauncher = omalauncher or {}; omalauncher.bin = '$here'; dofile('$here/../hypr/console.lua').$1()" >/dev/null 2>&1
+}
+
+stop_shell() {
+  local i
+  unlocked || return 1
+  for ((i = 0; i < 5; i++)); do
+    timeout 10 quickshell kill -p "$omarchy" --any-display >/dev/null 2>&1 || break
+  done
+}
+
+restore() {
+  local try i
+  for try in 1 2 3; do
+    shell_pid >/dev/null && return 0
+    # Started from Hyprland to inherit its environment, as Omarchy does.
+    hyprctl dispatch 'hl.dsp.exec_cmd("omarchy-launch-shell")' >/dev/null 2>&1 || return 1
+    for ((i = 0; i < 30; i++)); do
+      shell_pid >/dev/null && return 0
+      sleep 0.1
+    done
+  done
+  return 1
+}
+
+until_unlocked() {
+  local i
+  for ((i = 0; i < 40; i++)); do
+    unlocked || break
+    sleep 0.5
+  done
+  while ! unlocked; do sleep 1; done
+  tell_launcher locked false
+  active && stop_shell
+}
+
+watch_sleep() {
+  local line
+  while read -r line; do
+    [[ $line == *"boolean true"* ]] || continue
+    tell_launcher locked true
+    restore
+    until_unlocked
+  done < <(exec dbus-monitor --system \
+    "type='signal',sender='org.freedesktop.login1',interface='org.freedesktop.login1.Manager',member='PrepareForSleep'")
+}
+
+watch_players() {
+  local pids missing=0
+  while ((missing < 6)); do
+    mapfile -t pids < <(pgrep -f "$players")
+    if ((${#pids[@]})); then
+      missing=0
+      waitpid -c 1 "${pids[@]}" 2>/dev/null || sleep 0.5
+    else
+      ((++missing))
+      sleep 0.5
+    fi
+  done
+}
+
+case "${1:-}" in
+start)
+  while [[ $(systemctl --user is-active "$unit") == deactivating ]]; do sleep 0.1; done
+  rm -f "$left"
+  # Reloading Hyprland drops the bindings, so enter again.
+  active && { hypr enter; exit 0; }
+  environment=()
+  for name in PATH OMARCHY_PATH WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE OMALAUNCHER_UNIT OMALAUNCHER_PLAYERS; do
+    [[ -n ${!name:-} ]] && environment+=("--setenv=$name")
+  done
+  exec systemd-run --user --quiet --collect --unit="$unit" --description="OmaLauncher console mode" \
+    --property=PartOf=graphical-session.target --property=TimeoutStopSec=20 \
+    --property="ExecStopPost=\"$self\" finish" "${environment[@]}" "$self" run
+  ;;
+run)
+  stop_shell || exit 1
+  hypr enter
+  watch_sleep &
+  watch_players
+  ;;
+finish)
+  hypr leave
+  restore
+  ;;
+tools) active && hypr tools ;;
+exit)
+  tell_launcher close || "$self" leave
+  ;;
+leave)
+  : >"$left"
+  systemctl --user stop "$unit" 2>/dev/null
+  restore
+  for ((i = 0; i < 60; i++)); do
+    [[ $(OMARCHY_SHELL_IPC_TIMEOUT=0.5s omarchy-shell shell desktopReady 2>/dev/null) == true ]] && break
+    sleep 0.1
+  done
+  ;;
+lock)
+  tell_launcher locked true
+  restore
+  for ((i = 0; i < 100; i++)); do
+    unlocked || break
+    omarchy-system-lock >/dev/null 2>&1
+    sleep 0.2
+  done
+  until_unlocked
+  ;;
+*)
+  echo "usage: omalauncher-console start|leave|exit|tools|lock" >&2
+  exit 1
+  ;;
+esac

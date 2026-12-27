@@ -1,0 +1,573 @@
+#include "library.h"
+
+#include "vdf.h"
+
+#include <QDateTime>
+#include <QCryptographicHash>
+#include <QHash>
+#include <QDir>
+#include <QDirIterator>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QLocale>
+#include <QProcess>
+#include <QSet>
+#include <QStandardPaths>
+
+#include <algorithm>
+#include <cmath>
+
+using namespace Qt::StringLiterals;
+
+namespace {
+QByteArray readFile(const QString &path)
+{
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+QJsonDocument readJson(const QString &path)
+{
+    return QJsonDocument::fromJson(readFile(path));
+}
+
+QJsonValue textOrNull(const QString &text)
+{
+    return text.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(text);
+}
+
+QString existing(const QString &path)
+{
+    return QFileInfo(path).isFile() ? path : QString();
+}
+
+QString firstOf(const QJsonObject &object, std::initializer_list<QLatin1StringView> keys)
+{
+    for (const auto key : keys) {
+        const QString text = object.value(key).toVariant().toString();
+        if (!text.isEmpty())
+            return text;
+    }
+    return {};
+}
+
+struct Game {
+    QString source, appId, title, installPath, cover, hero, logo, prefix;
+    double bytes = 0;
+    qint64 lastPlayed = 0;
+    qint64 updated = 0;
+    int playtimeMinutes = 0;
+    QStringList env, launch;
+    QJsonArray setup;
+
+    QJsonObject json() const
+    {
+        return {
+            {u"id"_s, source + u'-' + appId},
+            {u"title"_s, title},
+            {u"source"_s, source},
+            {u"appId"_s, appId},
+            {u"installPath"_s, textOrNull(installPath)},
+            {u"cover"_s, textOrNull(cover)},
+            {u"hero"_s, textOrNull(hero)},
+            {u"logo"_s, textOrNull(logo)},
+            {u"sizeGb"_s, std::round(bytes / (1024.0 * 1024 * 1024) * 100) / 100},
+            {u"lastPlayed"_s, lastPlayed},
+            {u"updated"_s, updated},
+            {u"playtimeMinutes"_s, playtimeMinutes},
+            {u"prefix"_s, textOrNull(prefix)},
+            {u"env"_s, QJsonArray::fromStringList(env)},
+            {u"setup"_s, setup},
+            {u"launch"_s, QJsonArray::fromStringList(launch)},
+        };
+    }
+};
+
+struct Played {
+    qint64 last = 0;
+    int minutes = 0;
+};
+
+// Manifests often say "LastPlayed 0" for played games; localconfig.vdf is right.
+QHash<QString, Played> steamActivity(const QString &steam)
+{
+    QHash<QString, Played> activity;
+    const QDir users(steam + u"/userdata"_s);
+    for (const QString &user : users.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        const VdfNode apps = parseVdf(readFile(users.filePath(user + u"/config/localconfig.vdf"_s)))
+            .at({u"UserLocalConfigStore"_s, u"Software"_s, u"Valve"_s, u"Steam"_s, u"apps"_s});
+        for (auto it = apps.children.cbegin(); it != apps.children.cend(); ++it) {
+            Played &played = activity[it.key()];
+            played.last = std::max(played.last, it->value(u"LastPlayed"_s).toLongLong());
+            played.minutes = std::max(played.minutes, it->value(u"Playtime"_s).toInt());
+        }
+    }
+    return activity;
+}
+
+QString steamArt(const QString &steam, const QString &appId, const QStringList &names)
+{
+    const QString cache = steam + u"/appcache/librarycache/"_s;
+    for (const QString &name : names) {
+        QFileInfo newest;
+        QDirIterator it(cache + appId, {name}, QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            const QFileInfo found = it.nextFileInfo();
+            if (!newest.exists() || found.lastModified() > newest.lastModified())
+                newest = found;
+        }
+        if (newest.exists())
+            return newest.filePath();
+        const QString flat = existing(cache + appId + u'_' + name);
+        if (!flat.isEmpty())
+            return flat;
+    }
+    return {};
+}
+
+QList<Game> scanSteam(const LibraryPaths &paths)
+{
+    const QString steam = paths.steam();
+    if (!QFileInfo(steam).isDir())
+        return {};
+
+    QStringList roots;
+    const VdfNode folders = parseVdf(readFile(steam + u"/steamapps/libraryfolders.vdf"_s)).at({u"libraryfolders"_s});
+    for (const VdfNode &folder : folders.children)
+        roots << folder.value(u"path"_s);
+    roots << steam;
+
+    const auto activity = steamActivity(steam);
+    QSet<QString> seen;
+    QList<Game> games;
+    for (const QString &root : std::as_const(roots)) {
+        if (root.isEmpty())
+            continue;
+        const QDir apps(root + u"/steamapps"_s);
+        for (const QString &manifest : apps.entryList({u"appmanifest_*.acf"_s}, QDir::Files)) {
+            const VdfNode state = parseVdf(readFile(apps.filePath(manifest))).at({u"AppState"_s});
+            Game game;
+            game.source = u"steam"_s;
+            game.appId = state.value(u"appid"_s);
+            game.title = state.value(u"name"_s);
+            const QString folder = state.value(u"installdir"_s);
+
+            // Bit 4 means fully installed, and stays set while an update is waiting.
+            const bool installed = state.value(u"StateFlags"_s).toInt() & 4;
+            if (game.appId.isEmpty() || game.title.isEmpty() || folder.isEmpty() || !installed)
+                continue;
+
+            // Proton and the runtimes ship a toolmanifest.vdf; 228980 is the redistributables.
+            game.installPath = apps.filePath(u"common/"_s + folder);
+            if (game.appId == "228980"_L1 || QFileInfo::exists(game.installPath + u"/toolmanifest.vdf"_s))
+                continue;
+            if (seen.contains(game.appId))
+                continue;
+            seen.insert(game.appId);
+
+            const Played played = activity.value(game.appId);
+            game.lastPlayed = std::max(played.last, state.value(u"LastPlayed"_s).toLongLong());
+            game.updated = state.value(u"LastUpdated"_s).toLongLong();
+            game.playtimeMinutes = played.minutes;
+            game.bytes = state.value(u"SizeOnDisk"_s).toDouble();
+            game.cover = steamArt(steam, game.appId, {u"library_600x900.jpg"_s, u"library_capsule.jpg"_s});
+            game.hero = steamArt(steam, game.appId, {u"library_hero.jpg"_s});
+            game.logo = steamArt(steam, game.appId, {u"logo.png"_s});
+            game.launch = {u"steam"_s, u"-applaunch"_s, game.appId};
+            games << game;
+        }
+    }
+    return games;
+}
+
+QString heroicTool(const LibraryPaths &paths, const QString &name)
+{
+    const QString bundled = existing(paths.heroicBin + u'/' + name);
+    return bundled.isEmpty() ? QStandardPaths::findExecutable(name) : bundled;
+}
+
+QString heroicIcon(const LibraryPaths &paths, const QString &id)
+{
+    return existing(paths.heroic() + u"/icons/"_s + id + u".jpg"_s);
+}
+
+// Heroic names cached images after the SHA-256 of their URL, query included.
+QString heroicImage(const LibraryPaths &paths, const QString &url)
+{
+    if (url.isEmpty())
+        return {};
+    for (const QString &size : {u""_s, u"?h=800&resize=1&w=600"_s, u"?h=400&resize=1&w=300"_s}) {
+        const QByteArray name = QCryptographicHash::hash((url + size).toUtf8(), QCryptographicHash::Sha256).toHex();
+        const QString image = existing(paths.heroic() + u"/images-cache/"_s + QString::fromLatin1(name));
+        if (!image.isEmpty())
+            return image;
+    }
+    return {};
+}
+
+double sizeInBytes(const QJsonValue &value)
+{
+    if (value.isDouble())
+        return value.toDouble();
+    const QStringList parts = value.toString().split(u' ', Qt::SkipEmptyParts);
+    double bytes = parts.isEmpty() ? 0 : parts[0].toDouble();
+    if (parts.size() > 1) {
+        const auto power = u"BKMGT"_s.indexOf(parts[1][0].toUpper());
+        bytes *= std::pow(1024.0, std::max<qsizetype>(0, power));
+    }
+    return bytes;
+}
+
+void addHeroicActivity(Game &game, const QJsonObject &activity)
+{
+    const QJsonObject played = activity.value(game.appId).toObject();
+    game.playtimeMinutes = int(played.value("totalPlayed"_L1).toDouble());
+    game.lastPlayed = QDateTime::fromString(played.value("lastPlayed"_L1).toString(), Qt::ISODate).toSecsSinceEpoch();
+    game.lastPlayed = std::max<qint64>(0, game.lastPlayed);
+    const QFileInfo folder(game.installPath);
+    if (folder.exists())
+        game.updated = folder.lastModified().toSecsSinceEpoch();
+}
+
+QJsonObject heroicActivity(const LibraryPaths &paths)
+{
+    return readJson(paths.heroic() + u"/store/timestamp.json"_s).object();
+}
+
+QString quoted(const QString &text)
+{
+    return u'\'' + QString(text).replace(u"'"_s, u"'\"'\"'"_s) + u'\'';
+}
+
+QString steamRuntime(const LibraryPaths &paths, const QString &protonFolder)
+{
+    const QString id = parseVdf(readFile(protonFolder + u"/toolmanifest.vdf"_s))
+        .at({u"manifest"_s}).value(u"require_tool_appid"_s);
+    if (id.isEmpty())
+        return {};
+    const VdfNode folders = parseVdf(readFile(paths.steam() + u"/steamapps/libraryfolders.vdf"_s)).at({u"libraryfolders"_s});
+    QStringList roots{paths.steam()};
+    for (const VdfNode &folder : folders.children)
+        roots << folder.value(u"path"_s);
+    for (const QString &root : std::as_const(roots)) {
+        const VdfNode state = parseVdf(readFile(root + u"/steamapps/appmanifest_"_s + id + u".acf"_s)).at({u"AppState"_s});
+        const QString entry = root + u"/steamapps/common/"_s + state.value(u"installdir"_s) + u"/_v2-entry-point"_s;
+        if (state.value(u"StateFlags"_s).toInt() & 4 && QFileInfo(entry).isFile())
+            return entry;
+    }
+    return {};
+}
+
+QStringList heroicWine(const LibraryPaths &paths, Game &game, const QString &store, QStringList *proton = nullptr)
+{
+    const QJsonObject settings = readJson(paths.heroic() + u"/GamesConfig/"_s + game.appId + u".json"_s)
+        .object().value(game.appId).toObject();
+    const QJsonObject version = settings.value("wineVersion"_L1).toObject();
+    const QString wine = version.value("bin"_L1).toString();
+    game.prefix = settings.value("winePrefix"_L1).toString();
+
+    for (const QJsonValue &option : settings.value("enviromentOptions"_L1).toArray())
+        game.env << option["key"_L1].toString() + u'=' + option["value"_L1].toString();
+    QStringList wrapper;
+    for (const QJsonValue &option : settings.value("wrapperOptions"_L1).toArray()) {
+        if (option["exe"_L1].toString().isEmpty())
+            continue;
+        wrapper << quoted(option["exe"_L1].toString());
+        for (const QString &argument : QProcess::splitCommand(option["args"_L1].toString()))
+            wrapper << quoted(argument);
+    }
+
+    QStringList arguments;
+    if (version.value("type"_L1).toString() == "proton"_L1 && !wine.isEmpty() && !game.prefix.isEmpty()) {
+        // Proton's script prepares the prefix; calling its Wine directly skips that.
+        game.env << u"STEAM_COMPAT_DATA_PATH="_s + game.prefix
+                 << u"STEAM_COMPAT_CLIENT_INSTALL_PATH="_s + paths.steam()
+                 << u"STEAM_COMPAT_INSTALL_PATH="_s + game.installPath
+                 << u"WINEPREFIX="_s + game.prefix + u"/pfx"_s
+                 << u"UMU_ID=umu-0"_s << u"STORE="_s + store;
+        if (!settings.value("enableEsync"_L1).toBool(true))
+            game.env << u"PROTON_NO_ESYNC=1"_s;
+        if (!settings.value("enableFsync"_L1).toBool(true))
+            game.env << u"PROTON_NO_FSYNC=1"_s;
+        QStringList command{wine, u"waitforexitandrun"_s};
+        const QString runtime = steamRuntime(paths, QFileInfo(wine).path());
+        if (!runtime.isEmpty())
+            command = QStringList{runtime, u"--verb=waitforexitandrun"_s, u"--"_s} + command;
+        for (const QString &part : std::as_const(command))
+            wrapper << quoted(part);
+        if (proton)
+            *proton = command;
+        arguments << u"--no-wine"_s;
+    } else {
+        if (!wine.isEmpty())
+            arguments << u"--wine"_s << wine;
+        if (!game.prefix.isEmpty())
+            arguments << u"--wine-prefix"_s << game.prefix;
+    }
+    if (!wrapper.isEmpty())
+        arguments << u"--wrapper"_s << wrapper.join(u' ');
+    return arguments;
+}
+
+QString correctedExecutable(const QString &folder, const QString &executable)
+{
+    if (folder.isEmpty() || executable.isEmpty() || QFileInfo(folder + u'/' + executable).isFile())
+        return {};
+    const QString wanted = QFileInfo(executable).fileName();
+    for (const QFileInfo &entry : QDir(folder).entryInfoList(QDir::Files)) {
+        if (entry.fileName().compare(wanted, Qt::CaseInsensitive) == 0)
+            return entry.filePath();
+    }
+    return {};
+}
+
+QJsonArray installedList(const QString &path)
+{
+    const QJsonDocument document = readJson(path);
+    return document.isArray() ? document.array() : document.object().value("installed"_L1).toArray();
+}
+
+QList<Game> scanEpic(const LibraryPaths &paths)
+{
+    const QString config = paths.heroic() + u"/legendaryConfig/legendary"_s;
+    const QString legendary = heroicTool(paths, u"legendary"_s);
+    if (legendary.isEmpty())
+        return {};
+    const QJsonObject installed = readJson(config + u"/installed.json"_s).object();
+    const QJsonObject activity = heroicActivity(paths);
+    QList<Game> games;
+    for (auto it = installed.begin(); it != installed.end(); ++it) {
+        const QJsonObject info = it.value().toObject();
+        if (info.value("is_dlc"_L1).toBool())
+            continue;
+        Game game;
+        game.source = u"epic"_s;
+        game.appId = it.key();
+        game.title = info.value("title"_L1).toString(it.key());
+        game.installPath = info.value("install_path"_L1).toString();
+        game.cover = heroicIcon(paths, game.appId);
+        const QJsonArray images = readJson(config + u"/metadata/"_s + game.appId + u".json"_s)
+            .object().value("metadata"_L1).toObject().value("keyImages"_L1).toArray();
+        for (const QJsonValue &image : images) {
+            const QString type = image["type"_L1].toString();
+            QString *slot = type == "DieselGameBoxTall"_L1 ? &game.cover
+                : type == "DieselGameBox"_L1               ? &game.hero
+                : type == "DieselGameBoxLogo"_L1           ? &game.logo
+                                                           : nullptr;
+            if (slot && slot->isEmpty())
+                *slot = heroicImage(paths, image["url"_L1].toString());
+        }
+        game.bytes = sizeInBytes(info.value("install_size"_L1));
+        addHeroicActivity(game, activity);
+        game.env = {u"LEGENDARY_CONFIG_PATH="_s + config};
+        game.launch = {legendary, u"launch"_s, game.appId, u"--skip-version-check"_s};
+        const QString exe = correctedExecutable(game.installPath, info.value("executable"_L1).toString());
+        if (!exe.isEmpty())
+            game.launch << u"--override-exe"_s << exe;
+        game.launch << heroicWine(paths, game, u"egs"_s);
+        games << game;
+    }
+    return games;
+}
+
+QJsonArray gogSetup(const LibraryPaths &paths, const Game &game, const QJsonObject &installed, const QStringList &proton)
+{
+    const QJsonObject manifest = readJson(paths.heroic() + u"/gogdlConfig/heroic_gogdl/manifests/"_s + game.appId).object();
+    const QString redist = paths.heroic() + u"/tools/redist/gog/"_s;
+    QJsonArray setup;
+
+    const QString interpreter = existing(redist + u"__redist/ISI/scriptinterpreter.exe"_s);
+    if (manifest.value("scriptInterpreter"_L1).toBool() && !interpreter.isEmpty()) {
+        const auto windowsPath = [](const QString &path) { return u"Z:"_s + QString(path).replace(u'/', u'\\'); };
+        const QString code = installed.value("language"_L1).toString(u"en-US"_s);
+        const QString language = QLocale::languageToString(QLocale(code).language());
+        setup << QJsonArray::fromStringList(proton + QStringList{
+            interpreter, u"/VERYSILENT"_s, u"/DIR="_s + windowsPath(game.installPath),
+            u"/Language="_s + language, u"/LANG="_s + language, u"/ProductId="_s + game.appId, u"/galaxyclient"_s,
+            u"/buildId="_s + installed.value("buildId"_L1).toString(),
+            u"/versionName="_s + installed.value("version"_L1).toString(), u"/lang-code="_s + code,
+            u"/supportDir="_s + windowsPath(paths.heroic() + u"/gogdlConfig/heroic_gogdl/gog-support/"_s + game.appId),
+            // The typo is in GOG's script, so both spellings are needed.
+            u"/nodesktopshorctut"_s, u"/nodesktopshortcut"_s});
+    }
+
+    QStringList wanted;
+    for (const QJsonValue &dependency : manifest.value("dependencies"_L1).toArray())
+        wanted << dependency.toString();
+    for (const QJsonValue &depot : manifest.value("product"_L1).toObject().value("depots"_L1).toArray())
+        wanted << depot["redist"_L1].toString();
+    wanted.removeDuplicates();
+    if (wanted.isEmpty())
+        return setup;
+    for (const QJsonValue &depot : readJson(redist + u".gogdl-redist-manifest"_s).object().value("depots"_L1).toArray()) {
+        const QString path = depot["executable"_L1]["path"_L1].toString();
+        if (!wanted.contains(depot["dependencyId"_L1].toString()) || !path.startsWith("__redist/"_L1)
+            || existing(redist + path).isEmpty())
+            continue;
+        QStringList command = proton;
+        if (path.endsWith(".msi"_L1, Qt::CaseInsensitive))
+            command << u"msiexec"_s << u"/i"_s;
+        command << redist + path << QProcess::splitCommand(depot["executable"_L1]["arguments"_L1].toString());
+        setup << QJsonArray::fromStringList(command);
+    }
+    return setup;
+}
+
+QList<Game> scanGog(const LibraryPaths &paths)
+{
+    const QString store = paths.heroic() + u"/gog_store"_s;
+    const QString auth = existing(store + u"/auth.json"_s);
+    const QString gogdl = heroicTool(paths, u"gogdl"_s);
+    if (gogdl.isEmpty() || auth.isEmpty())
+        return {};
+    const QJsonObject activity = heroicActivity(paths);
+    QHash<QString, QJsonObject> library;
+    for (const QJsonValue &value : readJson(paths.heroic() + u"/store_cache/gog_library.json"_s).object().value("games"_L1).toArray())
+        library.insert(value["app_name"_L1].toString(), value.toObject());
+    QList<Game> games;
+    for (const QJsonValue &value : installedList(store + u"/installed.json"_s)) {
+        const QJsonObject info = value.toObject();
+        if (info.value("is_dlc"_L1).toBool())
+            continue;
+        Game game;
+        game.source = u"gog"_s;
+        game.appId = firstOf(info, {"id"_L1, "appName"_L1});
+        if (game.appId.isEmpty())
+            continue;
+        const QJsonObject known = library.value(game.appId);
+        game.installPath = firstOf(info, {"install_path"_L1, "path"_L1});
+        game.title = firstOf(known, {"title"_L1});
+        if (game.title.isEmpty())
+            game.title = firstOf(info, {"title"_L1, "name"_L1});
+        if (game.title.isEmpty())
+            game.title = QFileInfo(game.installPath).fileName();
+        if (game.title.isEmpty())
+            game.title = game.appId;
+        game.cover = heroicImage(paths, known.value("art_square"_L1).toString());
+        if (game.cover.isEmpty())
+            game.cover = heroicIcon(paths, game.appId);
+        game.hero = heroicImage(paths, known.value("art_background"_L1).toString());
+        if (game.hero.isEmpty())
+            game.hero = heroicImage(paths, known.value("art_cover"_L1).toString());
+        game.logo = heroicImage(paths, known.value("art_logo"_L1).toString());
+        game.bytes = sizeInBytes(info.value("install_size"_L1));
+        addHeroicActivity(game, activity);
+        game.env = {u"GOGDL_CONFIG_PATH="_s + store};
+        game.launch = {gogdl, u"--auth-config-path"_s, auth, u"launch"_s, u"--platform"_s};
+        // Heroic keeps a Wine choice for native games too.
+        if (info.value("platform"_L1).toString() == "linux"_L1) {
+            game.launch << u"linux"_s;
+        } else {
+            QStringList proton;
+            game.launch << u"windows"_s << heroicWine(paths, game, u"gog"_s, &proton);
+            if (!proton.isEmpty())
+                game.setup = gogSetup(paths, game, info, proton);
+        }
+        game.launch << game.installPath << game.appId;
+        games << game;
+    }
+    return games;
+}
+
+QList<Game> scanSideload(const LibraryPaths &paths)
+{
+    const QDir folder(paths.heroic() + u"/sideload_apps"_s);
+    QList<Game> games;
+    for (const QFileInfo &file : folder.entryInfoList({u"*.json"_s}, QDir::Files)) {
+        const QJsonObject info = readJson(file.filePath()).object();
+        const QString executable = info.value("executable"_L1).toString();
+        if (executable.isEmpty())
+            continue;
+        Game game;
+        game.source = u"sideload"_s;
+        game.appId = info.value("app_name"_L1).toString(file.completeBaseName());
+        game.title = info.value("title"_L1).toString(game.appId);
+        game.installPath = executable;
+        game.cover = existing(firstOf(info, {"imagePath"_L1, "image_path"_L1}));
+        game.launch = QStringList{executable} + QProcess::splitCommand(info.value("args"_L1).toString());
+        games << game;
+    }
+    return games;
+}
+
+QList<Game> scanAmazon(const LibraryPaths &paths)
+{
+    const QString store = paths.heroic() + u"/nile_store"_s;
+    const QString nile = heroicTool(paths, u"nile"_s);
+    if (nile.isEmpty())
+        return {};
+    QList<Game> games;
+    for (const QJsonValue &value : installedList(store + u"/installed.json"_s)) {
+        const QJsonObject info = value.toObject();
+        Game game;
+        game.source = u"amazon"_s;
+        game.appId = firstOf(info, {"id"_L1});
+        if (game.appId.isEmpty())
+            continue;
+        game.title = info.value("title"_L1).toString(game.appId);
+        game.installPath = info.value("install_path"_L1).toString();
+        game.cover = heroicIcon(paths, game.appId);
+        game.bytes = info.value("install_size"_L1).toDouble();
+        game.env = {u"NILE_CONFIG_PATH="_s + store};
+        game.launch = {nile, u"launch"_s, game.appId};
+        games << game;
+    }
+    return games;
+}
+
+}
+
+QStringList allSources()
+{
+    return {u"steam"_s, u"epic"_s, u"gog"_s, u"sideload"_s, u"amazon"_s};
+}
+
+QStringList enabledSources(const LibraryPaths &paths)
+{
+    const QJsonObject chosen = readJson(paths.settings()).object().value("sources"_L1).toObject();
+    QStringList enabled;
+    for (const QString &source : allSources()) {
+        if (chosen.value(source).toBool(true))
+            enabled << source;
+    }
+    return enabled;
+}
+
+QJsonObject scanLibrary(const LibraryPaths &paths, const QStringList &sources)
+{
+    QList<Game> games;
+    if (sources.contains("steam"_L1))
+        games += scanSteam(paths);
+    if (sources.contains("epic"_L1))
+        games += scanEpic(paths);
+    if (sources.contains("gog"_L1))
+        games += scanGog(paths);
+    if (sources.contains("sideload"_L1))
+        games += scanSideload(paths);
+    if (sources.contains("amazon"_L1))
+        games += scanAmazon(paths);
+
+    for (Game &game : games) {
+        const QString folder = paths.art(game.source + u'-' + game.appId);
+        for (const auto &[name, slot] : {std::pair(u"/cover"_s, &game.cover), {u"/hero"_s, &game.hero}, {u"/logo"_s, &game.logo}}) {
+            const QString image = existing(folder + name);
+            if (!image.isEmpty())
+                *slot = image;
+        }
+    }
+
+    std::sort(games.begin(), games.end(), [](const Game &a, const Game &b) {
+        const int order = a.title.compare(b.title, Qt::CaseInsensitive);
+        return order != 0 ? order < 0 : a.appId < b.appId;
+    });
+
+    QJsonArray list;
+    for (const Game &game : std::as_const(games))
+        list << game.json();
+    QJsonObject enabled;
+    for (const QString &source : allSources())
+        enabled.insert(source, sources.contains(source));
+    return {{u"games"_s, list}, {u"sources"_s, enabled}};
+}

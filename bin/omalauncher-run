@@ -1,0 +1,180 @@
+#!/bin/bash
+
+game="${1:?missing game}"
+here="$(dirname "$(realpath "$0")")"
+
+field() { jq -r ".$1 // \"\"" <<<"$game"; }
+list() { jq -j "$1 | . + \"\\u0000\"" <<<"$game"; }
+closed=()
+problem=""
+mapfile -d '' -t launch < <(list '.launch[]')
+
+steam_game() { pgrep -of 'SteamLaunch AppId='"${1:-}"; }
+
+steam_downloading() {
+  local library
+  while read -r library; do
+    [[ -n $(find "$library/steamapps/downloading" -type f -mmin -2 -print -quit 2>/dev/null) ]] && return 0
+  done < <(
+    echo "$HOME/.local/share/Steam"
+    sed -nE 's/^\s*"path"\s+"(.*)"$/\1/p' "$HOME/.local/share/Steam/steamapps/libraryfolders.vdf" 2>/dev/null
+  )
+  return 1
+}
+
+# Both read the pad in the background: X would open Steam's keyboard in any game.
+close_stores() {
+  local heroic i
+  heroic="$(pgrep -xo heroic)"
+  if [[ -n $heroic ]] && ! pgrep -x 'legendary|gogdl|nile' >/dev/null; then
+    kill "$heroic" 2>/dev/null && closed+=(heroic)
+  fi
+  if pgrep -x steam >/dev/null && ! steam_game >/dev/null && ! steam_downloading; then
+    closed+=(steam)
+    steam -shutdown >/dev/null 2>&1 &
+    for ((i = 0; i < 40; i++)); do
+      pgrep -x steam >/dev/null || break
+      sleep 0.5
+    done
+  fi
+}
+
+# uwsm-app only returns when what it opened ends.
+in_background() { setsid uwsm-app -- "$@" >/dev/null 2>&1 </dev/null & }
+
+reopen_stores() {
+  local store
+  for store in "${closed[@]}"; do
+    case "$store" in
+    heroic) in_background heroic --no-gui ;;
+    steam) in_background steam -silent ;;
+    esac
+  done
+}
+
+# legendary exits right after starting the game, so wait for the whole cgroup.
+# Outside uwsm-app's own scope it would hold unrelated processes.
+wait_for_game() {
+  local group pids pid
+  group="$(sed -n 's/^0:://p' /proc/self/cgroup)"
+  local procs="${OMALAUNCHER_PROCS:-/sys/fs/cgroup$group/cgroup.procs}"
+  [[ -n ${OMALAUNCHER_PROCS:-} || ${group##*/} == *omalauncher*run* ]] || return
+  while :; do
+    pids=()
+    while read -r pid; do
+      [[ $pid != "$$" && -d /proc/$pid ]] && pids+=("$pid")
+    done <"$procs"
+    ((${#pids[@]})) || return
+    waitpid "${pids[@]}" 2>/dev/null || sleep 1
+  done
+}
+
+steam_step() {
+  case "$1" in
+  ProcessingShaderCache)
+    local percent
+    percent="$(tail -c 4096 "$logs/shader_log.txt" 2>/dev/null | grep -oP "replaying $2 \\(\\K[0-9]+(?=%)" | tail -1)"
+    echo "Steam está compilando los shaders${percent:+ · $percent %}"
+    ;;
+  SynchronizingCloud) echo "Sincronizando partidas guardadas" ;;
+  *Update* | *Download*) echo "Steam está actualizando el juego" ;;
+  ProcessingInstallScript) echo "Steam está preparando el juego" ;;
+  esac
+}
+
+# Steam's log is the only reliable signal: its install steps run under the same
+# process name as the game.
+play_steam() {
+  local id logs log size events tail_pid line task="" waiting=0 quiet=0 said="" now launched=0 started pid i
+  id="$(field appId)"
+  logs="$HOME/.local/share/Steam/logs"
+  log="$logs/console_log.txt"
+  size="$(stat -c %s "$log" 2>/dev/null || echo 0)"
+  exec {events}< <(exec tail -c "+$((size + 1))" -F "$log" 2>/dev/null)
+  tail_pid=$!
+
+  "$here/omalauncher-steam" hide "$$"
+  pgrep -x steam >/dev/null || launch=(steam -silent "${launch[@]:1}")
+  in_background "${launch[@]}"
+
+  while ((SECONDS < 3600)); do
+    if read -r -t 2 -u "$events" line; then
+      quiet=0
+      case "$line" in
+      *"[AppID $id,"*"LaunchApp changed task to "*)
+        task="${line##*changed task to }" task="${task%% *}" waiting=0
+        [[ $task == Completed ]] && { launched=1; break; }
+        ;;
+      *"[AppID $id,"*"LaunchApp waiting for user response"*) waiting=1 ;;
+      *"[AppID $id,"*"LaunchApp continues"*) waiting=0 ;;
+      *"[AppID $id,"*"LaunchApp failed"*) break ;;
+      *) continue ;;
+      esac
+    else
+      # Steam needs an answer from its window. Shader compilation also "waits".
+      ((++quiet == 2 && waiting)) && [[ $task != ProcessingShaderCache ]] && {
+        "$here/omalauncher" --hide
+        in_background "$here/omalauncher-steam" open steam://open/main
+      }
+    fi
+    now="$(steam_step "$task" "$id")"
+    [[ $now != "$said" ]] && "$here/omalauncher" --status "$now"
+    said="$now"
+  done
+  kill "$tail_pid" 2>/dev/null
+  exec {events}<&-
+  if ((!launched)); then
+    problem=failed
+    return
+  fi
+
+  started=$SECONDS
+  for ((i = 0; i < 30; i++)); do
+    steam_game "$id " >/dev/null && break
+    sleep 1
+  done
+  while pid="$(steam_game "$id ")"; do
+    waitpid "$pid" 2>/dev/null
+    sleep 0.3
+  done
+  ((SECONDS - started < 10)) && problem=closed
+}
+
+play_heroic() {
+  local prefix log environment steps step started status i
+  prefix="$(field prefix)"
+  mapfile -d '' -t environment < <(list '.env[]')
+  steps="$(jq '.setup | length' <<<"$game")"
+  log="${XDG_CACHE_HOME:-$HOME/.cache}/omalauncher/launch.log"
+  mkdir -p "$(dirname "$log")"
+  : >"$log"
+
+  if [[ -n $prefix && ! -e $prefix/omalauncher-ready ]] && { [[ ! -d $prefix ]] || ((steps > 0)); }; then
+    mkdir -p "$prefix"
+    "$here/omalauncher" --status "La primera vez tarda un poco más."
+    for ((i = 0; i < steps; i++)); do
+      mapfile -d '' -t step < <(list ".setup[$i][]")
+      timeout 300 env "${environment[@]}" "${step[@]}" >>"$log" 2>&1 \
+        || echo "omalauncher: setup failed: ${step[*]}" >>"$log"
+    done
+    : >"$prefix/omalauncher-ready"
+  fi
+
+  started=$SECONDS
+  env "${environment[@]}" "${launch[@]}" >>"$log" 2>&1
+  status=$?
+  wait_for_game
+  ((status != 0 && SECONDS - started < 60)) && problem=closed
+}
+
+if [[ $(field source) == steam ]]; then
+  play_steam
+  (sleep 6; "$here/omalauncher-steam" release "$$") >/dev/null 2>&1 </dev/null &
+else
+  [[ $(field closeStores) == true ]] && close_stores
+  play_heroic
+  reopen_stores
+fi
+
+[[ -e $XDG_RUNTIME_DIR/omalauncher-console-left ]] && exit 0
+exec uwsm-app -- "$here/omalauncher" --return "$(field section):$(field id)" $problem

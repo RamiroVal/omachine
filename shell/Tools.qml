@@ -1,0 +1,340 @@
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Io
+
+Rectangle {
+  id: root
+
+  signal closeRequested()
+  property var dialog: null
+  property bool searching: false
+  property int index: 0
+  property bool pad: false
+  property bool onControls: false
+
+  color: Theme.bar
+  property bool shown: false
+  property real hiddenPart: shown ? 0 : 1
+  signal hidden()
+  transform: Translate { y: root.hiddenPart * root.height }
+  Behavior on hiddenPart {
+    NumberAnimation {
+      duration: Theme.duration(240)
+      easing.type: Easing.OutCubic
+      onRunningChanged: if (!running && !root.shown) root.hidden()
+    }
+  }
+  Rectangle { width: parent.width; height: Math.max(1, Theme.px(1)); color: Theme.line }
+
+  property var windows: []
+  property bool surveyed: false
+  function survey() { if (surveyor.running) again.restart(); else surveyor.running = true }
+  Timer { id: again; interval: 80; onTriggered: root.survey() }
+  Process {
+    id: surveyor
+    running: true
+    command: ["hyprctl", "repl", "return omalauncher.windows()"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        root.windows = text.split("\n").map(line => line.trim().split("\t")).filter(part => part.length >= 3)
+          .map(part => ({ address: part[0], place: part[1], name: part[2].toLowerCase(), app: part[3] || "" }))
+        if (root.opening !== "" && root.windows.some(window => window.app === root.opening)) root.opening = ""
+        if (root.surveyed) return
+        root.surveyed = true
+        root.searching = !root.windows.some(window => window.place === "open")
+        if (root.searching) search.forceActiveFocus()
+      }
+    }
+  }
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      if (["openwindow", "closewindow", "movewindow"].indexOf(event.name) >= 0) again.restart()
+    }
+  }
+
+  property string opening: ""
+  Timer { interval: 15000; running: root.opening !== ""; onTriggered: root.opening = "" }
+
+  function slug(app) { return app.id.replace(/[^A-Za-z0-9_.]/g, "_") }
+  readonly property var terminalApps: DesktopEntries.applications.values.filter(app => app.runInTerminal).map(slug)
+  function windowsOf(app) {
+    var id = slug(app), names = [app.id.toLowerCase(), String(app.startupClass || "").toLowerCase()]
+    return windows.filter(function(window) {
+      if (window.app === id) return true
+      if (terminalApps.indexOf(window.app) >= 0 || window.name === "") return false
+      return names.indexOf(window.name) >= 0 || (app.runInTerminal && window.name.endsWith("." + names[0]))
+    })
+  }
+  function placeOf(app) {
+    var own = windowsOf(app)
+    return own.some(window => window.place === "open") ? "open"
+      : own.some(window => window.place === "minimized") ? "minimized" : ""
+  }
+
+  FileView {
+    id: history
+    path: Quickshell.env("HOME") + "/.config/omalauncher/tools.json"
+    blockLoading: true
+    blockWrites: true
+    printErrors: false
+  }
+  property var used: []
+  FileView {
+    path: Quickshell.env("HOME") + "/.config/omalauncher/config.json"
+    printErrors: false
+    onLoaded: { try { Sounds.enabled = JSON.parse(text()).sounds !== false } catch (error) { Sounds.enabled = true } }
+    onLoadFailed: Sounds.enabled = true
+  }
+  Component.onCompleted: { try { used = JSON.parse(history.text()) } catch (error) { used = [] } }
+
+  function rank(app) {
+    var at = used.indexOf(app.id)
+    if (at >= 0) return at - 100
+    var kinds = ["WebBrowser", "InstantMessaging", "Chat", "Music", "Player", "TerminalEmulator", "FileManager"]
+    for (var i = 0; i < kinds.length; i++) if (app.categories.indexOf(kinds[i]) >= 0) return i
+    return 100
+  }
+  function plain(text) { return String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() }
+
+  readonly property var apps: {
+    var wanted = plain(search.text)
+    return DesktopEntries.applications.values.filter(function(app) {
+      return !app.noDisplay && (wanted === "" || plain(app.name).indexOf(wanted) >= 0 || plain(app.genericName).indexOf(wanted) >= 0)
+    }).sort(function(a, b) { return rank(a) - rank(b) || a.name.localeCompare(b.name) })
+  }
+  onAppsChanged: index = 0
+
+  function toggle(app) {
+    if (!app) return
+    var own = windowsOf(app), place = placeOf(app)
+    if (place === "open") {
+      tell("minimize", own.filter(window => window.place === "open"))
+      return
+    }
+    if (own.length === 0 && opening === slug(app)) return
+    used = [app.id].concat(used.filter(id => id !== app.id)).slice(0, 8)
+    history.setText(JSON.stringify(used) + "\n")
+    searching = false
+    search.text = ""
+    if (own.length > 0) {
+      tell("bring", place === "minimized" ? own.filter(window => window.place === place) : own.slice(0, 1))
+      return
+    }
+    opening = slug(app)
+    Quickshell.execDetached([Quickshell.shellPath("../bin/omalauncher-tools"), "open", app.id + ".desktop"])
+  }
+  function closable(app) { return app ? windowsOf(app).filter(window => window.place !== "elsewhere") : [] }
+  function confirmClose(app) {
+    if (!dialog || closable(app).length === 0) return
+    Sounds.play("open")
+    dialog.open("¿Cerrar " + app.name + "?", function() {
+      return [
+        { label: "Cancelar", run: function() {} },
+        { label: "Cerrar", run: function() { root.tell("close", root.closable(app)) } }
+      ]
+    })
+  }
+  function tell(what, targets) {
+    Quickshell.execDetached(["hyprctl", "eval", "omalauncher." + what + "({" + targets.map(window => "'" + window.address + "'").join(",") + "})"])
+  }
+
+  function input(action) {
+    if (!shown) return
+    var state = () => [index, onControls, controls.index, controls.volume, controls.brightness].join()
+    var before = state()
+    if (dialog && dialog.opened && action !== "tools" && action !== "close") {
+      var entry = dialog.index
+      dialog.input(action)
+      if (!dialog.opened && action !== "accept") Sounds.play("back")
+      else if (dialog.index !== entry) Sounds.play("move")
+      return
+    }
+    act(action)
+    if (action === "accept") Sounds.play("accept")
+    else if (state() !== before) Sounds.play("move")
+  }
+
+  function act(action) {
+    if (action.startsWith("+")) action = action.slice(1)
+    if (action === "prevLetter" || action === "nextLetter") controls.step("volume", action === "nextLetter" ? 5 : -5)
+    else if (action === "prevTab" || action === "nextTab") controls.step("brightness", action === "nextTab" ? 5 : -5)
+    else if (action === "options") controls.toggleMute()
+    else if (action === "discard") { if (!onControls) confirmClose(apps[index]) }
+    else if (action === "tools" || action === "close") closeRequested()
+    else if (action === "back") { if (controls.adjusting) controls.adjusting = false; else closeRequested() }
+    else if (action === "up") onControls = controls.items.length > 0
+    else if (action === "down") onControls = false
+    else if (onControls) controls.input(action)
+    else if (action === "left") index = Math.max(0, index - 1)
+    else if (action === "right") index = Math.min(apps.length - 1, index + 1)
+    else if (action === "accept") toggle(apps[index])
+  }
+
+  Controls {
+    id: controls
+    anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: Theme.px(8); topMargin: Theme.px(6) }
+    height: Theme.px(54)
+    focused: root.onControls
+    narrow: root.width < Theme.px(1240)
+    pad: root.pad
+  }
+
+  Rectangle {
+    id: field
+    anchors { left: parent.left; leftMargin: Theme.px(20); verticalCenter: row.verticalCenter }
+    width: Theme.px(230)
+    height: Theme.px(44)
+    radius: Theme.rounding
+    color: Theme.background
+    border.width: Theme.px(2)
+    border.color: root.searching ? Theme.accent : Theme.line
+    Label {
+      anchors { left: parent.left; leftMargin: Theme.px(14); verticalCenter: parent.verticalCenter }
+      visible: search.text === ""
+      text: "Buscar aplicación"
+      size: 15
+      color: Theme.text
+    }
+    TextInput {
+      id: search
+      anchors { fill: parent; leftMargin: Theme.px(14); rightMargin: Theme.px(14) }
+      verticalAlignment: TextInput.AlignVCenter
+      clip: true
+      onTextChanged: root.onControls = false
+      color: Theme.strong
+      selectionColor: Theme.selection
+      font.family: Theme.font
+      font.pixelSize: Theme.px(15)
+      Keys.onPressed: function(event) {
+        var action = ({ [Qt.Key_Left]: "left", [Qt.Key_Right]: "right", [Qt.Key_Return]: "accept",
+          [Qt.Key_Enter]: "accept", [Qt.Key_Escape]: "back", [Qt.Key_Up]: "up", [Qt.Key_Down]: "down", [Qt.Key_Tab]: "right", [Qt.Key_Backtab]: "left" })[event.key]
+        if (event.key === Qt.Key_Delete && search.text === "") action = "discard"
+        if (!action) return
+        event.accepted = true
+        root.input(action)
+      }
+    }
+    MouseArea {
+      anchors.fill: parent
+      cursorShape: Qt.IBeamCursor
+      onPressed: { root.searching = true; search.forceActiveFocus() }
+    }
+  }
+
+  ListView {
+    id: row
+    anchors { left: field.right; right: parent.right; top: controls.bottom; bottom: parent.bottom; leftMargin: Theme.px(16); rightMargin: Theme.px(16) }
+    orientation: ListView.Horizontal
+    clip: true
+    model: root.apps
+    currentIndex: root.index
+    highlightMoveDuration: Theme.duration(180)
+    highlight: Item {
+      Rectangle {
+        anchors { fill: parent; margins: Theme.px(6) }
+        radius: Theme.rounding
+        color: Theme.selection
+        border.width: Theme.px(2)
+        border.color: Theme.accent
+        opacity: root.onControls ? 0.35 : 1
+        Behavior on opacity { NumberAnimation { duration: Theme.duration(140) } }
+      }
+    }
+    boundsBehavior: Flickable.StopAtBounds
+    delegate: Item {
+      id: tile
+      required property var modelData
+      required property int index
+      readonly property bool current: root.index === index && !root.onControls
+      readonly property string place: root.placeOf(modelData)
+      readonly property bool opening: place === "" && root.opening === root.slug(modelData)
+      width: Theme.px(92)
+      height: row.height
+      Rectangle {
+        anchors { fill: parent; margins: Theme.px(6) }
+        radius: Theme.rounding
+        color: Qt.alpha(Theme.accent, 0.22)
+        opacity: tile.place === "open" ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Theme.duration(180); easing.type: Easing.OutCubic } }
+      }
+      Rectangle {
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.px(11) }
+        width: Theme.px(tile.place === "open" ? 28 : 6)
+        height: Theme.px(3)
+        color: tile.place === "open" ? Theme.accent : Theme.text
+        visible: tile.place !== "" || tile.opening
+        Behavior on width { NumberAnimation { duration: Theme.duration(180); easing.type: Easing.OutCubic } }
+        SequentialAnimation on opacity {
+          running: tile.opening
+          loops: Animation.Infinite
+          alwaysRunToEnd: true
+          NumberAnimation { to: 0.2; duration: 350 }
+          NumberAnimation { to: 1; duration: 350 }
+        }
+      }
+      Image {
+        id: icon
+        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Theme.px(16) }
+        width: Theme.px(36)
+        height: width
+        sourceSize: Qt.size(width * 1.15, height * 1.15)
+        scale: tile.current ? 1.15 : 1
+        Behavior on scale { NumberAnimation { duration: Theme.duration(180); easing.type: Easing.OutCubic } }
+        asynchronous: true
+        source: Quickshell.iconPath(tile.modelData.icon, true)
+      }
+      Label {
+        anchors.centerIn: icon
+        visible: icon.status !== Image.Ready
+        text: tile.modelData.name.charAt(0).toUpperCase()
+        size: 26
+        font.bold: true
+        color: Theme.accent
+      }
+      Label {
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.px(10); bottomMargin: Theme.px(17) }
+        horizontalAlignment: Text.AlignHCenter
+        elide: Text.ElideRight
+        text: tile.modelData.name
+        size: 12
+      }
+      MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: function(mouse) {
+          root.onControls = false
+          root.index = tile.index
+          if (mouse.button === Qt.RightButton) root.confirmClose(tile.modelData)
+          else root.toggle(tile.modelData)
+        }
+      }
+    }
+    WheelHandler { onWheel: event => row.contentX = Math.max(0, Math.min(row.contentWidth - row.width, row.contentX - event.angleDelta.y)) }
+  }
+  Label {
+    anchors.centerIn: row
+    visible: root.apps.length === 0
+    text: "Ninguna aplicación se llama así"
+    size: 15
+    color: Theme.text
+  }
+
+  Row {
+    id: hint
+    readonly property real space: root.width - controls.contentWidth
+    readonly property bool closing: !root.onControls && root.closable(root.apps[root.index]).length > 0
+    readonly property bool roomy: root.pad && space > Theme.px(closing ? 390 : 280)
+    anchors { right: parent.right; rightMargin: Theme.px(20); verticalCenter: controls.verticalCenter }
+    spacing: Theme.px(8)
+    KeyCap { visible: hint.roomy; key: "X"; anchors.verticalCenter: parent.verticalCenter }
+    Label { visible: hint.roomy; text: "Silenciar  "; size: 15; anchors.verticalCenter: parent.verticalCenter }
+    KeyCap { visible: hint.closing && hint.space > Theme.px(260); key: root.pad ? "Y" : "Supr"; anchors.verticalCenter: parent.verticalCenter }
+    Label { visible: hint.closing && hint.space > Theme.px(260); text: "Cerrar  "; size: 15; anchors.verticalCenter: parent.verticalCenter }
+    KeyCap { key: root.pad ? "B" : "Super + S"; anchors.verticalCenter: parent.verticalCenter }
+    Label { text: "Volver"; size: 15; anchors.verticalCenter: parent.verticalCenter }
+    TapHandler { onTapped: root.closeRequested() }
+  }
+}

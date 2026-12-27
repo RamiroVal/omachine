@@ -1,0 +1,19 @@
+#!/bin/bash
+
+# Shadows Omarchy's command, whose OSD lives in the shell console mode turns off.
+
+icon="" message="" progress=""
+while (($#)); do
+  case $1 in
+  -i | --icon) icon="${2:-}" ;;
+  -m | --message) message="${2:-}" ;;
+  -p | --progress) progress="${2:-}" ;;
+  esac
+  shift 2 || break
+done
+
+state="$XDG_RUNTIME_DIR/omalauncher-osd.json"
+jq -cn --arg icon "$icon" --arg message "$message" --arg value "$progress" --arg at "$EPOCHREALTIME" \
+  '{$icon, $message, $value, $at}' >"$state.$$" && mv "$state.$$" "$state"
+flock -n "$XDG_RUNTIME_DIR/omalauncher-osd.lock" \
+  quickshell -n -p "$(dirname "$(realpath "$0")")/../../shell/osd.qml" >/dev/null 2>&1 </dev/null &

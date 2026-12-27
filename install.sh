@@ -1,91 +1,44 @@
 #!/bin/bash
 
-# Instala (o actualiza) el plugin rami.game-mode desde este proyecto en la
-# configuracion de Omarchy y lo habilita en la barra.
-#
-# Uso:
-#   ./install.sh            instala + habilita
-#   ./install.sh --copy     copia en vez de enlazar (desarrollo con symlink es
-#                           lo comodo, pero si prefieres una copia real usa esto)
-#   ./install.sh --remove   desinstala (quita el enlace/copia y deshabilita)
-
 set -euo pipefail
 
-PLUGIN_ID="rami.game-mode"
-PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
-PLUGIN_SRC="$PROJECT_DIR/plugin"
-PLUGIN_DEST="$HOME/.config/omarchy/plugins/$PLUGIN_ID"
-MODE="link"
+project="$(cd "$(dirname "$0")" && pwd)"
+command="$HOME/.local/bin/omalauncher"
+entry="$HOME/.local/share/applications/omalauncher.desktop"
+icon="$HOME/.local/share/icons/hicolor/scalable/apps/omalauncher.svg"
+service="$HOME/.local/bin/omalauncher-pad"
+unit="$HOME/.config/systemd/user/omalauncher-pad.service"
 
-for arg in "$@"; do
-  case "$arg" in
-  --copy) MODE="copy" ;;
-  --remove) MODE="remove" ;;
-  -h | --help)
-    echo "Usage: $0 [--copy | --remove]"
-    exit 0
-    ;;
-  esac
-done
-
-command -v omarchy >/dev/null 2>&1 || { echo "omarchy CLI no encontrado" >&2; exit 1; }
-
-echo "> Validando manifest..."
-omarchy plugin validate "$PLUGIN_SRC"
-
-if [[ $MODE == "remove" ]]; then
-  echo "> Deshabilitando $PLUGIN_ID..."
-  omarchy plugin disable "$PLUGIN_ID" 2>/dev/null || true
-  echo "> Quitando $PLUGIN_DEST..."
-  rm -rf "$PLUGIN_DEST"
-  echo "Listo."
+case "${1:-}" in
+"") ;;
+--remove)
+  systemctl --user disable --now omalauncher-pad.service 2>/dev/null || true
+  rm -f "$command" "$entry" "$icon" "$service" "$unit"
+  systemctl --user daemon-reload
+  echo "OmaLauncher uninstalled."
   exit 0
+  ;;
+*)
+  echo "Usage: $0 [--remove]" >&2
+  exit 1
+  ;;
+esac
+
+cmake -S "$project" -B "$project/build" -DCMAKE_BUILD_TYPE=Release >/dev/null
+cmake --build "$project/build" --target omalauncher-library omalauncher-art omalauncher-pad omalauncher-stats omalauncher-sound
+
+mkdir -p "$(dirname "$command")" "$(dirname "$entry")" "$(dirname "$unit")" "$(dirname "$icon")"
+ln -sfn "$project/bin/omalauncher" "$command"
+ln -sfn "$project/share/omalauncher.desktop" "$entry"
+ln -sfn "$project/share/omalauncher.svg" "$icon"
+ln -sfn "$project/shell/bin/omalauncher-pad" "$service"
+install -m 644 "$project/share/omalauncher-pad.service" "$unit"
+
+systemctl --user daemon-reload
+systemctl --user enable omalauncher-pad.service
+systemctl --user restart omalauncher-pad.service
+
+echo "Done. Open OmaLauncher with the Xbox button, from Super + Space, or with: omalauncher"
+if [[ -e $HOME/.config/omarchy/plugins/rami.game-mode ]]; then
+  echo "The previous plugin is still installed; remove it with: omarchy plugin remove rami.game-mode"
 fi
-
-mkdir -p "$HOME/.config/omarchy/plugins"
-
-if [[ $MODE == "link" ]]; then
-  if [[ -L $PLUGIN_DEST ]]; then
-    ln -sfn "$PLUGIN_SRC" "$PLUGIN_DEST"
-  else
-    rm -rf "$PLUGIN_DEST"
-    ln -s "$PLUGIN_SRC" "$PLUGIN_DEST"
-  fi
-  echo "> Enlazado: $PLUGIN_DEST -> $PLUGIN_SRC"
-else
-  mkdir -p "$PLUGIN_DEST"
-  cp -r "$PLUGIN_SRC"/. "$PLUGIN_DEST/"
-  echo "> Copiado a $PLUGIN_DEST"
-fi
-
-# El wrapper de gamescope a PATH del usuario para que las entradas puedan
-# usarlo ("action": "omarchy-gamescope ..."). No sobreescribe.
-if [[ ! -e "$HOME/.local/bin/omarchy-gamescope" ]]; then
-  mkdir -p "$HOME/.local/bin"
-  cp "$PROJECT_DIR/gamescope/omarchy-gamescope" "$HOME/.local/bin/omarchy-gamescope"
-  chmod +x "$HOME/.local/bin/omarchy-gamescope"
-  echo "> Instalado ~/.local/bin/omarchy-gamescope"
-fi
-
-# El demonio y helpers deben ser ejecutables (pierden el bit al copiarse).
-chmod +x "$PLUGIN_DEST"/bin/* 2>/dev/null || true
-
-if command -v omarchy-shell >/dev/null 2>&1 && omarchy-shell shell ping >/dev/null 2>&1; then
-  echo "> Rescaneando plugins..."
-  omarchy-shell shell rescanPlugins
-  sleep 1
-  echo "> Habilitando $PLUGIN_ID en la barra..."
-  omarchy plugin enable "$PLUGIN_ID" --section right || {
-    echo "El plugin quedo instalado pero no habilitado. La shell podria no estar activa;" >&2
-    echo "cuando vuelvas a entrar, corre: omarchy plugin enable $PLUGIN_ID --section right" >&2
-  }
-  echo "> Reiniciando shell para cargar entry points..."
-  omarchy restart shell 2>/dev/null || true
-else
-  echo "La shell no responde; dejala en ejecucion y corre luego:"
-  echo "  omarchy plugin enable $PLUGIN_ID --section right"
-  echo "  omarchy restart shell"
-fi
-
-echo "Listo. Entra al modo consola desde el icono de mando de la barra,"
-echo "o con: omarchy-shell shell toggle rami.game-mode"

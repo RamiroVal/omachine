@@ -1,0 +1,244 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+Singleton {
+  id: root
+
+  readonly property string configPath: Quickshell.env("HOME") + "/.config/omalauncher/config.json"
+  readonly property string logPath: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/omalauncher/launch.log"
+  readonly property var storeNames: ({ steam: "Steam", epic: "Epic", gog: "GOG", amazon: "Amazon", sideload: "Otros" })
+
+  property bool ready: false
+  property bool introducing: false
+  property var games: []
+  property var sources: ({ steam: true, epic: true, gog: true, amazon: true, sideload: true })
+  property bool closeStores: true
+  property bool downloadArt: true
+  property bool sounds: true
+  property var recents: ({})
+
+  readonly property var returned: (Quickshell.env("OMALAUNCHER_RETURN") || "").match(/^([01]):(.+)$/)
+  property int section: returned ? Number(returned[1]) : 0
+  function returnIndex(list) {
+    return returned ? Math.max(0, list.findIndex(function(game) { return game.id === returned[2] })) : 0
+  }
+
+  readonly property bool severalStores: {
+    for (var i = 1; i < games.length; i++) if (games[i].source !== games[0].source) return true
+    return false
+  }
+
+  readonly property var recentGames: games.slice().sort(function(a, b) {
+    return b.lastPlayed - a.lastPlayed || b.updated - a.updated || a.sortTitle.localeCompare(b.sortTitle)
+  })
+
+  function sortTitle(title) { return title.replace(/^(the|a|an|el|la|los|las)\s+/i, "") }
+
+  function letterOf(title) {
+    var first = title.normalize("NFD").charAt(0).toUpperCase()
+    return first >= "A" && first <= "Z" ? first : "#"
+  }
+
+  function accept(text) {
+    var found
+    try { found = JSON.parse(text).games } catch (error) { found = null }
+    if (!Array.isArray(found)) {
+      console.warn("omalauncher: el escaner no devolvio una biblioteca")
+      found = []
+    }
+    for (var i = 0; i < found.length; i++) {
+      var game = found[i]
+      game.sortTitle = sortTitle(game.title)
+      game.letter = letterOf(game.sortTitle)
+      game.lastPlayed = Math.max(game.lastPlayed, recents[game.id] || 0)
+    }
+    found.sort(function(a, b) {
+      return a.letter.localeCompare(b.letter) || a.sortTitle.localeCompare(b.sortTitle)
+    })
+    games = found
+    ready = true
+    if (downloadArt && !artSearched) {
+      artSearched = true
+      artFinder.running = true
+    }
+  }
+
+  property bool scanAgain: false
+
+  function scan() {
+    if (scanner.running) { scanAgain = true; return }
+    var enabled = Object.keys(sources).filter(function(id) { return sources[id] })
+    scanner.command = [Quickshell.shellPath("bin/omalauncher-library"), "--sources", enabled.join(",")]
+    scanner.running = true
+  }
+
+  Process {
+    id: scanner
+    stdout: StdioCollector { id: output }
+    onExited: {
+      if (root.scanAgain) {
+        root.scanAgain = false
+        Qt.callLater(root.scan)
+      } else {
+        root.accept(output.text)
+      }
+    }
+  }
+
+  property bool artSearched: false
+  Process {
+    id: artFinder
+    command: [Quickshell.shellPath("bin/omalauncher-art")]
+    stdout: StdioCollector { id: artCount }
+    onExited: if (Number(artCount.text) > 0) root.scan()
+  }
+
+  FileView {
+    id: config
+    path: root.configPath
+    blockLoading: true
+    blockWrites: true
+    printErrors: false
+  }
+
+  function save() {
+    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, recents: recents }, null, 2) + "\n")
+  }
+
+  function toggleSource(id) {
+    var next = Object.assign({}, sources)
+    next[id] = !next[id]
+    sources = next
+    save()
+    scan()
+  }
+
+  function toggleCloseStores() { closeStores = !closeStores; save() }
+
+  function toggleSounds() {
+    sounds = !sounds
+    save()
+    Sounds.enabled = sounds
+    Sounds.play("accept")
+  }
+
+  function toggleArt() {
+    downloadArt = !downloadArt
+    save()
+    artSearched = false
+    if (downloadArt) scan()
+  }
+
+  Component.onCompleted: {
+    try {
+      var stored = JSON.parse(config.text())
+      sources = Object.assign({}, sources, stored.sources)
+      closeStores = stored.closeStores !== false
+      downloadArt = stored.downloadArt !== false
+      sounds = stored.sounds !== false
+      recents = stored.recents || {}
+    } catch (error) {
+    }
+    Sounds.enabled = sounds
+    scan()
+  }
+
+  function runAndQuit(command) {
+    Quickshell.execDetached(["uwsm-app", "--"].concat(command))
+    leave()
+  }
+
+  property bool exiting: false
+  function leave() {
+    if (exiting) return
+    exiting = true
+    desktop.running = true
+  }
+  Process {
+    id: desktop
+    command: [Quickshell.shellPath("../bin/omalauncher-console"), "leave"]
+    onExited: root.quit()
+  }
+  Timer { interval: 10000; running: root.exiting; onTriggered: root.quit() }
+
+  readonly property int lockSeconds: {
+    if (stayAwake.loaded) return 0
+    try {
+      var value = JSON.parse(omarchyConfig.text()).idle.lock
+      return value === undefined ? 300 : Math.max(0, Number(value) || 0)
+    } catch (error) { return 300 }
+  }
+  FileView { id: omarchyConfig; path: Quickshell.env("HOME") + "/.config/omarchy/shell.json"; blockLoading: true; printErrors: false }
+  FileView { id: stayAwake; path: Quickshell.env("HOME") + "/.local/state/omarchy/indicators/stay-awake"; blockLoading: true; printErrors: false }
+
+  property bool locked: false
+  property bool tools: false
+  function lock() {
+    locked = true
+    Quickshell.execDetached([Quickshell.shellPath("../bin/omalauncher-console"), "lock"])
+  }
+
+  function openInSteam(address) { runAndQuit([Quickshell.shellPath("../bin/omalauncher-steam"), "open", address]) }
+
+  property bool leaving: false
+  function quit() { leaving = true; farewell.start() }
+  Timer { id: farewell; interval: Theme.duration(140); onTriggered: Qt.quit() }
+
+  property var launching: null
+  property string launchStatus: ""
+  Timer { id: patience; interval: 180000; running: root.launching !== null; onTriggered: root.quit() }
+  onLaunchStatusChanged: if (launching) patience.restart()
+
+  function cameBack(id, problem) {
+    launching = null
+    scan()
+    tell(id, problem)
+  }
+
+  signal troubled(var game, string problem)
+  function tell(id, problem) {
+    var game = games.find(function(game) { return game.id === id })
+    if (game && problem) troubled(game, problem)
+  }
+
+  function play(game) {
+    if (launching) return
+    var next = Object.assign({}, recents)
+    next[game.id] = Math.floor(Date.now() / 1000)
+    recents = next
+    save()
+    launchStatus = ""
+    launching = game
+    Sounds.play("launch")
+    Quickshell.execDetached(["uwsm-app", "--", Quickshell.shellPath("../bin/omalauncher-run"), 
+      JSON.stringify(Object.assign({ section: String(section), closeStores: closeStores }, game))])
+  }
+
+  function lastPlayedText(game) {
+    if (!game.lastPlayed && game.playtimeMinutes) return ""
+    if (!game.lastPlayed) return "Sin jugar todavía"
+    var then = new Date(game.lastPlayed * 1000)
+    var now = new Date()
+    var days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate())
+      - new Date(then.getFullYear(), then.getMonth(), then.getDate())) / 86400000)
+    if (days <= 0) return "Jugado hoy"
+    if (days === 1) return "Jugado ayer"
+    if (days < 30) return "Jugado hace " + days + " días"
+    return "Jugado el " + then.toLocaleDateString(Qt.locale(), "d MMM yyyy")
+  }
+
+  function playtimeText(game) {
+    var minutes = game.playtimeMinutes
+    if (!minutes) return ""
+    if (minutes < 60) return minutes + " min"
+    var rest = minutes % 60
+    return Math.floor(minutes / 60) + " h" + (minutes < 600 && rest ? " " + rest + " min" : "")
+  }
+
+  function sizeText(game) {
+    return game.sizeGb > 0 ? game.sizeGb.toLocaleString(Qt.locale(), "f", 1) + " GB" : ""
+  }
+}

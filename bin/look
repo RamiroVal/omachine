@@ -1,0 +1,12 @@
+#!/bin/bash
+
+set -euo pipefail
+
+out="$(realpath -m "${1:?missing output path}")"
+shift
+rm -f "$out"
+LOOK_OUT="$out" LOOK_INPUT="$*" QT_QPA_PLATFORM=offscreen \
+  timeout 20 quickshell -p "$(dirname "$(realpath "$0")")/../shell/look.qml" 2>&1 \
+  | grep -vE 'WAYLAND_DISPLAY|--- WARNING|If you are actually|window masks|INFO' || true
+[[ -s $out ]] || { echo "no image was produced" >&2; exit 1; }
+echo "$out"

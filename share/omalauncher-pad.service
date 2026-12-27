@@ -1,0 +1,14 @@
+[Unit]
+Description=Open and drive OmaLauncher with a gamepad
+After=graphical-session.target
+PartOf=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/omalauncher-pad
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

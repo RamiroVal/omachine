@@ -1,0 +1,76 @@
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Io
+import Quickshell.Wayland
+
+ShellRoot {
+  PanelWindow {
+    id: window
+    anchors { left: true; right: true; bottom: true }
+    implicitHeight: Theme.px(156)
+    color: "transparent"
+    WlrLayershell.namespace: "omalauncher-tools"
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: !tools.shown || confirm.opened ? WlrKeyboardFocus.None
+      : tools.searching ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+    onScreenChanged: if (screen) Theme.unit = Math.min(screen.height / 720, screen.width / 1100)
+    Component.onCompleted: if (screen) Theme.unit = Math.min(screen.height / 720, screen.width / 1100)
+
+    Tools { id: tools; anchors.fill: parent; dialog: confirm; Component.onCompleted: shown = true; onHidden: Qt.quit() }
+  }
+
+  PanelWindow {
+    anchors { left: true; right: true; top: true; bottom: true }
+    visible: confirm.opacity > 0
+    exclusionMode: ExclusionMode.Ignore
+    color: "transparent"
+    WlrLayershell.namespace: "omalauncher-tools-dialog"
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: confirm.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+    MenuDialog {
+      id: confirm
+      anchors.fill: parent
+      focus: true
+      Keys.onPressed: function(event) {
+        var action = ({ [Qt.Key_Up]: "up", [Qt.Key_Down]: "down", [Qt.Key_Return]: "accept", [Qt.Key_Enter]: "accept",
+          [Qt.Key_Space]: "accept", [Qt.Key_Escape]: "back" })[event.key]
+        if (!action) return
+        event.accepted = true
+        tools.input(action)
+      }
+    }
+  }
+
+  property bool closing: false
+  function close() {
+    if (closing) return
+    closing = true
+    Sounds.play("back")
+    Quickshell.execDetached(["hyprctl", "eval", "omalauncher.tools()"])
+  }
+  Connections { target: tools; function onCloseRequested() { close() } }
+
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      if (event.name !== "activespecial") return
+      tools.shown = event.data.startsWith("special:scratchpad")
+      if (tools.shown) closing = false
+      else confirm.opened = false
+    }
+  }
+
+  Socket {
+    path: Quickshell.env("XDG_RUNTIME_DIR") + "/omalauncher-pad.sock"
+    connected: true
+    parser: SplitParser { 
+      onRead: function(line) {
+        if (line === "nopad") tools.pad = false
+        else if (line.startsWith("pad ")) tools.pad = true
+        else if (line.startsWith("do ")) tools.input(line.slice(3))
+      }
+    }
+  }
+}

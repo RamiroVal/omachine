@@ -1,0 +1,112 @@
+#!/bin/bash
+
+set -uo pipefail
+run="$(realpath "$(dirname "$0")/../bin/omalauncher-run")"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/bin" "$tmp/home/.local/share/Steam/steamapps/downloading/7"
+export HOME="$tmp/home" XDG_CACHE_HOME="$tmp/cache" STATE="$tmp/state" XDG_RUNTIME_DIR="$tmp" PATH="$tmp/bin:$PATH"
+failed=0
+
+stub() { printf '#!/bin/bash\n%s\n' "$2" >"$tmp/bin/$1"; chmod +x "$tmp/bin/$1"; }
+stub pgrep 'case "$*" in
+  "-x steam") [[ -e $STATE/steam ]] ;;
+  "-xo heroic") cat "$STATE/heroic" 2>/dev/null ;;
+  *legendary*) [[ -e $STATE/busy ]] ;;
+  *SteamLaunch*) n=$(cat "$STATE/playing" 2>/dev/null || echo 0); ((n > 0)) && echo $((n - 1)) >"$STATE/playing" && echo 999999 ;;
+esac'
+stub steam 'echo "steam $*" >>"$STATE/log"; [[ $1 == -shutdown ]] && rm -f "$STATE/steam"; true'
+stub uwsm-app 'shift; echo "app $(basename "$1") ${*:2}" >>"$STATE/log"; case "$1" in steam|heroic) exec /usr/bin/sleep 30 ;; esac'
+stub hyprctl '[[ $1 == eval ]] && { grep -oE "set_enabled\((true|false)\)" <<<"$2" >>"$STATE/hypr"; exit 0; }; echo "[]"'
+stub waitpid '[[ -e $STATE/game.pid ]] && exec /usr/bin/waitpid "$@"; true'
+stub quickshell 'echo "quickshell ${*: -2}" >>"$STATE/log"'
+export OMALAUNCHER_PROCS=/dev/null
+stub sleep 'true'
+stub omarchy-notification-send 'echo "notify $*" >>"$STATE/log"'
+stub thegame 'echo "game $*" >>"$STATE/log"; exit ${EXIT:-0}'
+
+check() {
+  timeout 5 "$run" "$2" >/dev/null 2>&1 || [[ $? != 124 ]] || echo "FAIL $1: timed out"
+  local got want
+  got="$(/usr/bin/sleep 0.1; sort "$STATE/log")" want="$(sort <<<"$3")"
+  if [[ $got != "$want" ]]; then echo "FAIL $1"; diff <(echo "$want") <(echo "$got"); failed=1; fi
+}
+reset() { rm -rf "$STATE"; mkdir -p "$STATE"; : >"$STATE/log"; }
+epic() { jq -nc --argjson close "$1" --argjson setup "${2:-[]}" --arg prefix "${3:-}" \
+  '{id:"epic-A",title:"A",source:"epic",appId:"A",section:"1",closeStores:$close,prefix:$prefix,env:["EXIT='"${EXIT:-0}"'"],launch:["thegame","a b"],setup:$setup}'; }
+back='app omalauncher --return 1:epic-A'
+
+reset; touch "$XDG_RUNTIME_DIR/omalauncher-console-left"
+check "stays on the desktop" "$(epic false)" "game a b"
+rm "$XDG_RUNTIME_DIR/omalauncher-console-left"
+
+reset; touch "$STATE/steam"
+/usr/bin/sleep 60 & echo $! >"$STATE/heroic"
+check "closes the stores" "$(epic true)" $'steam -shutdown\ngame a b\napp heroic --no-gui\napp steam -silent\n'"$back"
+kill -0 "$(cat "$STATE/heroic")" 2>/dev/null && { /usr/bin/sleep 0.2; kill -0 "$(cat "$STATE/heroic")" 2>/dev/null && { echo "FAIL Heroic is still running"; failed=1; }; }
+
+reset; touch "$STATE/steam"
+check "respects the setting" "$(epic false)" $'game a b\n'"$back"
+
+reset; touch "$STATE/steam" "$STATE/busy"; touch "$HOME/.local/share/Steam/steamapps/downloading/7/part"
+/usr/bin/sleep 60 & other=$!; echo $other >"$STATE/heroic"
+check "keeps downloads going" "$(epic true)" $'game a b\n'"$back"
+kill $other 2>/dev/null || { echo "FAIL closed a busy Heroic"; failed=1; }
+
+reset
+first='quickshell status La primera vez tarda un poco más.'
+check "sets up once" "$(epic true '[["thegame","setup 1"]]' "$tmp/prefix")" "$first"$'\ngame setup 1\ngame a b\n'"$back"
+reset
+check "but not twice" "$(epic true '[["thegame","setup 1"]]' "$tmp/prefix")" $'game a b\n'"$back"
+
+reset
+EXIT=3 check "reports a failure" "$(EXIT=3 epic true)" "game a b
+$back closed"
+
+reset
+stub background '/usr/bin/setsid /usr/bin/sleep 1 >/dev/null 2>&1 & echo $! >"$STATE/game.pid"'
+started=$EPOCHREALTIME
+OMALAUNCHER_PROCS="$STATE/game.pid" check "waits for a detached game" "$(epic true | jq -c '.launch=["background"]')" "$back"
+((${EPOCHREALTIME/[.,]/} - ${started/[.,]/} > 900000)) || { echo "FAIL returned before it ended"; failed=1; }
+
+steam_json='{"id":"steam-7","title":"S","source":"steam","appId":"7","section":"0","closeStores":true,"env":[],"setup":[],"launch":["steam","-applaunch","7"]}'
+logs="$HOME/.local/share/Steam/logs"
+mkdir -p "$logs"
+echo '[x] GameAction [AppID 7, ActionID 9] : LaunchApp changed task to Completed with "" (from another day)' >"$logs/console_log.txt"
+echo '[x] Still replaying 7 (94%, 16952/20603).' >"$logs/shader_log.txt"
+
+steam_says() {
+  local step
+  { echo 'shift; echo "app $*" >>"$STATE/log"; [[ $1 == steam ]] || exit 0'
+    for step in "$@"; do
+      case "$step" in
+      -) echo '/usr/bin/sleep 0.3' ;;
+      game) echo 'echo 3 >"$STATE/playing"' ;;
+      setup) echo 'echo 1 >"$STATE/playing"; /usr/bin/sleep 0.3; echo 0 >"$STATE/playing"' ;;
+      *) echo "echo '[x] GameAction [AppID 7, ActionID 1] : LaunchApp $step \"\"' >>'$logs/console_log.txt'" ;;
+      esac
+    done
+    echo 'exec /usr/bin/sleep 30'; } >"$tmp/steam_says"
+  stub uwsm-app "$(cat "$tmp/steam_says")"
+}
+here="$(dirname "$run")"
+home="app $here/omalauncher --return 0:steam-7"
+
+reset
+steam_says 'changed task to ProcessingInstallScript with' setup 'changed task to ProcessingShaderCache with' \
+  'waiting for user response to ProcessingShaderCache' - game 'changed task to Completed with'
+check "waits for the shaders" "$steam_json" "app steam -silent -applaunch 7
+quickshell status Steam está preparando el juego
+quickshell status Steam está compilando los shaders · 94 %
+$home closed"
+/usr/bin/sleep 0.3
+[[ $(tr -d '\n' <"$STATE/hypr") == "set_enabled(true)set_enabled(false)" ]] || { echo "FAIL Steam window: $(cat "$STATE/hypr")"; failed=1; }
+
+reset; touch "$STATE/steam"
+steam_says 'changed task to SynchronizingCloud with' - 'failed with AppError_1'
+check "returns when Steam fails" "$steam_json" "app steam -applaunch 7
+quickshell status Sincronizando partidas guardadas
+$home failed"
+
+((failed)) || echo "all good"
+exit "$failed"

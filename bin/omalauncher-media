@@ -1,0 +1,28 @@
+#!/bin/bash
+
+case "${1:-}" in
+next) method=Next ;;
+previous) method=Previous ;;
+playPause) method=PlayPause ;;
+*) exit 1 ;;
+esac
+
+chosen=""
+while read -r player; do
+  : "${chosen:=$player}"
+  if [[ $(busctl --user get-property "$player" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player PlaybackStatus 2>/dev/null) == *Playing* ]]; then
+    chosen="$player"
+    break
+  fi
+done < <(busctl --user list --no-legend 2>/dev/null | awk '$1 ~ /^org\.mpris\.MediaPlayer2\./ { print $1 }')
+[[ -n $chosen ]] || exit 0
+busctl --user call "$chosen" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player "$method" >/dev/null
+
+sleep 0.3
+property() { busctl --user --json=short get-property "$chosen" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player "$1" 2>/dev/null; }
+case "$1" in
+next) icon=media-next ;;
+previous) icon=media-previous ;;
+*) [[ $(property PlaybackStatus) == *Playing* ]] && icon=media-play || icon=media-pause ;;
+esac
+omarchy-osd -i "$icon" -m "$(property Metadata | jq -r '.data["xesam:title"].data // "Musica"')"

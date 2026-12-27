@@ -1,0 +1,207 @@
+import QtQuick
+
+Item {
+  id: root
+
+  signal playRequested(var game)
+  signal optionsRequested(var game)
+
+  readonly property var game: Store.games[grid.currentIndex] || null
+  readonly property string gameId: game ? game.id : ""
+  readonly property var letters: Store.games.map(function(game) { return game.letter })
+    .filter(function(letter, i, all) { return all.indexOf(letter) === i })
+  readonly property var hints: [
+    [["A"], "Jugar"], [["X"], "Opciones"], [["LT", "RT"], "Saltar de letra"],
+    [["LB", "RB"], "Cambiar sección"], [["≡"], "Menú"], [["⧉", "≡"], "Herramientas"], [["B"], "Volver"]
+  ]
+
+  Component.onCompleted: grid.currentIndex = Store.returnIndex(Store.games)
+
+  function toLetter(letter) {
+    for (var i = 0; i < Store.games.length; i++) {
+      if (Store.games[i].letter === letter) { grid.currentIndex = i; return }
+    }
+  }
+
+  function input(action) {
+    var at = game ? letters.indexOf(game.letter) : 0
+    if (action === "left") { if (grid.currentIndex % grid.columns > 0) grid.currentIndex-- }
+    else if (action === "right") {
+      if (grid.currentIndex % grid.columns < grid.columns - 1 && grid.currentIndex < grid.count - 1) grid.currentIndex++
+    }
+    else if (action === "up") { if (grid.currentIndex >= grid.columns) grid.currentIndex -= grid.columns }
+    else if (action === "down") {
+      var lastRow = Math.floor((grid.count - 1) / grid.columns)
+      if (Math.floor(grid.currentIndex / grid.columns) < lastRow)
+        grid.currentIndex = Math.min(grid.count - 1, grid.currentIndex + grid.columns)
+    }
+    else if (action === "prevLetter") { if (at > 0) toLetter(letters[at - 1]) }
+    else if (action === "nextLetter") { if (at < letters.length - 1) toLetter(letters[at + 1]) }
+    else return false
+    return true
+  }
+
+  Item {
+    id: toolbar
+    x: Theme.px(24)
+    y: Theme.px(58)
+    width: detail.x - Theme.px(56)
+    height: Theme.px(44)
+
+    Label {
+      id: total
+      anchors.verticalCenter: parent.verticalCenter
+      text: Store.games.length === 1 ? "1 juego instalado" : Store.games.length + " juegos instalados"
+      size: 24
+      font.bold: true
+    }
+    Row {
+      anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+      visible: root.letters.length > 1
+      spacing: Theme.px(8)
+      KeyCap { id: lt; key: "LT"; anchors.verticalCenter: parent.verticalCenter }
+      ListView {
+        id: strip
+        orientation: ListView.Horizontal
+        width: Math.min(contentWidth, toolbar.width - total.width - Theme.px(130))
+        height: toolbar.height
+        clip: true
+        interactive: false
+        model: root.letters
+        currentIndex: root.game ? root.letters.indexOf(root.game.letter) : -1
+        highlightMoveDuration: Theme.duration(150)
+        preferredHighlightBegin: width / 2 - Theme.px(22)
+        preferredHighlightEnd: width / 2 + Theme.px(22)
+        highlightRangeMode: ListView.ApplyRange
+        delegate: Rectangle {
+          id: letterItem
+          required property string modelData
+          readonly property bool active: ListView.isCurrentItem
+          width: Theme.px(44)
+          height: Theme.px(44)
+          radius: Theme.rounding
+          color: active ? Theme.selection : Qt.alpha(Theme.selection, 0)
+          Behavior on color { ColorAnimation { duration: Theme.duration(150) } }
+          Label {
+            anchors.centerIn: parent
+            text: letterItem.modelData
+            font.bold: true
+            color: letterItem.active ? Theme.accent : Theme.text
+          }
+          MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toLetter(letterItem.modelData) }
+        }
+      }
+      KeyCap { key: "RT"; anchors.verticalCenter: parent.verticalCenter }
+    }
+  }
+
+  GridView {
+    id: grid
+    readonly property real gap: Theme.px(20)
+    readonly property int columns: Math.max(2, Math.ceil((toolbar.width + gap) / Theme.px(178)))
+
+    x: toolbar.x - gap / 2
+    y: Theme.px(110)
+    width: toolbar.width + gap
+    height: root.height - y - Theme.px(40)
+    clip: true
+    cellWidth: Math.floor(width / columns)
+    cellHeight: Math.round((cellWidth - gap) * 1.5 + gap)
+    cacheBuffer: cellHeight
+    boundsBehavior: Flickable.StopAtBounds
+    highlightMoveDuration: Theme.duration(150)
+    highlightFollowsCurrentItem: true
+    model: Store.games
+    delegate: Item {
+      id: cell
+      required property int index
+      required property var modelData
+      z: cover.z
+      width: grid.cellWidth
+      height: grid.cellHeight
+      Cover {
+        id: cover
+        anchors { fill: parent; margins: grid.gap / 2 }
+        game: cell.modelData
+        growth: 1.06
+        selected: grid.currentIndex === cell.index
+        onOptionsPressed: { grid.currentIndex = cell.index; root.optionsRequested(game) }
+        onPressed: selected ? root.playRequested(game) : (grid.currentIndex = cell.index, Sounds.play("move"))
+      }
+    }
+  }
+
+  Rectangle {
+    id: detail
+    x: root.width - width - Theme.px(24)
+    y: Theme.px(58)
+    width: Theme.px(400)
+    height: root.height - y - Theme.px(60)
+    visible: root.game !== null
+    color: Theme.bar
+    radius: Theme.rounding
+    border.width: Theme.px(2)
+    border.color: Theme.line
+
+    Placeholder { anchors.fill: banner; game: root.game }
+    FadeImage {
+      id: banner
+      anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.px(2) }
+      height: Theme.px(210)
+      sourceSize: Qt.size(0, height)
+      source: root.game && root.game.hero ? "file://" + root.game.hero : ""
+    }
+    Column {
+      id: facts
+      anchors { left: parent.left; right: parent.right; top: banner.bottom; margins: Theme.px(24) }
+      Connections {
+        target: root
+        function onGameIdChanged() { appear.restart() }
+      }
+      NumberAnimation { id: appear; target: facts; property: "opacity"; from: 0; to: 1; duration: Theme.duration(220); easing.type: Easing.OutCubic }
+      spacing: Theme.px(20)
+      Label {
+        width: parent.width
+        text: root.game ? root.game.title : ""
+        size: 24
+        font.bold: true
+        wrapMode: Text.Wrap
+        maximumLineCount: 3
+        elide: Text.ElideRight
+      }
+      Column {
+        width: parent.width
+        spacing: Theme.px(10)
+        Repeater {
+          model: root.game ? [
+            ["Actividad", Store.lastPlayedText(root.game)],
+            ["Tiempo", Store.playtimeText(root.game)],
+            ["En disco", Store.sizeText(root.game)],
+            ["Tienda", Store.severalStores ? Store.storeNames[root.game.source] : ""]
+          ].filter(function(row) { return row[1] !== "" }) : []
+          Row {
+            id: fact
+            required property var modelData
+            Label { width: Theme.px(120); text: fact.modelData[0]; size: 16; color: Theme.text }
+            Label { text: fact.modelData[1]; size: 16 }
+          }
+        }
+      }
+    }
+    Row {
+      id: buttons
+      anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.px(24) }
+      spacing: Theme.px(12)
+      ActionButton {
+        width: (buttons.width - buttons.spacing) / 2
+        key: "A"; text: "Jugar"; primary: true
+        onClicked: root.playRequested(root.game)
+      }
+      ActionButton {
+        width: (buttons.width - buttons.spacing) / 2
+        key: "X"; text: "Opciones"
+        onClicked: root.optionsRequested(root.game)
+      }
+    }
+  }
+}
