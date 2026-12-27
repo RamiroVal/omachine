@@ -1,12 +1,58 @@
+<div align="center">
+
+<img src="share/omalauncher.svg" width="88" alt="">
+
 # OmaLauncher
 
-Your installed games, full screen, in Omarchy's theme. It is a Quickshell shell
-of its own that replaces Omarchy's while in use, like SteamOS's console mode, and
-exits when a game starts, leaving all its memory to the game.
+**Your PC, turned into a console: a full-screen game launcher for [Omarchy](https://omarchy.org).**
+
+[Install](#install) · [Controls](#controls) · [Console mode](#console-mode) · [Translating](#translating) · [Development](#development)
+
+</div>
+
+OmaLauncher puts the games you have installed from Steam, Epic, GOG and Amazon on one
+screen, made for the TV or the desk. It follows Omarchy's theme, takes
+the place of its shell while in use, like SteamOS's console mode, and exits when a game
+starts, leaving all its memory to the game.
+
+![The home screen, with the games played last](docs/images/home.webp)
+
+- **Every store together.** Steam's games and, through [Heroic](https://heroicgameslauncher.com),
+  Epic's, GOG's, Amazon's and your own.
+- **Made for the gamepad.** Browse, play and switch apps from the couch. The keyboard works too.
+- **Always in your theme.** Dark or light, it changes when Omarchy does.
+- **Apps over the game.** Chat, music or a browser, with the volume and brightness at hand.
+- **Out of the way.** Written in QML and C++, and the interface closes while you play.
+- **Your configuration, untouched.** Leaving brings your desktop back as it was.
+
+## A look around
+
+<p align="center"><img src="docs/images/intro.gif" width="760" alt="The logo is assembled out of pixels and gives way to the home screen"></p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/library.webp" alt="The library"></td>
+    <td width="50%"><img src="docs/images/options.webp" alt="The options of a game"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Library</b><br>All your games, with a jump by letter</td>
+    <td align="center"><b>Game options</b><br>Its settings, its store page and its folder</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/launching.webp" alt="A game opening"></td>
+    <td width="50%"><img src="docs/images/light.webp" alt="The home screen with a light theme"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Opening a game</b><br>Its own artwork until it is ready</td>
+    <td align="center"><b>Light themes</b><br>Here, Omarchy's Catppuccin Latte</td>
+  </tr>
+</table>
+
+The tools open over the game: volume, brightness, microphone, music and your apps.
+
+![The tools panel](docs/images/tools.webp)
 
 ## Install
-
-It needs [Omarchy](https://omarchy.org) and installs like any of its plugins:
 
 ```bash
 omarchy plugin add https://github.com/RamiroVal/omalaunch.git --enable
@@ -198,4 +244,5 @@ or some shadows.
 ## License
 
 [MIT](LICENSE). OmaLauncher is not affiliated with Omarchy, Valve, Epic Games, GOG or
-Heroic. Game artwork belongs to its owners and is not part of this repository.
+Heroic. Game artwork, in the screenshots too, belongs to its owners and is not covered
+by this license.
