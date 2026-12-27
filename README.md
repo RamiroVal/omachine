@@ -99,6 +99,8 @@ is already open.
 | Jump by letter, or by page | LT / RT | Page Up / Page Down |
 | Search, sort and filter | Y | F |
 | Search | Y, then A | / |
+| Change the order of the downloads | LT / RT | Page Up / Page Down |
+| Pause or resume all the downloads | Y | F |
 | Tools | View + Menu (⧉ + ≡) | Super + S |
 
 The Xbox (or PS) button opens Omachine from the desktop and closes it when it
@@ -120,11 +122,19 @@ other language it is in English.
 
 Home shows the 12 games played last, and "See all" when there are more. Installed
 has the ones you can play, and Library adds the Steam games you haven't installed,
-dimmed and with a download mark. They can't be installed from Omachine yet: the
-options open them in Steam. It shows what they take on disk and to download, which
-is approximate, in red when it doesn't fit; with several Steam folders, the options
-pick one. The list comes from Steam's own files on your computer, so a refunded game
-or an expired free weekend may still appear.
+dimmed and with a download mark. It shows what they take on disk and to download,
+which is approximate, in red when it doesn't fit. The list comes from Steam's own
+files on your computer, so a refunded game or an expired free weekend may still
+appear.
+
+Installing a game asks for the disk, among Steam's own folders, and Steam downloads
+it: closing Omachine or playing something else doesn't cancel it, though Steam
+pauses downloads while playing unless told otherwise. New games go to the end of the
+line. While there are any, a Downloads section shows them, with the progress
+measured from the files on disk: A pauses, resumes or downloads one first, Y pauses
+or resumes everything, and X has the rest, such as cancelling. LT or RT start
+changing the order: A picks a game up and drops it, and leaving with B gives Steam
+the new order.
 
 Y opens a menu to search, sort (by name, last played, time played or size), choose the
 stores to show, and see the hidden games. To search, write with the letters on screen

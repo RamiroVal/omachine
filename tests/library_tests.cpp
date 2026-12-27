@@ -10,6 +10,9 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <sys/prctl.h>
+#include <unistd.h>
+
 using namespace Qt::StringLiterals;
 
 namespace {
@@ -315,6 +318,62 @@ private slots:
         QCOMPARE(found[0]["name"_L1].toString(), u"Disk · One"_s);
         QCOMPARE(found[1]["name"_L1].toString(), u"Disk · Two"_s);
         QCOMPARE(found[1]["disk"_L1].toString(), u"Disk"_s);
+    }
+
+    void steamTellsHowInstallsAreGoing()
+    {
+        const auto manifest = [](const QByteArray &id, const QByteArray &flags, const QByteArray &rest) {
+            return "\"AppState\" { \"appid\" \"" + id + "\" \"name\" \"Game\" \"StateFlags\" \"" + flags + "\" " + rest + " }";
+        };
+        const QString apps = kSteam + u"/steamapps/"_s;
+        write(apps + u"appmanifest_1.acf"_s, manifest("1", "4", ""));
+        write(apps + u"appmanifest_2.acf"_s, manifest("2", "1026", "\"BytesToStage\" \"1048576\" \"BytesStaged\" \"0\""));
+        write(apps + u"appmanifest_3.acf"_s, manifest("3", "1026", "\"BytesToStage\" \"100\" \"BytesStaged\" \"100\""));
+        write(apps + u"appmanifest_4.acf"_s, manifest("4", "1538", ""));
+        write(apps + u"downloading/2/data/part"_s, QByteArray(524288, 'x'));
+        QFile written(m_home->filePath(apps + u"downloading/2/data/part"_s));
+        QVERIFY(written.open(QIODevice::ReadWrite));
+        QCOMPARE(fsync(written.handle()), 0);
+        write(kSteam + u"/logs/content_log.txt"_s,
+              "[x] AppID 3 scheduler update : Priority First, not played for 0 seconds\n"
+              "[x] AppID 2 scheduler update : Priority First, not played for 0 seconds\n"
+              "[x] AppID 3 update canceled : Disabled (Suspended)\n"
+              "[x] AppID 2 state changed : Update Required,Update Queued,\n"
+              "[x] AppID 2 state changed : Update Required,Update Running,Update Started,\n"
+              "[x] AppID 3 state changed : Update Required,Update Running,\n"
+              "[x] AppID 3 state changed : Update Required,Update Started, (Suspended)\n");
+
+        const auto byId = [this] {
+            QMap<QString, QJsonObject> found;
+            for (const QJsonValue &download : scanDownloads(m_paths).value("downloads"_L1).toArray())
+                found.insert(download["id"_L1].toString(), download.toObject());
+            return found;
+        };
+        auto found = byId();
+        QCOMPARE(found.keys(), (QStringList{u"steam-2"_s, u"steam-3"_s, u"steam-4"_s}));
+        QCOMPARE(found[u"steam-2"_s]["done"_L1].toDouble(), 524288.0);
+        QCOMPARE(found[u"steam-2"_s]["total"_L1].toDouble(), 1048576.0);
+        QCOMPARE(found[u"steam-3"_s]["done"_L1].toDouble(), 100.0);
+        QCOMPARE(found[u"steam-4"_s]["state"_L1].toString(), u"paused"_s);
+        QVERIFY(found[u"steam-2"_s]["turn"_L1].toInt() > found[u"steam-3"_s]["turn"_L1].toInt());
+        QVERIFY(!scanDownloads(m_paths).value("stopped"_L1).toBool());
+        QCOMPARE(found[u"steam-2"_s]["state"_L1].toString(), u"waiting"_s);
+
+        char name[16] = {};
+        prctl(PR_GET_NAME, name);
+        prctl(PR_SET_NAME, "steam");
+        write(u".steam/steam.pid"_s, QByteArray::number(getpid()) + "\n");
+        found = byId();
+        prctl(PR_SET_NAME, name);
+        QCOMPARE(found[u"steam-2"_s]["state"_L1].toString(), u"active"_s);
+        QCOMPARE(found[u"steam-3"_s]["state"_L1].toString(), u"waiting"_s);
+
+        write(kSteam + u"/logs/content_log.txt"_s,
+              "[x] AppID 2 state changed : Update Required,Update Running,\n"
+              "[x] AppID 2 update canceled : Disabled (Suspended)\n"
+              "[x] AppID 2 state changed : Update Required,Update Started, (Suspended)\n");
+        QVERIFY(scanDownloads(m_paths).value("stopped"_L1).toBool());
+        QCOMPARE(scanDownloads(m_paths).value("installed"_L1).toArray(), QJsonArray{u"steam-1"_s});
     }
 
     void steamPrefersTheSplitCache()

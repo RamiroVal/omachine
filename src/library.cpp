@@ -14,12 +14,15 @@
 #include <QJsonDocument>
 #include <QLocale>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QSet>
 #include <QStandardPaths>
 #include <QStorageInfo>
 
 #include <algorithm>
 #include <cmath>
+
+#include <sys/stat.h>
 
 using namespace Qt::StringLiterals;
 
@@ -144,6 +147,7 @@ QStringList steamRoots(const QString &steam)
         roots << folder.value(u"path"_s);
     roots << steam;
     roots.removeAll(QString());
+    roots.removeDuplicates();
     return roots;
 }
 
@@ -268,6 +272,57 @@ QJsonArray steamFolders(const QString &steam)
         list << folder;
     }
     return list;
+}
+
+bool isSteamRunning(const LibraryPaths &paths)
+{
+    const QString pid = QString::fromLatin1(readFile(paths.home + u"/.steam/steam.pid"_s)).trimmed();
+    return !pid.isEmpty() && readFile(u"/proc/"_s + pid + u"/comm"_s).trimmed() == "steam";
+}
+
+struct SteamSchedule {
+    QHash<QString, QString> states;
+    QHash<QString, int> turns; // The last one put first has the highest.
+    bool stopped = false;
+};
+
+SteamSchedule steamSchedule(const QString &steam)
+{
+    QFile log(steam + u"/logs/content_log.txt"_s);
+    if (!log.open(QIODevice::ReadOnly))
+        return {};
+    log.seek(std::max(0LL, log.size() - 512 * 1024));
+    static const QRegularExpression line(
+        u"AppID (\\d+) (?:state changed : (.*)|(scheduler update : Priority First)|(update canceled : Disabled))"_s);
+    SteamSchedule schedule;
+    auto matches = line.globalMatch(QString::fromUtf8(log.readAll()));
+    while (matches.hasNext()) {
+        const auto match = matches.next();
+        const QString app = match.captured(1);
+        if (match.hasCaptured(4)) {
+            schedule.stopped = true;
+        } else if (match.hasCaptured(3)) {
+            schedule.turns.insert(app, int(match.capturedStart()));
+        } else {
+            schedule.states.insert(app, match.captured(2));
+            if (match.captured(2).contains("Update Running"_L1))
+                schedule.stopped = false;
+        }
+    }
+    return schedule;
+}
+
+// Steam only updates the manifest now and then, so the files themselves tell the progress.
+double bytesOnDisk(const QString &folder)
+{
+    double bytes = 0;
+    QDirIterator files(folder, QDir::Files | QDir::Hidden | QDir::NoSymLinks, QDirIterator::Subdirectories);
+    while (files.hasNext()) {
+        struct stat file;
+        if (lstat(QFile::encodeName(files.next()).constData(), &file) == 0)
+            bytes += double(file.st_blocks) * 512;
+    }
+    return bytes;
 }
 
 QString heroicTool(const LibraryPaths &paths, const QString &name)
@@ -669,4 +724,41 @@ QJsonObject scanAvailable(const LibraryPaths &paths)
 {
     QList<Game> games = scanSteamAvailable(paths);
     return {{u"games"_s, toJson(paths, games)}, {u"folders"_s, steamFolders(paths.steam())}};
+}
+
+QJsonObject scanDownloads(const LibraryPaths &paths)
+{
+    const QString steam = paths.steam();
+    const bool running = isSteamRunning(paths);
+    const SteamSchedule schedule = steamSchedule(steam);
+    QHash<QString, QJsonObject> folders;
+    for (const QJsonValue &folder : steamFolders(steam))
+        folders.insert(folder["path"_L1].toString(), folder.toObject());
+    QJsonArray downloads;
+    QJsonArray installed;
+    for (const QString &root : steamRoots(steam)) {
+        const QDir folder(root + u"/steamapps"_s);
+        for (const QString &manifest : folder.entryList({u"appmanifest_*.acf"_s}, QDir::Files)) {
+            const VdfNode state = parseVdf(readFile(folder.filePath(manifest))).at({u"AppState"_s});
+            const QString app = state.value(u"appid"_s);
+            if (app.isEmpty())
+                continue;
+            if (isInstalled(state)) {
+                installed << u"steam-"_s + app;
+                continue;
+            }
+            const bool active = running && schedule.states.value(app).contains("Update Running"_L1);
+            const bool paused = state.value(u"StateFlags"_s).toInt() & 512;
+            const double total = state.value(u"BytesToStage"_s).toDouble();
+            const double done = std::max(state.value(u"BytesStaged"_s).toDouble(),
+                                         bytesOnDisk(folder.filePath(u"downloading/"_s + app)));
+            downloads << QJsonObject{{u"id"_s, u"steam-"_s + app},
+                                     {u"state"_s, active ? u"active"_s : paused ? u"paused"_s : u"waiting"_s},
+                                     {u"turn"_s, schedule.turns.value(app)},
+                                     {u"folder"_s, folders.value(root).value("index"_L1).toInt()},
+                                     {u"done"_s, std::min(done, total)},
+                                     {u"total"_s, total}};
+        }
+    }
+    return {{u"downloads"_s, downloads}, {u"installed"_s, installed}, {u"stopped"_s, schedule.stopped}};
 }

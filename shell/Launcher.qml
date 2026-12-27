@@ -9,6 +9,7 @@ FocusScope {
   property int lastSection: 0
   readonly property var sections: [I18n.t("section.home"), I18n.t("section.installed")]
     .concat(Store.hasAvailable ? [I18n.t("section.library")] : [])
+    .concat(Store.hasAvailable && Store.queue.length > 0 ? [I18n.t("section.downloads")] : [])
   onSectionsChanged: if (section >= sections.length) section = sections.length - 1
   onSectionChanged: {
     before = lastSection
@@ -16,6 +17,7 @@ FocusScope {
     if (settled) { Sounds.play("section"); slide.restart() }
     if (section === 1) installedLoader.active = true
     if (section === 2) libraryLoader.active = true
+    if (section === 3) downloadsLoader.active = true
     Store.section = section
   }
   property real arrival: 1
@@ -36,8 +38,9 @@ FocusScope {
   }
   Component.onCompleted: settle()
   Connections { target: Store; function onReadyChanged() { root.settle() } }
-  readonly property var view: section === 0 ? home : section === 1 ? installedLoader.item || home : libraryLoader.item || home
-  readonly property bool empty: Store.ready && (section === 2 ? Store.everything : Store.games).length === 0
+  readonly property var view: section === 0 ? home : section === 1 ? installedLoader.item || home
+    : section === 2 ? libraryLoader.item || home : downloadsLoader.item || home
+  readonly property bool empty: Store.ready && (section >= 2 ? Store.everything : Store.games).length === 0
 
   focus: true
   onWidthChanged: rescale()
@@ -50,9 +53,9 @@ FocusScope {
 
   function input(action) {
     var opened = menu.opened, entry = menu.index, section = root.section, game = view.game, exiting = Store.exiting
-    var typing = view.searching === true && !opened, searched = view.query || ""
+    var typing = view.searching === true && !opened, searched = view.query || "", arranging = view.arranging === true && !opened
     act(action)
-    if (typing) return
+    if (typing || arranging) return
     if (menu.opened !== opened) { if (action !== "accept" || menu.opened) Sounds.play(menu.opened ? "open" : "back") }
     else if (menu.index !== entry && action !== "accept") Sounds.play("move")
     else if (view.game !== game && root.section === section) Sounds.play("move")
@@ -72,13 +75,14 @@ FocusScope {
     if (Store.launching) { if (action === "back") Store.quit(); return }
     if (action === "tools") { menu.opened = false; openTools(); return }
     if (menu.opened) { menu.input(action); return }
-    if (view.searching) { view.input(action); return }
+    if (view.searching || view.arranging) { view.input(action); return }
     if (action === "menu") mainMenu()
     else if (action === "prevTab" || action === "nextTab") section = (section + (action === "nextTab" ? 1 : sections.length - 1)) % sections.length
     else if (action === "back" && view.query) view.clearSearch()
     else if (action === "back") { if (section > 0) section = 0; else Store.leave() }
     else if (empty) return
-    else if (action === "accept") { if (view.game) Store.play(view.game); else section = 1 }
+    else if (section === 3) { if (action === "options") downloadMenu(view.download); else view.input(action) }
+    else if (action === "accept") { if (view.game) activate(view.game); else section = 1 }
     else if (action === "options") { if (view.game) gameMenu(view.game) }
     else if (action === "discard") { if (section > 0) filterMenu() }
     else if (action === "search") { if (section > 0) view.search() }
@@ -109,8 +113,9 @@ FocusScope {
   function gameMenu(game) {
     menu.open(game.title, function() {
       var entries = game.installed ? [{ label: I18n.t("game.play"), run: function() { Store.play(game) } }] : []
-      if (!game.installed && Store.folders.length > 1) entries.push({ label: I18n.t("game.installOn"),
-        value: Store.folderName(Store.folder), keepOpen: true, run: function() { storageMenu(game) } })
+      if (!game.installed && Store.progressOf(game)) entries.push({ label: I18n.t("download.manage"),
+        run: function() { section = 3 } })
+      else if (!game.installed && Store.folder) entries.push({ label: I18n.t("game.install"), keepOpen: true, run: function() { storageMenu(game) } })
       if (game.source === "steam") {
         if (game.installed) entries.push({ label: I18n.t("game.properties"),
           run: function() { Store.openInSteam("steam://gameproperties/" + game.appId) } })
@@ -124,9 +129,14 @@ FocusScope {
     })
   }
 
-  // With a game, each disk also shows how it would be left.
+  function activate(game) {
+    if (game.installed) Store.play(game)
+    else if (Store.folder && !Store.progressOf(game)) { storageMenu(game); Sounds.play("open") }
+  }
+
+  // With a game, choosing a disk installs it there, and each one shows how it would be left.
   function storageMenu(game) {
-    menu.open(() => I18n.t(game ? "game.installOn" : "menu.storage"), function() {
+    menu.open(() => game ? I18n.t("install.title", game.title) : I18n.t("menu.storage"), function() {
       return Store.folders.map(function(folder) {
         var size = game ? game.sizeGb : 0, left = folder.freeGb - size
         var note = !size ? I18n.t("disk.used", Store.gigabytes(folder.usedGb) || "0 GB", Store.gigabytes(folder.totalGb))
@@ -134,7 +144,11 @@ FocusScope {
         return { label: Store.folderName(folder) + (folder === Store.folder && Store.folders.length > 1 ? "  ✓" : ""),
           value: I18n.t("disk.free", Store.gigabytes(folder.freeGb) || "0 GB"), note: note,
           meter: { used: Store.usedShare(folder), added: size / ((folder.usedGb + folder.freeGb) || 1), full: size > 0 ? left <= 0 : folder.freeGb < 10 },
-          keepOpen: !game, run: function() { Store.chooseFolder(folder.path) } }
+          keepOpen: !game || left <= 0, run: function() {
+            if (game && left <= 0) return
+            Store.chooseFolder(folder.path)
+            if (game) Store.install(game)
+          } }
       })
     })
     menu.index = Math.max(0, Store.folders.indexOf(Store.folder))
@@ -167,6 +181,29 @@ FocusScope {
     menu.index = ids.indexOf(Store.order)
   }
 
+  function downloadMenu(download) {
+    if (!download || download.state === "starting") return
+    var line = Store.inLine(), at = line.findIndex(function(other) { return other.id === download.id })
+    menu.open(download.game.title, function() {
+      var entries = []
+      if (at > 0) entries.push({ label: I18n.t("download.first"), run: function() { Store.downloadFirst(download) } })
+      if (at >= 0 && line.length > 1) entries.push({ label: I18n.t("download.move"), run: function() { view.arrange() } })
+      return entries.concat([
+        { label: I18n.t("download.remove"), keepOpen: true, run: function() { removeMenu(download) } },
+        { label: I18n.t("download.steam"), run: function() { Store.openInSteam("steam://open/downloads") } }
+      ])
+    })
+  }
+
+  function removeMenu(download) {
+    menu.open(() => I18n.t("download.removeQuestion", download.game.title), function() {
+      return [
+        { label: I18n.t("common.cancel"), run: function() {} },
+        { label: I18n.t("download.remove"), run: function() { Store.removeDownload(download) } }
+      ]
+    })
+  }
+
   function mainMenu() {
     I18n.findAvailable()
     menu.open(() => I18n.t("menu.title"), function() {
@@ -195,6 +232,16 @@ FocusScope {
   Connections {
     target: Store
     function onTroubled(game, problem) { root.troubleMenu(game, problem) }
+    function onInstallFailed(game) {
+      if (menu.opened || Store.exiting) return
+      Sounds.play("problem")
+      menu.open(() => I18n.t("install.failed", game.title), function() {
+        return [
+          { label: I18n.t("common.back"), run: function() {} },
+          { label: I18n.t("game.viewInSteam"), run: function() { Store.openInSteam("steam://install/" + game.appId) } }
+        ]
+      })
+    }
     function onLockFailed() {
       Sounds.play("problem")
       menu.open(() => I18n.t("trouble.lock"), function() {
@@ -257,7 +304,7 @@ FocusScope {
     opacity: root.presence(0)
     visible: opacity > 0 && !root.empty
     onAllRequested: root.section = 1
-    onPlayRequested: game => Store.play(game)
+    onPlayRequested: game => root.activate(game)
     onOptionsRequested: game => root.gameMenu(game)
   }
 
@@ -274,7 +321,7 @@ FocusScope {
     sourceComponent: LibraryView {
       all: Store.shownGames
       onFilterRequested: root.filterMenu()
-      onPlayRequested: game => Store.play(game)
+      onPlayRequested: game => root.activate(game)
       onOptionsRequested: game => root.gameMenu(game)
     }
   }
@@ -290,9 +337,20 @@ FocusScope {
       all: Store.shownEverything
       onFilterRequested: root.filterMenu()
       countKey: "library.total"
-      onPlayRequested: game => Store.play(game)
+      onPlayRequested: game => root.activate(game)
       onOptionsRequested: game => root.gameMenu(game)
     }
+  }
+
+  Loader {
+    id: downloadsLoader
+    width: parent.width
+    height: parent.height
+    active: false
+    x: root.offset(3)
+    opacity: root.presence(3)
+    visible: opacity > 0 && !root.empty
+    sourceComponent: DownloadsView { onOptionsRequested: download => root.downloadMenu(download) }
   }
 
   Column {

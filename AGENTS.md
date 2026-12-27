@@ -9,8 +9,8 @@ A full-screen, gamepad-first game launcher for Omarchy, like SteamOS's console
 mode. It is a Quickshell shell of its own: it replaces Omarchy's shell while in
 use and exits when a game starts, leaving its memory to the game.
 
-Scope: games that are already installed. Browsing, buying or installing games is
-out of scope for now.
+Scope: playing the games that are installed, and installing Steam's. Browsing or
+buying games, and installing from other stores, is out of scope for now.
 
 ## Priorities, in order
 
@@ -39,7 +39,7 @@ out of scope for now.
 |---|---|
 | `shell/shell.qml` | Window, gamepad socket, IPC, Hyprland events |
 | `shell/Launcher.qml` | Input routing, menus, sections |
-| `shell/HomeView.qml`, `LibraryView.qml`, `SearchPane.qml` | The sections, and the letters to search. Installed and Library share the second |
+| `shell/HomeView.qml`, `LibraryView.qml`, `SearchPane.qml`, `DownloadsView.qml` | The sections, and the letters to search. Installed and Library share the second |
 | `shell/tools.qml`, `Tools.qml`, `Controls.qml` | Tools panel, a separate process |
 | `shell/osd.qml`, `Osd.qml` | Volume and brightness indicator, a separate process |
 | `shell/Store.qml` | Games, settings, launching. Singleton |
@@ -59,7 +59,13 @@ How the pieces talk:
 - **Scripts → launcher**: Quickshell IPC, target `launcher`: `status`, `hide`,
   `back`, `close`, `locked`, `lockFailed`, `input`.
 - **Library**: `omachine-library` prints the installed games as JSON and exits.
-  With `--available` it prints the ones that could be installed instead.
+  With `--available` it prints the ones that could be installed instead, and with
+  `--downloads` how Steam's installs are going. The launcher repeats the last one
+  only while there is one.
+- **Installing**: `omachine-steam` gives Steam its own console commands and keeps its
+  window out of the way. They aren't documented: `app_install` also puts first a game
+  that was already in the queue, `app_update_cancel 2` pauses the one downloading,
+  whichever it is, and `app_download_enable 0` pauses them all.
 - **Launching**: the launcher starts `omachine-run`, which outlives it, waits
   for the game and opens the launcher again. The game travels in the environment
   (`OMACHINE_GAME`), never in the arguments, which other users can read.
@@ -140,8 +146,8 @@ What may keep running:
 - Tested with Xbox controllers. Others are mapped by position, or by letter on
   Nintendo's; the README lists what has been confirmed.
 - Gamepads that don't report `BTN_SOUTH` and `BTN_EAST` are ignored.
-- Steam's progress is read from its logs, since it offers no API for it. A change
-  in Steam can break it.
+- Steam's progress and queue are read from its logs, since it offers no API for them.
+  A change in Steam can break it.
 - An app already open in a terminal on the desktop can't be recognized as a tool.
 - Plurals only have `one` and `other` forms.
 

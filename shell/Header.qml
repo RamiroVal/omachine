@@ -43,13 +43,44 @@ Item {
         id: tab
         required property int index
         required property string modelData
-        width: name.implicitWidth + Theme.px(24)
-        height: Theme.px(28)
+        readonly property var download: index === 3 ? Store.current : null
+        width: (download ? Theme.px(30) + name.implicitWidth : name.implicitWidth) + Theme.px(24)
+        height: Theme.px(download ? 36 : 28)
+        anchors.verticalCenter: parent.verticalCenter
+        Image {
+          x: Theme.px(8)
+          anchors.verticalCenter: parent.verticalCenter
+          visible: tab.download !== null
+          width: Theme.px(20)
+          height: Theme.px(30)
+          asynchronous: true
+          fillMode: Image.PreserveAspectCrop
+          mipmap: true
+          sourceSize.height: Theme.px(60)
+          source: tab.download && tab.download.game.cover ? "file://" + tab.download.game.cover : ""
+        }
+        Rectangle {
+          x: Theme.px(36)
+          y: Theme.px(22)
+          visible: tab.download !== null
+          width: name.implicitWidth
+          height: Theme.px(6)
+          radius: Theme.rounding > 0 ? height / 2 : 0
+          color: Qt.alpha(Theme.text, 0.25)
+          Rectangle {
+            width: tab.download ? parent.width * Store.percentOf(tab.download) / 100 : 0
+            height: parent.height
+            radius: parent.radius
+            color: tab.download && tab.download.state === "active" ? Theme.accent : Theme.text
+            Behavior on width { NumberAnimation { duration: Theme.duration(300); easing.type: Easing.OutCubic } }
+          }
+        }
         Label {
           id: name
-          anchors.centerIn: parent
+          x: tab.download ? Theme.px(36) : (parent.width - width) / 2
+          y: tab.download ? Theme.px(6) : (parent.height - height) / 2
           text: tab.modelData
-          size: 14
+          size: tab.download ? 10 : 14
           font.bold: true
           color: root.current === tab.index ? Theme.accent : Theme.text
           Behavior on color { ColorAnimation { duration: Theme.duration(200) } }
@@ -61,9 +92,9 @@ Item {
   Rectangle {
     readonly property Item target: tabItems.count > root.current ? tabItems.itemAt(root.current) : null
     x: tabs.x + (target ? target.x : 0)
-    y: tabs.y
+    y: tabs.y + (target ? target.y : 0)
     width: target ? target.width : 0
-    height: tabs.height
+    height: target ? target.height : 0
     radius: Theme.rounding
     color: Qt.alpha(Theme.accent, 0.16)
     border.width: Math.max(1, Theme.px(1))

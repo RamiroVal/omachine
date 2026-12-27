@@ -116,5 +116,15 @@ check "returns when Steam fails" "$steam_json" "app steam -applaunch 7
 quickshell status status.cloud
 $home failed"
 
+reset
+stub uwsm-app 'shift; echo "app $*" >>"$STATE/log"'
+"$here/omachine-steam" queue 7 1 8 0
+/usr/bin/sleep 0.1
+[[ $(cat "$STATE/log") == "app steam -silent +app_install 7 1 +app_install 8 0" ]] || { echo "FAIL install: $(cat "$STATE/log")"; failed=1; }
+[[ $(tr -d '\n' <"$STATE/hypr") == "set_enabled(true)set_enabled(false)" ]] || { echo "FAIL install window: $(cat "$STATE/hypr")"; failed=1; }
+reset
+"$here/omachine-steam" queue '7; true' 1 && { echo "FAIL installs anything"; failed=1; }
+[[ -s $STATE/log ]] && { echo "FAIL ran: $(cat "$STATE/log")"; failed=1; }
+
 ((failed)) || echo "all good"
 exit "$failed"

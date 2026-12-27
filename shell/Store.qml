@@ -185,7 +185,145 @@ Singleton {
     onExited: {
       root.available = root.read(availableOutput.text, false)
       root.availableKnown = true
+      downloadScanner.running = true
     }
+  }
+
+  property var downloads: ({})
+  property var requested: ({})
+  property bool stopped: false
+  signal installFailed(var game)
+
+  readonly property var ranks: ({ active: 0, waiting: 1, paused: 2 })
+  readonly property var queue: {
+    var known = {}
+    available.forEach(function(game) { known[game.id] = game })
+    return Object.keys(downloads).filter(function(id) { return known[id] }).map(function(id) {
+      return Object.assign({ game: known[id] }, downloads[id])
+    }).sort(function(a, b) { return ranks[a.state] - ranks[b.state] || b.turn - a.turn })
+      .concat(Object.keys(requested).filter(function(id) { return !downloads[id] }).map(function(id) {
+        return { id: id, game: requested[id].game, state: "starting", done: 0, total: 0 }
+      }))
+  }
+  readonly property var current: queue.find(function(download) { return download.state === "active" }) || queue[0] || null
+
+  function progressOf(game) { return queue.find(function(download) { return download.id === game.id }) || null }
+  function percentOf(download) { return download.total > 0 ? Math.min(99, Math.floor(download.done * 100 / download.total)) : 0 }
+  function progressText(download) {
+    if (download.state === "starting") return I18n.t("download.starting")
+    if (download.state === "paused" || stopped) return I18n.t("download.paused")
+    if (download.state === "waiting") return I18n.t("download.waiting")
+    if (!download.speed) return I18n.t("download.active")
+    var minutes = Math.ceil((download.total - download.done) / download.speed / 60)
+    return minutes < 2 ? I18n.t("download.soon") : minutes < 100 ? I18n.t("download.minutes", minutes)
+      : I18n.t("download.hours", Math.round(minutes / 60))
+  }
+
+  // Steam takes a moment to do what it is told, and would seem to undo it.
+  property double settled: 0
+  function tellSteam(orders) {
+    settled = Date.now() + 4000
+    Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-steam")].concat(orders.map(String)))
+  }
+  function changeDownload(id, changes) {
+    var next = Object.assign({}, downloads)
+    if (changes) next[id] = Object.assign({}, next[id], changes)
+    else delete next[id]
+    downloads = next
+  }
+
+  function lineUp(list, first) {
+    var next = Object.assign({}, downloads), orders = first || []
+    for (var i = list.length - 1; i >= 0; i--) {
+      orders = orders.concat([list[i].game.appId, list[i].folder])
+      next[list[i].id] = Object.assign({}, next[list[i].id], { state: i === 0 ? "active" : "waiting", turn: Date.now() + list.length - i, speed: 0 })
+    }
+    list.length > 0 && queue.forEach(function(download) {
+      if (download.state === "active" && !list.some(function(other) { return other.id === download.id })) next[download.id].state = "waiting"
+    })
+    downloads = next
+    stopped = false
+    tellSteam(["queue"].concat(orders))
+  }
+  function inLine() { return queue.filter(function(download) { return download.state === "active" || download.state === "waiting" }) }
+
+  function install(game) {
+    if (!folder || !fits(game) || progressOf(game)) return
+    var next = Object.assign({}, requested)
+    next[game.id] = { game: game, since: Date.now() }
+    requested = next
+    lineUp(stopped ? [] : inLine(), [game.appId, folder.index])
+  }
+  function downloadFirst(download) { lineUp([download]) }
+  function arrangeDownloads(ids) {
+    var line = inLine(), changed = -1
+    var next = ids.map(function(id) { return line.find(function(download) { return download.id === id }) }).filter(function(download) { return download })
+    next.forEach(function(download, i) { if (download.id !== line[i].id) changed = i })
+    if (changed >= 0) lineUp(next.slice(0, changed + 1))
+  }
+  function pauseDownload(download) {
+    var next = inLine()[1]
+    changeDownload(download.id, { state: "paused", speed: 0 })
+    if (next) changeDownload(next.id, { state: "active" })
+    tellSteam(["pause"])
+  }
+  function stopDownloads() {
+    if (current) changeDownload(current.id, { state: "waiting", speed: 0, turn: Date.now() })
+    stopped = true
+    tellSteam(["stop"])
+  }
+  function resumeDownloads() {
+    lineUp(queue.filter(function(download) { return download.state !== "starting" }))
+  }
+  function removeDownload(download) {
+    var last = queue.length === 1
+    changeDownload(download.id, null)
+    tellSteam(["remove", download.game.appId])
+    // Otherwise Steam would keep every later update paused.
+    if (last && stopped) { stopped = false; Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-steam"), "resume"]) }
+  }
+
+  function readDownloads(text) {
+    if (Date.now() < settled) return
+    var found
+    try { found = JSON.parse(text) } catch (error) { return }
+    var now = {}, waiting = {}, wanted = {}, finished = false, at = Date.now()
+    available.forEach(function(game) { wanted[game.id] = true })
+    found.downloads.forEach(function(download) { if (wanted[download.id]) now[download.id] = download })
+    for (var id in downloads) {
+      if (!now[id]) { finished = true; continue }
+      var before = downloads[id], download = now[id]
+      // While the last files are moved into place there is less to count.
+      if (before.total === download.total) download.done = Math.max(download.done, before.done)
+      if (download.state === "active" && before.at) {
+        var speed = (download.done - before.done) / (at - before.at) * 1000
+        download.speed = before.speed ? before.speed * 0.85 + speed * 0.15 : speed
+      }
+    }
+    for (id in now) now[id].at = at
+    for (id in requested) {
+      if (now[id]) continue
+      if (found.installed.indexOf(id) >= 0) finished = true
+      else if (at - requested[id].since > 90000) installFailed(requested[id].game)
+      else waiting[id] = requested[id]
+    }
+    downloads = now
+    requested = waiting
+    stopped = found.stopped === true && Object.keys(now).length > 0
+    if (finished) { Sounds.play("accept"); scan() }
+  }
+
+  Timer {
+    interval: root.queue.some(function(download) { return download.state === "active" || download.state === "starting" }) ? 2000 : 6000
+    repeat: true
+    running: root.queue.length > 0 && root.launching === null && !root.exiting
+    onTriggered: downloadScanner.running = true
+  }
+  Process {
+    id: downloadScanner
+    command: [Quickshell.shellPath("bin/omachine-library"), "--downloads"]
+    stdout: StdioCollector { id: downloadOutput }
+    onExited: root.readDownloads(downloadOutput.text)
   }
 
   property bool artSearched: false

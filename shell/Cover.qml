@@ -5,6 +5,7 @@ Item {
 
   required property var game
   property bool selected: false
+  readonly property var progress: game.installed ? null : Store.progressOf(game)
   property real growth: 1.1
   signal pressed()
   signal optionsPressed()
@@ -41,7 +42,7 @@ Item {
       color: Theme.background
     }
     Rectangle {
-      anchors { left: parent.left; bottom: parent.bottom }
+      anchors { left: parent.left; bottom: bar.top }
       visible: Store.severalStores
       width: store.implicitWidth + Theme.px(10)
       height: Theme.px(18)
@@ -67,11 +68,31 @@ Item {
     Rectangle {
       anchors { right: parent.right; top: parent.top; margins: Theme.px(8) }
       visible: !root.game.installed
-      width: Theme.px(28)
-      height: width
+      width: root.progress ? percent.implicitWidth + Theme.px(12) : Theme.px(28)
+      height: Theme.px(28)
       radius: Theme.rounding
       color: Theme.bar
-      Label { anchors.centerIn: parent; text: Icons.named("download"); size: 17; color: Theme.accent }
+      Label {
+        id: percent
+        anchors.centerIn: parent
+        text: root.progress ? Store.percentOf(root.progress) + "%" : Icons.named("download")
+        size: root.progress ? 13 : 17
+        font.bold: root.progress !== null
+        color: root.progress && root.progress.state !== "active" ? Theme.text : Theme.accent
+      }
+    }
+    Rectangle {
+      id: bar
+      anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+      visible: root.progress !== null
+      height: visible ? Theme.px(6) : 0
+      color: Theme.bar
+      Rectangle {
+        width: root.progress ? parent.width * Store.percentOf(root.progress) / 100 : 0
+        height: parent.height
+        color: root.progress && root.progress.state === "active" ? Theme.accent : Theme.text
+        Behavior on width { NumberAnimation { duration: Theme.duration(300); easing.type: Easing.OutCubic } }
+      }
     }
   }
   Rectangle {

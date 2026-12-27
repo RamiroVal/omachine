@@ -20,13 +20,15 @@ Item {
   property string countKey: "library.count"
   readonly property var game: games[grid.currentIndex] || null
   readonly property bool playable: game !== null && game.installed
+  readonly property var progress: game && !playable ? Store.progressOf(game) : null
+  readonly property bool installable: game !== null && !playable && !progress && Store.folder !== null
   readonly property string gameId: game ? game.id : ""
   readonly property var letters: games.map(function(game) { return game.letter })
     .filter(function(letter, i, all) { return all.indexOf(letter) === i })
   readonly property var hints: searching ? [
     [["A"], I18n.t("hint.write")], [["X"], I18n.t("search.erase")], [["Y"], I18n.t("search.space")],
     [["Menu"], I18n.t("search.done")], [["B"], I18n.t("common.cancel")]
-  ] : (playable ? [[["A"], I18n.t("game.play")]] : []).concat(game ? [
+  ] : (playable ? [[["A"], I18n.t("game.play")]] : installable ? [[["A"], I18n.t("game.install")]] : []).concat(game ? [
     [["X"], I18n.t("game.options")], [["LT", "RT"], I18n.t(byLetter ? "hint.letter" : "hint.page")]
   ] : []).concat([
     [["LB", "RB"], I18n.t("hint.section")], [["Y"], I18n.t("hint.filter")],
@@ -258,9 +260,11 @@ Item {
           model: root.game ? [
             [I18n.t("game.activity"), root.playable || root.game.lastPlayed ? Store.lastPlayedText(root.game) : ""],
             [I18n.t("game.time"), Store.playtimeText(root.game)],
-            [I18n.t(root.playable ? "game.disk" : "game.size"), Store.sizeText(root.game), !root.playable && !Store.fits(root.game)]
+            [I18n.t(root.playable ? "game.disk" : "game.size"), Store.sizeText(root.game), root.installable && !Store.fits(root.game)]
           ].concat(root.playable ? [
             [I18n.t("game.store"), Store.severalStores ? Store.storeNames[root.game.source] : ""]
+          ] : root.progress ? [
+            [I18n.t("game.download"), Store.percentOf(root.progress) + "%  ·  " + Store.progressText(root.progress)]
           ] : [
             [I18n.t("game.download"), Store.gigabytes(root.game.downloadGb)],
             [I18n.t("game.installOn"), Store.folder ? Store.folderName(Store.folder) : ""]
@@ -287,7 +291,7 @@ Item {
       ActionButton {
         width: (buttons.width - buttons.spacing) / 2
         key: "A"; text: I18n.t(root.playable ? "game.play" : "game.install"); primary: true
-        enabled: root.playable
+        enabled: root.playable || root.installable
         onClicked: root.playRequested(root.game)
       }
       ActionButton {
