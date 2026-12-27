@@ -6,10 +6,36 @@ exits when a game starts, leaving all its memory to the game.
 
 ## Install
 
+It needs [Omarchy](https://omarchy.org) and installs like any of its plugins:
+
 ```bash
-./install.sh            # builds and links into ~/.local
-./install.sh --remove
+omarchy plugin add https://github.com/RamiroVal/omalaunch.git --enable
 ```
+
+Enabling it builds the launcher in `~/.local/share/omalauncher` and starts the
+gamepad service; a notification tells when it is ready. If the build fails, its log
+is in `~/.cache/omalauncher/install.log`. What it needs to build comes with Omarchy;
+if something is missing:
+
+```bash
+omarchy-pkg-add base-devel cmake jq libpulse qt6-base
+```
+
+To update it:
+
+```bash
+omarchy plugin update ramiroval.omalauncher
+```
+
+To uninstall it, in this order:
+
+```bash
+omarchy plugin remove ramiroval.omalauncher
+~/.local/share/omalauncher/install.sh --remove
+```
+
+Your settings stay in `~/.config/omalauncher`. Disabling the plugin only stops its
+updates.
 
 Open it from the app launcher or with `omalauncher`, which also closes it when it
 is already open.
@@ -66,6 +92,7 @@ bin/          omalauncher, which opens or closes the launcher
               omalauncher-tools, the tools; omalauncher-media, the media keys
 bin/look      Draws the launcher into an image, without using the screen
 hypr/         console.lua, what Hyprland does in console mode
+plugin/       What Omarchy loads as a plugin: it only runs install.sh
 gamescope/    Optional gamescope wrapper; not used yet
 ```
 
@@ -105,8 +132,9 @@ memory, without touching your configuration):
 
 Super + W, Super + F, Alt + Tab and Super + arrows also work inside the tools.
 Picking an app opens it and lights up its icon, picking it again minimizes it, and
-once more brings it back. Y (or Delete, or a right click) closes it, after asking. A window that was already open on the desktop is brought
-over, and goes back to its workspace when leaving.
+once more brings it back. Y (or Delete, or a right click) closes it, after asking.
+A window that was already open on the desktop is brought over, and goes back to its
+workspace when leaving.
 
 The controls sit above the apps. On the gamepad, LT / RT change the volume, LB / RB
 the brightness, and X mutes; up and down switch rows, and A on a slider lets left
@@ -125,7 +153,11 @@ region) and translate the values; `language.name` is what the menu shows. Keep t
 
 ## Development
 
+From a checkout, `install.sh` builds in place and links to it, so changes to the
+interface apply when reopening the launcher. `install.sh --remove` undoes it.
+
 ```bash
+./install.sh
 cmake -B build && cmake --build build && ctest --test-dir build
 bin/look /tmp/library.png nextTab right
 ```
