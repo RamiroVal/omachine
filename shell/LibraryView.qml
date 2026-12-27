@@ -20,6 +20,7 @@ Item {
   property string countKey: "library.count"
   readonly property var game: games[grid.currentIndex] || null
   readonly property bool playable: game !== null && game.installed
+  readonly property bool leaving: playable && Store.isRemoving(game)
   readonly property var progress: game && !playable ? Store.progressOf(game) : null
   readonly property bool installable: game !== null && !playable && !progress && Store.folder !== null
   readonly property string gameId: game ? game.id : ""
@@ -28,7 +29,7 @@ Item {
   readonly property var hints: searching ? [
     [["A"], I18n.t("hint.write")], [["X"], I18n.t("search.erase")], [["Y"], I18n.t("search.space")],
     [["Menu"], I18n.t("search.done")], [["B"], I18n.t("common.cancel")]
-  ] : (playable ? [[["A"], I18n.t("game.play")]] : installable ? [[["A"], I18n.t("game.install")]] : []).concat(game ? [
+  ] : (playable && !leaving ? [[["A"], I18n.t("game.play")]] : installable ? [[["A"], I18n.t("game.install")]] : []).concat(game ? [
     [["X"], I18n.t("game.options")], [["LT", "RT"], I18n.t(byLetter ? "hint.letter" : "hint.page")]
   ] : []).concat([
     [["LB", "RB"], I18n.t("hint.section")], [["Y"], I18n.t("hint.filter")],
@@ -260,7 +261,7 @@ Item {
           model: root.game ? [
             [I18n.t("game.activity"), root.playable || root.game.lastPlayed ? Store.lastPlayedText(root.game) : ""],
             [I18n.t("game.time"), Store.playtimeText(root.game)],
-            [I18n.t(root.playable ? "game.disk" : "game.size"), Store.sizeText(root.game), root.installable && !Store.fits(root.game)]
+            [I18n.t(root.playable ? "game.disk" : "game.size"), root.leaving ? I18n.t("uninstall.running") : Store.sizeText(root.game), root.installable && !Store.fits(root.game)]
           ].concat(root.playable ? [
             [I18n.t("game.store"), Store.severalStores ? Store.storeNames[root.game.source] : ""]
           ] : root.progress ? [
@@ -291,7 +292,7 @@ Item {
       ActionButton {
         width: (buttons.width - buttons.spacing) / 2
         key: "A"; text: I18n.t(root.playable ? "game.play" : "game.install"); primary: true
-        enabled: root.playable || root.installable
+        enabled: root.playable && !root.leaving || root.installable
         onClicked: root.playRequested(root.game)
       }
       ActionButton {

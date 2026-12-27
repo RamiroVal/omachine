@@ -36,8 +36,9 @@ Item {
     }
     Rectangle {
       anchors.fill: parent
-      visible: !root.game.installed && opacity > 0
-      opacity: root.selected ? 0 : 0.5
+      readonly property bool leaving: Store.isRemoving(root.game)
+      visible: (!root.game.installed || leaving) && opacity > 0
+      opacity: leaving ? 0.7 : root.selected ? 0 : 0.5
       Behavior on opacity { NumberAnimation { duration: Theme.duration(200); easing.type: Easing.OutCubic } }
       color: Theme.background
     }

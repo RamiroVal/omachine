@@ -194,6 +194,17 @@ Singleton {
   property bool stopped: false
   signal installFailed(var game)
 
+  property var removing: ({})
+  signal uninstallFailed(var game)
+  function isRemoving(game) { return removing[game.id] !== undefined }
+  function uninstall(game) {
+    if (game.source !== "steam" || !game.installed || isRemoving(game)) return
+    var next = Object.assign({}, removing)
+    next[game.id] = { game: game, since: Date.now() }
+    removing = next
+    tellSteam(["remove", game.appId])
+  }
+
   readonly property var ranks: ({ active: 0, waiting: 1, paused: 2 })
   readonly property var queue: {
     var known = {}
@@ -301,6 +312,13 @@ Singleton {
       }
     }
     for (id in now) now[id].at = at
+    var still = {}
+    for (id in removing) {
+      if (found.installed.indexOf(id) < 0) finished = true
+      else if (at - removing[id].since > 90000) uninstallFailed(removing[id].game)
+      else still[id] = removing[id]
+    }
+    removing = still
     for (id in requested) {
       if (now[id]) continue
       if (found.installed.indexOf(id) >= 0) finished = true
@@ -314,9 +332,9 @@ Singleton {
   }
 
   Timer {
-    interval: root.queue.some(function(download) { return download.state === "active" || download.state === "starting" }) ? 2000 : 6000
+    interval: Object.keys(root.removing).length > 0 || root.queue.some(function(download) { return download.state === "active" || download.state === "starting" }) ? 2000 : 6000
     repeat: true
-    running: root.queue.length > 0 && root.launching === null && !root.exiting
+    running: (root.queue.length > 0 || Object.keys(root.removing).length > 0) && root.launching === null && !root.exiting
     onTriggered: downloadScanner.running = true
   }
   Process {
@@ -443,7 +461,7 @@ Singleton {
   }
 
   function play(game) {
-    if (launching || !game.installed) return
+    if (launching || !game.installed || isRemoving(game)) return
     var next = Object.assign({}, recents)
     next[game.id] = Math.floor(Date.now() / 1000)
     recents = next

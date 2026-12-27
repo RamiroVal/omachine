@@ -185,6 +185,7 @@ private slots:
         steamApp(kSteam, "11", "Update waiting", "Waiting", "6");
         steamApp(kSteam, "12", "Still downloading", "Partial", "1026");
         steamApp(kSteam, "228980", "Steamworks Common Redistributables", "Steamworks Shared");
+        steamApp(kSteam, "3086180", "Proton Voice Files", "Proton Voice Files");
         steamApp(kSteam, "13", "Proton 99", "Proton 99");
         write(kSteam + u"/steamapps/common/Proton 99/toolmanifest.vdf"_s, "x");
 

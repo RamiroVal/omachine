@@ -99,6 +99,11 @@
     "one": "%1 download",
     "other": "%1 downloads"
   },
+  "uninstall.action": "Uninstall",
+  "uninstall.question": "Uninstall %1?",
+  "uninstall.warning": "It frees %1. Steam also deletes the saved games it doesn't keep in Steam Cloud.",
+  "uninstall.running": "Uninstalling",
+  "uninstall.failed": "Steam didn't uninstall %1",
   "played.never": "Not played yet",
   "played.today": "Played today",
   "played.yesterday": "Played yesterday",

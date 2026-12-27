@@ -136,6 +136,10 @@ or resumes everything, and X has the rest, such as cancelling. LT or RT start
 changing the order: A picks a game up and drops it, and leaving with B gives Steam
 the new order.
 
+Steam's games are uninstalled from their options, after confirming. Steam deletes
+the game and its Proton folder, where many Windows games keep their saves: the ones
+that aren't in Steam Cloud are lost.
+
 Y opens a menu to search, sort (by name, last played, time played or size), choose the
 stores to show, and see the hidden games. To search, write with the letters on screen
 or with a keyboard: accents and punctuation don't matter. A game is hidden from its

@@ -123,6 +123,11 @@ stub uwsm-app 'shift; echo "app $*" >>"$STATE/log"'
 [[ $(cat "$STATE/log") == "app steam -silent +app_install 7 1 +app_install 8 0" ]] || { echo "FAIL install: $(cat "$STATE/log")"; failed=1; }
 [[ $(tr -d '\n' <"$STATE/hypr") == "set_enabled(true)set_enabled(false)" ]] || { echo "FAIL install window: $(cat "$STATE/hypr")"; failed=1; }
 reset
+"$here/omachine-steam" remove 7
+/usr/bin/sleep 0.1
+[[ $(cat "$STATE/log") == "app steam -silent +app_uninstall 7" ]] || { echo "FAIL uninstall: $(cat "$STATE/log")"; failed=1; }
+reset
+"$here/omachine-steam" remove '7 +quit' && { echo "FAIL uninstalls anything"; failed=1; }
 "$here/omachine-steam" queue '7; true' 1 && { echo "FAIL installs anything"; failed=1; }
 [[ -s $STATE/log ]] && { echo "FAIL ran: $(cat "$STATE/log")"; failed=1; }
 

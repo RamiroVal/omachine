@@ -99,6 +99,11 @@
     "one": "%1 descarga",
     "other": "%1 descargas"
   },
+  "uninstall.action": "Desinstalar",
+  "uninstall.question": "¿Desinstalar %1?",
+  "uninstall.warning": "Se liberan %1. Steam también borra las partidas que no estén guardadas en Steam Cloud.",
+  "uninstall.running": "Desinstalando",
+  "uninstall.failed": "Steam no desinstaló %1",
   "played.never": "Sin jugar todavía",
   "played.today": "Jugado hoy",
   "played.yesterday": "Jugado ayer",

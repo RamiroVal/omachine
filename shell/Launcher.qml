@@ -124,9 +124,20 @@ FocusScope {
       }
       if (game.installPath && game.source !== "sideload")
         entries.push({ label: I18n.t("game.folder"), run: function() { Store.runAndQuit(["xdg-open", game.installPath]) } })
+      if (game.source === "steam" && game.installed && !Store.isRemoving(game))
+        entries.push({ label: I18n.t("uninstall.action"), keepOpen: true, run: function() { uninstallMenu(game) } })
       entries.push({ label: I18n.t(Store.isHidden(game) ? "game.unhide" : "game.hide"), run: function() { Store.toggleHidden(game) } })
       return entries
     })
+  }
+
+  function uninstallMenu(game) {
+    menu.open(() => I18n.t("uninstall.question", game.title), function() {
+      return [
+        { label: I18n.t("common.cancel"), run: function() {} },
+        { label: I18n.t("uninstall.action"), run: function() { Store.uninstall(game) } }
+      ]
+    }, I18n.t("uninstall.warning", Store.sizeText(game) || "0 MB"))
   }
 
   function activate(game) {
@@ -232,16 +243,8 @@ FocusScope {
   Connections {
     target: Store
     function onTroubled(game, problem) { root.troubleMenu(game, problem) }
-    function onInstallFailed(game) {
-      if (menu.opened || Store.exiting) return
-      Sounds.play("problem")
-      menu.open(() => I18n.t("install.failed", game.title), function() {
-        return [
-          { label: I18n.t("common.back"), run: function() {} },
-          { label: I18n.t("game.viewInSteam"), run: function() { Store.openInSteam("steam://install/" + game.appId) } }
-        ]
-      })
-    }
+    function onInstallFailed(game) { root.steamFailed("install.failed", game, "steam://install/") }
+    function onUninstallFailed(game) { root.steamFailed("uninstall.failed", game, "steam://nav/games/details/") }
     function onLockFailed() {
       Sounds.play("problem")
       menu.open(() => I18n.t("trouble.lock"), function() {
@@ -251,6 +254,17 @@ FocusScope {
         ]
       })
     }
+  }
+
+  function steamFailed(message, game, address) {
+    if (menu.opened || Store.exiting) return
+    Sounds.play("problem")
+    menu.open(() => I18n.t(message, game.title), function() {
+      return [
+        { label: I18n.t("common.back"), run: function() {} },
+        { label: I18n.t("game.viewInSteam"), run: function() { Store.openInSteam(address + game.appId) } }
+      ]
+    })
   }
 
   function troubleMenu(game, problem) {

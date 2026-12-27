@@ -9,8 +9,8 @@ A full-screen, gamepad-first game launcher for Omarchy, like SteamOS's console
 mode. It is a Quickshell shell of its own: it replaces Omarchy's shell while in
 use and exits when a game starts, leaving its memory to the game.
 
-Scope: playing the games that are installed, and installing Steam's. Browsing or
-buying games, and installing from other stores, is out of scope for now.
+Scope: playing the games that are installed, and installing and uninstalling Steam's.
+Browsing or buying games, and installing from other stores, is out of scope for now.
 
 ## Priorities, in order
 
@@ -65,7 +65,8 @@ How the pieces talk:
 - **Installing**: `omachine-steam` gives Steam its own console commands and keeps its
   window out of the way. They aren't documented: `app_install` also puts first a game
   that was already in the queue, `app_update_cancel 2` pauses the one downloading,
-  whichever it is, and `app_download_enable 0` pauses them all.
+  whichever it is, and `app_download_enable 0` pauses them all. `app_uninstall` asks
+  nothing and deletes the Proton prefix too, so always confirm first.
 - **Launching**: the launcher starts `omachine-run`, which outlives it, waits
   for the game and opens the launcher again. The game travels in the environment
   (`OMACHINE_GAME`), never in the arguments, which other users can read.
