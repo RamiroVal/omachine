@@ -2,12 +2,12 @@
 
 self="$(realpath "$0")"
 launcher="$(dirname "$self")/../shell/shell.qml"
-unit="${OMALAUNCHER_UNIT:-omalauncher-console}"
+unit="${OMACHINE_UNIT:-omachine-console}"
 omarchy="${OMARCHY_PATH:-/usr/share/omarchy}/shell"
 left="$XDG_RUNTIME_DIR/$unit-left"
 # Present when Omarchy's shell was not running on enter: the user has another one.
 other_shell="$XDG_RUNTIME_DIR/$unit-other-shell"
-players="${OMALAUNCHER_PLAYERS:-quickshell -n -p .*/bin/\.\./shell/shell\.qml$|/omalauncher-run$|/omalauncher( --(return|from-pad).*)?$}"
+players="${OMACHINE_PLAYERS:-quickshell -n -p .*/bin/\.\./shell/shell\.qml$|/omachine-run$|/omachine( --(return|from-pad).*)?$}"
 
 active() { systemctl --user is-active --quiet "$unit"; }
 shell_pid() { pgrep -u "$UID" -f "quickshell -n -p $omarchy\$"; }
@@ -17,7 +17,7 @@ tell_launcher() { timeout 2 quickshell ipc -p "$launcher" call launcher "$@" >/d
 
 hypr() {
   local here; here="$(dirname "$self")"
-  hyprctl eval "omalauncher = omalauncher or {}; omalauncher.bin = '$here'; dofile('$here/../hypr/console.lua').$1()" >/dev/null 2>&1
+  hyprctl eval "omachine = omachine or {}; omachine.bin = '$here'; dofile('$here/../hypr/console.lua').$1()" >/dev/null 2>&1
 }
 
 stop_shell() {
@@ -88,10 +88,10 @@ start)
   active && { hypr enter; exit 0; }
   if shell_pid >/dev/null; then rm -f "$other_shell"; else : >"$other_shell"; fi
   environment=()
-  for name in PATH OMARCHY_PATH WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE OMALAUNCHER_UNIT OMALAUNCHER_PLAYERS; do
+  for name in PATH OMARCHY_PATH WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE OMACHINE_UNIT OMACHINE_PLAYERS; do
     [[ -n ${!name:-} ]] && environment+=("--setenv=$name")
   done
-  exec systemd-run --user --quiet --collect --unit="$unit" --description="OmaLauncher console mode" \
+  exec systemd-run --user --quiet --collect --unit="$unit" --description="Omachine console mode" \
     --property=PartOf=graphical-session.target --property=TimeoutStopSec=20 \
     --property="ExecStopPost=\"$self\" finish" "${environment[@]}" "$self" run
   ;;
@@ -122,7 +122,7 @@ leave)
 lock)
   tell_launcher locked true
   restore
-  for ((i = 0; i < ${OMALAUNCHER_LOCK_TRIES:-100}; i++)); do
+  for ((i = 0; i < ${OMACHINE_LOCK_TRIES:-100}; i++)); do
     unlocked || break
     omarchy-system-lock >/dev/null 2>&1
     sleep 0.2
@@ -135,7 +135,7 @@ lock)
   fi
   ;;
 *)
-  echo "usage: omalauncher-console start|leave|exit|tools|lock" >&2
+  echo "usage: omachine-console start|leave|exit|tools|lock" >&2
   exit 1
   ;;
 esac

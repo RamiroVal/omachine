@@ -30,7 +30,7 @@ Item {
     slide: pixel => ({ x: (pixel.row % 2 ? 1 : -1) * area.width * 0.75, y: 0, delay: pixel.row * 16 }),
     expand: pixel => ({ x: (columns / 2 - pixel.column) * cell, y: (rows / 2 - pixel.row) * cell, delay: Math.random() * 180 })
   })
-  readonly property var effect: effects[Quickshell.env("OMALAUNCHER_INTRO")]
+  readonly property var effect: effects[Quickshell.env("OMACHINE_INTRO")]
     || effects[Object.keys(effects)[Math.floor(Math.random() * Object.keys(effects).length)]]
 
   width: columns * cell

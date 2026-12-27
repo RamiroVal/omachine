@@ -24,7 +24,7 @@ int main(int argc, char *argv[])
     } else if (arguments.size() == 2 && arguments[0] == "--sources"_L1) {
         sources = arguments[1].split(u',', Qt::SkipEmptyParts);
     } else {
-        std::fputs("usage: omalauncher-art [--sources epic,gog,amazon]\n", stderr);
+        std::fputs("usage: omachine-art [--sources epic,gog,amazon]\n", stderr);
         return 2;
     }
 
@@ -32,7 +32,7 @@ int main(int argc, char *argv[])
     const Fetch fetch = [&network](const QUrl &url) {
         QNetworkRequest request(url);
         request.setTransferTimeout(15000);
-        request.setHeader(QNetworkRequest::UserAgentHeader, u"OmaLauncher"_s);
+        request.setHeader(QNetworkRequest::UserAgentHeader, u"Omachine"_s);
         QNetworkReply *reply = network.get(request);
         QObject::connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 received, qint64) {
             if (received > 16 * 1024 * 1024)

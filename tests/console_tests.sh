@@ -1,11 +1,11 @@
 #!/bin/bash
 
 set -uo pipefail
-console="$(realpath "$(dirname "$0")/../bin/omalauncher-console")"
+console="$(realpath "$(dirname "$0")/../bin/omachine-console")"
 tmp="$(mktemp -d)"
-export OMALAUNCHER_UNIT="omalauncher-console-test-$$" OMARCHY_PATH="$tmp/omarchy" OMALAUNCHER_PLAYERS="^sleep 9$$\$"
+export OMACHINE_UNIT="omachine-console-test-$$" OMARCHY_PATH="$tmp/omarchy" OMACHINE_PLAYERS="^sleep 9$$\$"
 export PATH="$tmp/bin:$PATH"
-trap 'systemctl --user stop "$OMALAUNCHER_UNIT" 2>/dev/null; pkill -f "quickshell -n -p $tmp"; pkill -f "^sleep 9$$\$"; rm -rf "$tmp" "$XDG_RUNTIME_DIR/$OMALAUNCHER_UNIT"-*' EXIT
+trap 'systemctl --user stop "$OMACHINE_UNIT" 2>/dev/null; pkill -f "quickshell -n -p $tmp"; pkill -f "^sleep 9$$\$"; rm -rf "$tmp" "$XDG_RUNTIME_DIR/$OMACHINE_UNIT"-*' EXIT
 mkdir -p "$tmp/bin" "$OMARCHY_PATH/shell"
 failed=0
 
@@ -36,8 +36,8 @@ shell_is() {
   done
   echo "FAIL $2: the shell is $got"; failed=1
 }
-players="$(sed -n 's/^players="${OMALAUNCHER_PLAYERS:-\(.*\)}"$/\1/p' "$console")"
-for line in "/bin/bash /x/bin/omalauncher-run" "/bin/bash /x/bin/omalauncher" "quickshell -n -p /x/bin/../shell/shell.qml"; do
+players="$(sed -n 's/^players="${OMACHINE_PLAYERS:-\(.*\)}"$/\1/p' "$console")"
+for line in "/bin/bash /x/bin/omachine-run" "/bin/bash /x/bin/omachine" "quickshell -n -p /x/bin/../shell/shell.qml"; do
   [[ -n $players && $line =~ $players ]] || { echo "FAIL not taken as a player: $line"; failed=1; }
 done
 player() { setsid sleep "9$$" >/dev/null 2>&1 </dev/null & }
@@ -56,7 +56,7 @@ shell_is on "on lock"
 rm "$tmp/locked"; shell_is off "on unlock"; wait $!
 
 stub omarchy-system-lock true
-OMALAUNCHER_LOCK_TRIES=5 "$console" lock; shell_is off "when it can't lock"
+OMACHINE_LOCK_TRIES=5 "$console" lock; shell_is off "when it can't lock"
 grep -q "lockFailed" "$tmp/told" || { echo "FAIL a failed lock is not reported"; failed=1; }
 
 echo "   boolean true" >>"$tmp/bus"; shell_is on "before suspend"
@@ -68,7 +68,7 @@ rm "$tmp/locked"; shell_is off "after unlock"
 pkill -f "^sleep 9$$\$"; shell_is on "when the launcher dies"
 
 player; "$console" start; shell_is off "once more"
-systemctl --user kill --signal=KILL "$OMALAUNCHER_UNIT"; shell_is on "when the guard is killed"
+systemctl --user kill --signal=KILL "$OMACHINE_UNIT"; shell_is on "when the guard is killed"
 
 touch "$tmp/locked"; "$console" start; sleep 1; shell_is on "stays on while locked"
 rm "$tmp/locked"

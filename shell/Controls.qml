@@ -59,7 +59,7 @@ Item {
   }
   FileView {
     id: changes
-    path: Quickshell.env("XDG_RUNTIME_DIR") + "/omalauncher-osd.json"
+    path: Quickshell.env("XDG_RUNTIME_DIR") + "/omachine-osd.json"
     watchChanges: true
     printErrors: false
     onFileChanged: { fresh = true; reload() }

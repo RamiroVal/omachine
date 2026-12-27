@@ -20,7 +20,7 @@ Singleton {
     id: player
     running: root.enabled
     stdinEnabled: true
-    command: [Quickshell.shellPath("bin/omalauncher-sound")]
+    command: [Quickshell.shellPath("bin/omachine-sound")]
     onStarted: {
       if (root.pending !== "") write(root.pending + "\n")
       root.pending = ""

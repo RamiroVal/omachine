@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Rules for agents and people contributing to OmaLauncher. README.md explains how
+Rules for agents and people contributing to Omachine. README.md explains how
 to use it; this file explains how to change it.
 
 ## What it is
@@ -27,7 +27,7 @@ out of scope for now.
   games included. Omarchy's shell is off and `hypr/console.lua` is in effect.
 - **Tools**: the panel of apps and controls over the launcher or a game. Its
   windows live in Hyprland's `special:scratchpad`.
-- **Minimized**: a tool's window moved to `special:omalauncher-tools`, still running.
+- **Minimized**: a tool's window moved to `special:omachine-tools`, still running.
 - **Action**: a named input (`accept`, `back`, `tools`...). Gamepad and keyboard
   are both translated into actions; views only know actions.
 - **Catalog**: a language file in `shell/i18n/`.
@@ -51,28 +51,28 @@ out of scope for now.
 
 How the pieces talk:
 
-- **Gamepad → interface**: `omalauncher-pad` writes lines to
-  `$XDG_RUNTIME_DIR/omalauncher-pad.sock`: `pad <name>`, `nopad`, `do <action>`.
+- **Gamepad → interface**: `omachine-pad` writes lines to
+  `$XDG_RUNTIME_DIR/omachine-pad.sock`: `pad <name>`, `nopad`, `do <action>`.
   A `+` before the action marks a repeat from holding a shoulder or trigger.
 - **Scripts → launcher**: Quickshell IPC, target `launcher`: `status`, `hide`,
   `back`, `close`, `locked`, `lockFailed`, `input`.
-- **Library**: `omalauncher-library` prints the installed games as JSON and exits.
-- **Launching**: the launcher starts `omalauncher-run`, which outlives it, waits
+- **Library**: `omachine-library` prints the installed games as JSON and exits.
+- **Launching**: the launcher starts `omachine-run`, which outlives it, waits
   for the game and opens the launcher again. The game travels in the environment
-  (`OMALAUNCHER_GAME`), never in the arguments, which other users can read.
-- **Console mode**: `omalauncher-console` runs as a transient systemd unit that
+  (`OMACHINE_GAME`), never in the arguments, which other users can read.
+- **Console mode**: `omachine-console` runs as a transient systemd unit that
   restores Omarchy's shell even if the launcher fails.
-- **Settings**: `~/.config/omalauncher/config.json`, written only by `Store.qml`.
+- **Settings**: `~/.config/omachine/config.json`, written only by `Store.qml`.
   `tools.json`, beside it, is the order of the tools, written only by `Tools.qml`.
 
 What may keep running:
 
 | Process | Lifetime |
 |---|---|
-| `omalauncher-pad` | Always. In a game it only listens for Xbox, View and Menu |
-| `omalauncher-run`, `omalauncher-console` | During the game and console mode |
-| `omalauncher-stats`, `omalauncher-sound` | While the interface that uses them is open |
-| `omalauncher-library`, `omalauncher-art` | Run once and exit |
+| `omachine-pad` | Always. In a game it only listens for Xbox, View and Menu |
+| `omachine-run`, `omachine-console` | During the game and console mode |
+| `omachine-stats`, `omachine-sound` | While the interface that uses them is open |
+| `omachine-library`, `omachine-art` | Run once and exit |
 
 ## Do
 

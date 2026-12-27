@@ -169,9 +169,9 @@ private:
         sockaddr_un address{};
         address.sun_family = AF_UNIX;
         if (!runtime
-            || snprintf(address.sun_path, sizeof address.sun_path, "%s/omalauncher-pad.sock", runtime)
+            || snprintf(address.sun_path, sizeof address.sun_path, "%s/omachine-pad.sock", runtime)
                 >= int(sizeof address.sun_path)) {
-            fputs("omalauncher-pad: XDG_RUNTIME_DIR is missing or too long\n", stderr);
+            fputs("omachine-pad: XDG_RUNTIME_DIR is missing or too long\n", stderr);
             return false;
         }
         const auto *where = reinterpret_cast<const sockaddr *>(&address);
@@ -179,13 +179,13 @@ private:
         const bool taken = connect(probe, where, sizeof address) == 0;
         close(probe);
         if (taken) {
-            fputs("omalauncher-pad: already running\n", stderr);
+            fputs("omachine-pad: already running\n", stderr);
             return false;
         }
         unlink(address.sun_path);
         m_listener = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
         if (bind(m_listener, where, sizeof address) != 0 || listen(m_listener, 4) != 0) {
-            perror("omalauncher-pad: socket");
+            perror("omachine-pad: socket");
             return false;
         }
         return true;
@@ -237,7 +237,7 @@ private:
             } else if (action == "guide") {
                 openLauncher();
             } else if (action == "tools") {
-                spawn("uwsm-app -- omalauncher --tools");
+                spawn("uwsm-app -- omachine --tools");
             }
         }
     }
@@ -248,8 +248,8 @@ private:
         if (now < m_quietUntil)
             return;
         m_quietUntil = now + 1500;
-        const char *command = getenv("OMALAUNCHER_COMMAND");
-        spawn(command ? command : "uwsm-app -- omalauncher --from-pad");
+        const char *command = getenv("OMACHINE_COMMAND");
+        spawn(command ? command : "uwsm-app -- omachine --from-pad");
     }
 
     static void spawn(std::string line)
@@ -266,7 +266,7 @@ private:
         posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGDEF);
         pid_t child;
         if (posix_spawn(&child, "/bin/sh", nullptr, &attributes, arguments, environ) != 0)
-            fputs("omalauncher-pad: can't run the launcher\n", stderr);
+            fputs("omachine-pad: can't run the launcher\n", stderr);
         posix_spawnattr_destroy(&attributes);
     }
 

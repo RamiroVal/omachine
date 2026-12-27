@@ -1,7 +1,7 @@
 #!/bin/bash
 
-game="${OMALAUNCHER_GAME:?missing game}"
-unset OMALAUNCHER_GAME
+game="${OMACHINE_GAME:?missing game}"
+unset OMACHINE_GAME
 here="$(dirname "$(realpath "$0")")"
 
 field() { jq -r ".$1 // \"\"" <<<"$game"; }
@@ -58,8 +58,8 @@ reopen_stores() {
 wait_for_game() {
   local group pids pid
   group="$(sed -n 's/^0:://p' /proc/self/cgroup)"
-  local procs="${OMALAUNCHER_PROCS:-/sys/fs/cgroup$group/cgroup.procs}"
-  [[ -n ${OMALAUNCHER_PROCS:-} || ${group##*/} == *omalauncher*run* ]] || return
+  local procs="${OMACHINE_PROCS:-/sys/fs/cgroup$group/cgroup.procs}"
+  [[ -n ${OMACHINE_PROCS:-} || ${group##*/} == *omachine*run* ]] || return
   while :; do
     pids=()
     while read -r pid; do
@@ -94,7 +94,7 @@ play_steam() {
   exec {events}< <(exec tail -c "+$((size + 1))" -F "$log" 2>/dev/null)
   tail_pid=$!
 
-  "$here/omalauncher-steam" hide "$$"
+  "$here/omachine-steam" hide "$$"
   pgrep -u "$UID" -x steam >/dev/null || launch=(steam -silent "${launch[@]:1}")
   in_background "${launch[@]}"
 
@@ -114,12 +114,12 @@ play_steam() {
     else
       # Steam needs an answer from its window. Shader compilation also "waits".
       ((++quiet == 2 && waiting)) && [[ $task != ProcessingShaderCache ]] && {
-        "$here/omalauncher" --hide
-        in_background "$here/omalauncher-steam" open steam://open/main
+        "$here/omachine" --hide
+        in_background "$here/omachine-steam" open steam://open/main
       }
     fi
     now="$(steam_step "$task" "$id")"
-    [[ $now != "$said" ]] && "$here/omalauncher" --status "$now"
+    [[ $now != "$said" ]] && "$here/omachine" --status "$now"
     said="$now"
   done
   kill "$tail_pid" 2>/dev/null
@@ -152,19 +152,19 @@ play_heroic() {
   prefix="$(field prefix)"
   mapfile -d '' -t environment < <(list '.env[]')
   steps="$(jq '.setup | length' <<<"$game")"
-  log="${XDG_CACHE_HOME:-$HOME/.cache}/omalauncher/launch.log"
+  log="${XDG_CACHE_HOME:-$HOME/.cache}/omachine/launch.log"
   mkdir -p "$(dirname "$log")"
   : >"$log"
 
-  if [[ -n $prefix && ! -e $prefix/omalauncher-ready ]] && { [[ ! -d $prefix ]] || ((steps > 0)); }; then
+  if [[ -n $prefix && ! -e $prefix/omachine-ready ]] && { [[ ! -d $prefix ]] || ((steps > 0)); }; then
     mkdir -p "$prefix"
-    "$here/omalauncher" --status "status.firstTime"
+    "$here/omachine" --status "status.firstTime"
     for ((i = 0; i < steps; i++)); do
       mapfile -d '' -t step < <(list ".setup[$i][]")
       (with_environment timeout 300 "${step[@]}") >>"$log" 2>&1 \
-        || echo "omalauncher: setup failed: ${step[*]}" >>"$log"
+        || echo "omachine: setup failed: ${step[*]}" >>"$log"
     done
-    : >"$prefix/omalauncher-ready"
+    : >"$prefix/omachine-ready"
   fi
 
   started=$SECONDS
@@ -176,12 +176,12 @@ play_heroic() {
 
 if [[ $(field source) == steam ]]; then
   play_steam
-  (sleep 6; "$here/omalauncher-steam" release "$$") >/dev/null 2>&1 </dev/null &
+  (sleep 6; "$here/omachine-steam" release "$$") >/dev/null 2>&1 </dev/null &
 else
   [[ $(field closeStores) == true ]] && close_stores
   play_heroic
   reopen_stores
 fi
 
-[[ -e $XDG_RUNTIME_DIR/omalauncher-console-left ]] && exit 0
-exec uwsm-app -- "$here/omalauncher" --return "$(field section):$(field id)" $problem
+[[ -e $XDG_RUNTIME_DIR/omachine-console-left ]] && exit 0
+exec uwsm-app -- "$here/omachine" --return "$(field section):$(field id)" $problem

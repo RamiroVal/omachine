@@ -9,8 +9,8 @@ english=shell/i18n/en.json
 known="$(jq -r 'keys[]' "$english" | sort)"
 
 prefixes="$(sed 's/\..*//' <<<"$known" | sort -u | paste -sd'|')"
-used="$(grep -rhoE "\"($prefixes)\.[A-Za-z]+\"" shell/*.qml | tr -d '"'; grep -hoE 'status\.[A-Za-z]+' bin/omalauncher-run)"
-# omalauncher-run appends "At" when it knows the percentage.
+used="$(grep -rhoE "\"($prefixes)\.[A-Za-z]+\"" shell/*.qml | tr -d '"'; grep -hoE 'status\.[A-Za-z]+' bin/omachine-run)"
+# omachine-run appends "At" when it knows the percentage.
 used="$(printf '%s\nstatus.shadersAt\nlanguage.name\n' "$used" | sort -u)"
 missing="$(comm -13 <(echo "$known") <(echo "$used"))"
 unused="$(comm -23 <(echo "$known") <(echo "$used"))"
@@ -27,7 +27,7 @@ for catalog in shell/i18n/*.json; do
   [[ -z $difference ]] || fail "$catalog: unknown keys or different placeholders: $difference"
 done
 
-spanish="$(grep -nE '"[^"]*[áéíóúñ¿¡][^"]*"' shell/*.qml bin/omalauncher* src/*)"
+spanish="$(grep -nE '"[^"]*[áéíóúñ¿¡][^"]*"' shell/*.qml bin/omachine* src/*)"
 [[ -z $spanish ]] || fail "texts outside the catalogs: $spanish"
 
 ((failed)) || echo "all good"

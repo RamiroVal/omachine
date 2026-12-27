@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(omalauncher LANGUAGES CXX)
+project(omachine LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -19,21 +19,21 @@ target_link_libraries(library PUBLIC Qt6::Core)
 
 add_library(pad STATIC src/pad_mapper.cpp src/session.cpp)
 target_include_directories(pad PUBLIC src)
-add_executable(omalauncher-pad src/pad_main.cpp)
-target_link_libraries(omalauncher-pad PRIVATE pad)
-add_executable(omalauncher-stats src/stats_main.cpp)
-target_link_libraries(omalauncher-stats PRIVATE ${CMAKE_DL_LIBS})
+add_executable(omachine-pad src/pad_main.cpp)
+target_link_libraries(omachine-pad PRIVATE pad)
+add_executable(omachine-stats src/stats_main.cpp)
+target_link_libraries(omachine-stats PRIVATE ${CMAKE_DL_LIBS})
 
 add_library(sounds STATIC src/sounds.cpp)
 target_include_directories(sounds PUBLIC src)
-add_executable(omalauncher-sound src/sound_main.cpp)
-target_link_libraries(omalauncher-sound PRIVATE sounds PkgConfig::PULSE)
+add_executable(omachine-sound src/sound_main.cpp)
+target_link_libraries(omachine-sound PRIVATE sounds PkgConfig::PULSE)
 
-add_executable(omalauncher-library src/library_main.cpp)
-target_link_libraries(omalauncher-library PRIVATE library)
-add_executable(omalauncher-art src/art_main.cpp)
-target_link_libraries(omalauncher-art PRIVATE library Qt6::Network)
-set_target_properties(omalauncher-library omalauncher-art omalauncher-pad omalauncher-stats omalauncher-sound PROPERTIES
+add_executable(omachine-library src/library_main.cpp)
+target_link_libraries(omachine-library PRIVATE library)
+add_executable(omachine-art src/art_main.cpp)
+target_link_libraries(omachine-art PRIVATE library Qt6::Network)
+set_target_properties(omachine-library omachine-art omachine-pad omachine-stats omachine-sound PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/shell/bin)
 
 enable_testing()

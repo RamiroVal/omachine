@@ -260,7 +260,7 @@ private slots:
     void settingsTurnSourcesOff()
     {
         QCOMPARE(enabledSources(m_paths), allSources());
-        write(u".config/omalauncher/config.json"_s, "{\"sources\":{\"steam\":false}}");
+        write(u".config/omachine/config.json"_s, "{\"sources\":{\"steam\":false}}");
         QVERIFY(!enabledSources(m_paths).contains(u"steam"_s));
         steamApp(kSteam, "10", "Game", "Game");
         const QJsonObject result = scanLibrary(m_paths, enabledSources(m_paths));

@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=OmaLauncher
+Name=Omachine
 Comment=Your installed games, full screen and with a gamepad
 Comment[es]=Tus juegos instalados, a pantalla completa y con mando
-Exec=omalauncher
-Icon=omalauncher
+Exec=omachine
+Icon=omachine
 Terminal=false
 Categories=Game;
