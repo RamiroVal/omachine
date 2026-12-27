@@ -112,6 +112,7 @@ ShellRoot {
     function back(id: string, problem: string): void { Store.cameBack(id, problem) }
     function close(): void { Store.leave() }
     function locked(on: bool): void { Store.locked = on }
+    function lockFailed(): void { Store.locked = false; Store.lockFailed() }
     function input(action: string): void { launcher.input(action) }
   }
 }

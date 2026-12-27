@@ -180,7 +180,7 @@ Item {
       visible: root.player !== null
       icon: Icons.named(root.player && root.player.isPlaying ? "media-pause" : "media-play")
       textWidth: Theme.px(root.narrow ? 70 : 130)
-      text: root.player ? root.player.trackTitle || root.player.identity : ""
+      text: root.player ? String(root.player.trackTitle || root.player.identity).slice(0, 200) : ""
       onPressed: root.run(name)
     }
     ControlButton { name: "next"; visible: root.player !== null; icon: Icons.named("media-next"); onPressed: root.run(name) }

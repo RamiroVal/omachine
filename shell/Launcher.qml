@@ -113,7 +113,19 @@ FocusScope {
     })
   }
 
-  Connections { target: Store; function onTroubled(game, problem) { root.troubleMenu(game, problem) } }
+  Connections {
+    target: Store
+    function onTroubled(game, problem) { root.troubleMenu(game, problem) }
+    function onLockFailed() {
+      Sounds.play("problem")
+      menu.open(() => I18n.t("trouble.lock"), function() {
+        return [
+          { label: I18n.t("common.back"), run: function() {} },
+          { label: I18n.t("trouble.retry"), run: Store.lock }
+        ]
+      })
+    }
+  }
 
   function troubleMenu(game, problem) {
     var steam = game.source === "steam"
@@ -230,8 +242,8 @@ FocusScope {
   // Hyprland doesn't count the pad as activity, and Omarchy's idle lock is off.
   Timer {
     id: idle
-    interval: Math.max(1, Store.lockSeconds) * 1000
-    running: Store.lockSeconds > 0 && Store.launching === null && !Store.tools && !Store.locked && !Store.exiting
+    interval: Math.max(1, IdleLock.seconds) * 1000
+    running: IdleLock.seconds > 0 && Store.launching === null && !Store.tools && !Store.locked && !Store.exiting
     onTriggered: Store.lock()
   }
 

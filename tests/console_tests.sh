@@ -18,6 +18,7 @@ eval) case \$2 in *'enter()') echo enter ;; *'leave()') echo leave ;; esac >>$tm
 esac
 true"
 stub quickshell "case \$1 in
+ipc) echo \"\${*: -2}\" >>$tmp/told ;;
 kill) pkill -f 'quickshell -n -p $OMARCHY_PATH/shell\$' ;;
 -n) while :; do sleep 1; done ;;
 esac"
@@ -35,6 +36,10 @@ shell_is() {
   done
   echo "FAIL $2: the shell is $got"; failed=1
 }
+players="$(sed -n 's/^players="${OMALAUNCHER_PLAYERS:-\(.*\)}"$/\1/p' "$console")"
+for line in "/bin/bash /x/bin/omalauncher-run" "/bin/bash /x/bin/omalauncher" "quickshell -n -p /x/bin/../shell/shell.qml"; do
+  [[ -n $players && $line =~ $players ]] || { echo "FAIL not taken as a player: $line"; failed=1; }
+done
 player() { setsid sleep "9$$" >/dev/null 2>&1 </dev/null & }
 
 touch "$tmp/bus"
@@ -49,6 +54,10 @@ shell_is off "between game and launcher"
 "$console" lock & sleep 1.5
 shell_is on "on lock"
 rm "$tmp/locked"; shell_is off "on unlock"; wait $!
+
+stub omarchy-system-lock true
+OMALAUNCHER_LOCK_TRIES=5 "$console" lock; shell_is off "when it can't lock"
+grep -q "lockFailed" "$tmp/told" || { echo "FAIL a failed lock is not reported"; failed=1; }
 
 echo "   boolean true" >>"$tmp/bus"; shell_is on "before suspend"
 touch "$tmp/locked"; sleep 1.5; shell_is on "suspended"

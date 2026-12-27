@@ -55,6 +55,7 @@
   "played.dateFormat": "d MMM yyyy",
   "trouble.failed": "Steam no pudo abrir %1",
   "trouble.closed": "%1 se cerró al abrirse",
+  "trouble.lock": "No se pudo bloquear la pantalla",
   "trouble.retry": "Reintentar",
   "trouble.log": "Ver el registro",
   "library.count": {

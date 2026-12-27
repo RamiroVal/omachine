@@ -9,7 +9,7 @@ export HOME="$tmp/home" XDG_CACHE_HOME="$tmp/cache" STATE="$tmp/state" XDG_RUNTI
 failed=0
 
 stub() { printf '#!/bin/bash\n%s\n' "$2" >"$tmp/bin/$1"; chmod +x "$tmp/bin/$1"; }
-stub pgrep 'case "$*" in
+stub pgrep '[[ $1 == -u ]] || exit 1; shift 2; case "$*" in
   "-x steam") [[ -e $STATE/steam ]] ;;
   "-xo heroic") cat "$STATE/heroic" 2>/dev/null ;;
   *legendary*) [[ -e $STATE/busy ]] ;;
@@ -26,7 +26,7 @@ stub omarchy-notification-send 'echo "notify $*" >>"$STATE/log"'
 stub thegame 'echo "game $*" >>"$STATE/log"; exit ${EXIT:-0}'
 
 check() {
-  timeout 5 "$run" "$2" >/dev/null 2>&1 || [[ $? != 124 ]] || echo "FAIL $1: timed out"
+  OMALAUNCHER_GAME="$2" timeout 5 "$run" >/dev/null 2>&1 || [[ $? != 124 ]] || echo "FAIL $1: timed out"
   local got want
   got="$(/usr/bin/sleep 0.1; sort "$STATE/log")" want="$(sort <<<"$3")"
   if [[ $got != "$want" ]]; then echo "FAIL $1"; diff <(echo "$want") <(echo "$got"); failed=1; fi
@@ -62,6 +62,14 @@ check "but not twice" "$(epic true '[["thegame","setup 1"]]' "$tmp/prefix")" $'g
 reset
 EXIT=3 check "reports a failure" "$(EXIT=3 epic true)" "game a b
 $back closed"
+
+reset
+secret="hidden-$$"
+stub thegame "echo \"\$SECRET \${OMALAUNCHER_GAME:-clean} \$(pgrep_real -fc '^timeout.*$secret|^env.*$secret|omalauncher-run.*$secret')\" >>\"\$STATE/log\""
+ln -s /usr/bin/pgrep "$tmp/bin/pgrep_real"
+check "keeps the variables out of the arguments" \
+  "$(epic true '[["thegame"]]' "$tmp/secret" | jq -c ".env=[\"SECRET=$secret\"]")" \
+  "$first"$'\n'"$secret clean 0"$'\n'"$secret clean 0"$'\n'"$back"
 
 reset
 stub background '/usr/bin/setsid /usr/bin/sleep 1 >/dev/null 2>&1 & echo $! >"$STATE/game.pid"'

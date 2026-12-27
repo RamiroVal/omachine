@@ -17,7 +17,7 @@ add_library(library STATIC src/library.cpp src/vdf.cpp src/art.cpp)
 target_include_directories(library PUBLIC src)
 target_link_libraries(library PUBLIC Qt6::Core)
 
-add_library(pad STATIC src/pad_mapper.cpp)
+add_library(pad STATIC src/pad_mapper.cpp src/session.cpp)
 target_include_directories(pad PUBLIC src)
 add_executable(omalauncher-pad src/pad_main.cpp)
 target_link_libraries(omalauncher-pad PRIVATE pad)

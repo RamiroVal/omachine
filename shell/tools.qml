@@ -43,6 +43,16 @@ ShellRoot {
     }
   }
 
+  // The launcher's own idle timer stops while the tools are open.
+  readonly property bool unattended: quiet.isIdle && !padQuiet.running
+  onUnattendedChanged: if (unattended) Quickshell.execDetached([Quickshell.shellPath("../bin/omalauncher-console"), "lock"])
+  IdleMonitor {
+    id: quiet
+    enabled: IdleLock.seconds > 0 && tools.shown
+    timeout: Math.max(1, IdleLock.seconds)
+  }
+  Timer { id: padQuiet; interval: Math.max(1, IdleLock.seconds) * 1000; running: true }
+
   property bool closing: false
   function close() {
     if (closing) return
@@ -69,7 +79,7 @@ ShellRoot {
       onRead: function(line) {
         if (line === "nopad") tools.pad = false
         else if (line.startsWith("pad ")) tools.pad = true
-        else if (line.startsWith("do ")) tools.input(line.slice(3))
+        else if (line.startsWith("do ")) { padQuiet.restart(); tools.input(line.slice(3)) }
       }
     }
   }

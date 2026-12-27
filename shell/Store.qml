@@ -170,16 +170,6 @@ Singleton {
   }
   Timer { interval: 10000; running: root.exiting; onTriggered: root.quit() }
 
-  readonly property int lockSeconds: {
-    if (stayAwake.loaded) return 0
-    try {
-      var value = JSON.parse(omarchyConfig.text()).idle.lock
-      return value === undefined ? 300 : Math.max(0, Number(value) || 0)
-    } catch (error) { return 300 }
-  }
-  FileView { id: omarchyConfig; path: Quickshell.env("HOME") + "/.config/omarchy/shell.json"; blockLoading: true; printErrors: false }
-  FileView { id: stayAwake; path: Quickshell.env("HOME") + "/.local/state/omarchy/indicators/stay-awake"; blockLoading: true; printErrors: false }
-
   property bool locked: false
   property bool tools: false
   function lock() {
@@ -204,6 +194,7 @@ Singleton {
     tell(id, problem)
   }
 
+  signal lockFailed()
   signal troubled(var game, string problem)
   function tell(id, problem) {
     var game = games.find(function(game) { return game.id === id })
@@ -219,8 +210,11 @@ Singleton {
     launchStatus = ""
     launching = game
     Sounds.play("launch")
-    Quickshell.execDetached(["uwsm-app", "--", Quickshell.shellPath("../bin/omalauncher-run"), 
-      JSON.stringify(Object.assign({ section: String(section), closeStores: closeStores }, game))])
+    // Other users can read the arguments of a process, but not its environment.
+    Quickshell.execDetached({
+      command: ["uwsm-app", "--", Quickshell.shellPath("../bin/omalauncher-run")],
+      environment: { OMALAUNCHER_GAME: JSON.stringify(Object.assign({ section: String(section), closeStores: closeStores }, game)) }
+    })
   }
 
   function lastPlayedText(game) {

@@ -5,10 +5,10 @@ launcher="$(dirname "$self")/../shell/shell.qml"
 unit="${OMALAUNCHER_UNIT:-omalauncher-console}"
 omarchy="${OMARCHY_PATH:-/usr/share/omarchy}/shell"
 left="$XDG_RUNTIME_DIR/$unit-left"
-players="${OMALAUNCHER_PLAYERS:-quickshell -n -p .*/bin/\.\./shell/shell\.qml$|/omalauncher-run |/omalauncher( --(return|from-pad).*)?$}"
+players="${OMALAUNCHER_PLAYERS:-quickshell -n -p .*/bin/\.\./shell/shell\.qml$|/omalauncher-run$|/omalauncher( --(return|from-pad).*)?$}"
 
 active() { systemctl --user is-active --quiet "$unit"; }
-shell_pid() { pgrep -f "quickshell -n -p $omarchy\$"; }
+shell_pid() { pgrep -u "$UID" -f "quickshell -n -p $omarchy\$"; }
 # With the screen off the state is unknown, which counts as locked.
 unlocked() { omarchy-hyprland-session-locked; (($? == 1)); }
 tell_launcher() { timeout 2 quickshell ipc -p "$launcher" call launcher "$@" >/dev/null 2>&1; }
@@ -65,7 +65,7 @@ watch_sleep() {
 watch_players() {
   local pids missing=0
   while ((missing < 6)); do
-    mapfile -t pids < <(pgrep -f "$players")
+    mapfile -t pids < <(pgrep -u "$UID" -f "$players")
     if ((${#pids[@]})); then
       missing=0
       waitpid -c 1 "${pids[@]}" 2>/dev/null || sleep 0.5
@@ -116,12 +116,17 @@ leave)
 lock)
   tell_launcher locked true
   restore
-  for ((i = 0; i < 100; i++)); do
+  for ((i = 0; i < ${OMALAUNCHER_LOCK_TRIES:-100}; i++)); do
     unlocked || break
     omarchy-system-lock >/dev/null 2>&1
     sleep 0.2
   done
-  until_unlocked
+  if unlocked; then
+    tell_launcher lockFailed
+    active && stop_shell
+  else
+    until_unlocked
+  fi
   ;;
 *)
   echo "usage: omalauncher-console start|leave|exit|tools|lock" >&2
