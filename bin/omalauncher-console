@@ -5,6 +5,8 @@ launcher="$(dirname "$self")/../shell/shell.qml"
 unit="${OMALAUNCHER_UNIT:-omalauncher-console}"
 omarchy="${OMARCHY_PATH:-/usr/share/omarchy}/shell"
 left="$XDG_RUNTIME_DIR/$unit-left"
+# Present when Omarchy's shell was not running on enter: the user has another one.
+other_shell="$XDG_RUNTIME_DIR/$unit-other-shell"
 players="${OMALAUNCHER_PLAYERS:-quickshell -n -p .*/bin/\.\./shell/shell\.qml$|/omalauncher-run$|/omalauncher( --(return|from-pad).*)?$}"
 
 active() { systemctl --user is-active --quiet "$unit"; }
@@ -40,6 +42,8 @@ restore() {
   return 1
 }
 
+bring_back() { [[ -e $other_shell ]] || restore; }
+
 until_unlocked() {
   local i
   for ((i = 0; i < 40; i++)); do
@@ -56,7 +60,7 @@ watch_sleep() {
   while read -r line; do
     [[ $line == *"boolean true"* ]] || continue
     tell_launcher locked true
-    restore
+    bring_back
     until_unlocked
   done < <(exec dbus-monitor --system \
     "type='signal',sender='org.freedesktop.login1',interface='org.freedesktop.login1.Manager',member='PrepareForSleep'")
@@ -82,6 +86,7 @@ start)
   rm -f "$left"
   # Reloading Hyprland drops the bindings, so enter again.
   active && { hypr enter; exit 0; }
+  if shell_pid >/dev/null; then rm -f "$other_shell"; else : >"$other_shell"; fi
   environment=()
   for name in PATH OMARCHY_PATH WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE OMALAUNCHER_UNIT OMALAUNCHER_PLAYERS; do
     [[ -n ${!name:-} ]] && environment+=("--setenv=$name")
@@ -98,7 +103,7 @@ run)
   ;;
 finish)
   hypr leave
-  restore
+  bring_back
   ;;
 tools) active && hypr tools ;;
 exit)
@@ -107,6 +112,7 @@ exit)
 leave)
   : >"$left"
   systemctl --user stop "$unit" 2>/dev/null
+  [[ -e $other_shell ]] && exit 0
   restore
   for ((i = 0; i < 60; i++)); do
     [[ $(OMARCHY_SHELL_IPC_TIMEOUT=0.5s omarchy-shell shell desktopReady 2>/dev/null) == true ]] && break

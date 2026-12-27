@@ -5,7 +5,7 @@ console="$(realpath "$(dirname "$0")/../bin/omalauncher-console")"
 tmp="$(mktemp -d)"
 export OMALAUNCHER_UNIT="omalauncher-console-test-$$" OMARCHY_PATH="$tmp/omarchy" OMALAUNCHER_PLAYERS="^sleep 9$$\$"
 export PATH="$tmp/bin:$PATH"
-trap 'systemctl --user stop "$OMALAUNCHER_UNIT" 2>/dev/null; pkill -f "quickshell -n -p $tmp"; pkill -f "^sleep 9$$\$"; rm -rf "$tmp"' EXIT
+trap 'systemctl --user stop "$OMALAUNCHER_UNIT" 2>/dev/null; pkill -f "quickshell -n -p $tmp"; pkill -f "^sleep 9$$\$"; rm -rf "$tmp" "$XDG_RUNTIME_DIR/$OMALAUNCHER_UNIT"-*' EXIT
 mkdir -p "$tmp/bin" "$OMARCHY_PATH/shell"
 failed=0
 
@@ -71,6 +71,23 @@ player; "$console" start; shell_is off "once more"
 systemctl --user kill --signal=KILL "$OMALAUNCHER_UNIT"; shell_is on "when the guard is killed"
 
 touch "$tmp/locked"; "$console" start; sleep 1; shell_is on "stays on while locked"
+rm "$tmp/locked"
+
+# As with Waybar or any other shell in place of Omarchy's.
+stays_off() { sleep 1.5; shell_is off "$1"; }
+sleep 1; "$tmp/bin/quickshell" kill; shell_is off "with another shell"
+"$console" start; "$console" leave; stays_off "on leave with another shell"
+"$console" start; sleep 0.5; pkill -f "^sleep 9$$\$"; sleep 4; stays_off "when the launcher dies with another shell"
+player; "$console" start; sleep 0.5
+echo "   boolean true" >>"$tmp/bus"; stays_off "before suspend with another shell"
+stub omarchy-system-lock "touch $tmp/locked"
+"$console" lock & sleep 1.5
+shell_is on "on lock with another shell"
+rm "$tmp/locked"; wait $!; stays_off "on unlock with another shell"
+"$console" leave
+"$tmp/bin/hyprctl" dispatch; shell_is on "back to Omarchy's"
+"$console" start; shell_is off "on enter with Omarchy's again"
+"$console" leave; shell_is on "on leave with Omarchy's again"
 
 got="$(uniq "$tmp/hypr" | tr '\n' ' ')"
 [[ $got == "enter leave enter leave enter leave "* ]] || { echo "FAIL key bindings: $got"; failed=1; }
