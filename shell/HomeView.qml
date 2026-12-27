@@ -5,20 +5,26 @@ Item {
 
   signal playRequested(var game)
   signal optionsRequested(var game)
+  signal allRequested()
 
   property int index: 0
   property real shift: 0
-  readonly property int count: Math.max(4, Math.min(12, Math.floor((width - Theme.px(48)) / Theme.px(126))))
-  readonly property var shown: Store.recentGames.slice(0, count)
-  readonly property var game: shown[Math.min(index, shown.length - 1)] || null
+  readonly property var shown: Store.recentGames.slice(0, 12)
+  readonly property int hiddenGames: Store.games.length - shown.length
+  readonly property int last: shown.length - (hiddenGames > 0 ? 0 : 1)
+  readonly property int position: Math.min(index, last)
+  readonly property bool onAll: hiddenGames > 0 && position === last
+  readonly property var game: shown[position] || null
   readonly property string gameId: game ? game.id : ""
-  readonly property var hints: [
+  readonly property var hints: onAll ? [
+    [["A"], I18n.t("home.all")], [["LB", "RB"], I18n.t("hint.section")], [["≡"], I18n.t("menu.title")], [["⧉", "≡"], I18n.t("menu.tools")], [["B"], I18n.t("common.exit")]
+  ] : [
     [["A"], I18n.t("game.play")], [["X"], I18n.t("game.options")], [["LB", "RB"], I18n.t("hint.section")], [["≡"], I18n.t("menu.title")], [["⧉", "≡"], I18n.t("menu.tools")], [["B"], I18n.t("common.exit")]
   ]
 
   function input(action) {
-    if (action === "left") index = Math.max(0, index - 1)
-    else if (action === "right") index = Math.min(shown.length - 1, index + 1)
+    if (action === "left") index = Math.max(0, position - 1)
+    else if (action === "right") index = Math.min(last, position + 1)
     else return false
     return true
   }
@@ -38,8 +44,8 @@ Item {
   }
 
   property var heroGame: null
-  onGameChanged: heroGame === null ? heroGame = game : heroDelay.restart()
-  Timer { id: heroDelay; interval: 90; onTriggered: root.heroGame = root.game }
+  onGameChanged: if (game) heroGame === null ? heroGame = game : heroDelay.restart()
+  Timer { id: heroDelay; interval: 90; onTriggered: if (root.game) root.heroGame = root.game }
   function art(name) { return heroGame && heroGame[name] ? "file://" + heroGame[name] : "" }
 
   Item {
@@ -79,6 +85,8 @@ Item {
       width: Theme.px(256)
       height: Theme.px(144)
       source: root.art("logo")
+      opacity: root.onAll ? 0 : 1
+      Behavior on opacity { NumberAnimation { duration: Theme.duration(200); easing.type: Easing.OutCubic } }
       layer.enabled: Theme.light
       layer.effect: LogoShadow {}
       fillMode: Image.PreserveAspectFit
@@ -95,7 +103,7 @@ Item {
       anchors { bottom: parent.bottom; bottomMargin: Theme.px(24) }
       width: Math.min(Theme.px(880), parent.width - Theme.px(340))
       spacing: Theme.px(10)
-      visible: root.game !== null
+      visible: root.game !== null || root.onAll
 
       transform: Translate { id: slide }
       Connections {
@@ -109,6 +117,7 @@ Item {
       }
 
       Rectangle {
+        visible: root.game !== null
         width: badge.implicitWidth + Theme.px(16)
         height: Theme.px(22)
         radius: Theme.rounding
@@ -125,7 +134,7 @@ Item {
       }
       Label {
         width: parent.width
-        text: root.game ? root.game.title : ""
+        text: root.game ? root.game.title : I18n.t("section.library")
         size: 38
         font.bold: true
         wrapMode: Text.Wrap
@@ -136,6 +145,7 @@ Item {
       Row {
         spacing: Theme.px(14)
         Label {
+          visible: root.game !== null
           text: root.game && (root.game.lastPlayed || root.game.playtimeMinutes) ? I18n.t("game.continue") : I18n.t("game.start")
           size: 15
           font.bold: true
@@ -145,14 +155,30 @@ Item {
         Label {
           size: 15
           text: root.game ? [Store.playtimeText(root.game), Store.lastPlayedText(root.game), Store.sizeText(root.game)]
-            .filter(function(part) { return part !== "" }).map(function(part) { return "·  " + part }).join("  ") : ""
+            .filter(function(part) { return part !== "" }).map(function(part) { return "·  " + part }).join("  ") : I18n.tn("library.count", Store.games.length)
         }
       }
     }
   }
 
+  // Leaves part of the next cover in sight, so that it shows there is more.
+  property real goal: 0
+  property real scrolled: goal
+  Behavior on scrolled { NumberAnimation { duration: Theme.duration(220); easing.type: Easing.OutCubic } }
+  function follow() {
+    var step = Theme.px(108) + covers.spacing, view = width - Theme.px(48), peek = Theme.px(54)
+    var left = position * step - (position > 0 ? peek : 0)
+    var right = position * step + Theme.px(108) + (position < last ? peek : 0)
+    var most = Math.max(0, (last + 1) * step - covers.spacing - view)
+    goal = Math.max(0, Math.min(most, Math.max(right - view, Math.min(left, goal))))
+  }
+  onPositionChanged: follow()
+  onLastChanged: follow()
+  onWidthChanged: follow()
+
   Row {
-    x: Theme.px(24) + root.shift
+    id: covers
+    x: Theme.px(24) + root.shift - root.scrolled
     y: root.height - Theme.px(220)
     spacing: Theme.px(14)
     Repeater {
@@ -163,9 +189,38 @@ Item {
         game: modelData
         width: Theme.px(108)
         height: Theme.px(162)
-        selected: root.index === index
+        selected: root.position === index
         onPressed: selected ? root.playRequested(game) : (root.index = index, Sounds.play("move"))
         onOptionsPressed: { root.index = index; root.optionsRequested(game) }
+      }
+    }
+    Rectangle {
+      id: all
+      visible: root.hiddenGames > 0
+      width: Theme.px(108)
+      height: Theme.px(162)
+      color: Theme.raised
+      radius: Theme.rounding
+      border.width: Theme.px(2)
+      border.color: root.onAll ? Theme.accent : Theme.line
+      scale: root.onAll ? 1.1 : 1
+      Behavior on scale { NumberAnimation { duration: Theme.duration(200); easing.type: Easing.OutCubic } }
+      Column {
+        anchors.centerIn: parent
+        spacing: Theme.px(6)
+        Label { anchors.horizontalCenter: parent.horizontalCenter; text: "+" + root.hiddenGames; size: 28; font.bold: true; color: Theme.accent }
+        Label {
+          width: all.width - Theme.px(12)
+          horizontalAlignment: Text.AlignHCenter
+          wrapMode: Text.Wrap
+          text: I18n.t("home.all")
+          size: 14
+        }
+      }
+      MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.onAll ? root.allRequested() : (root.index = root.last, Sounds.play("move"))
       }
     }
   }

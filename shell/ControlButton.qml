@@ -7,6 +7,7 @@ Item {
   property string text: ""
   property real textWidth: Theme.px(130)
   property color iconColor: Theme.strong
+  property bool selected: false
   signal pressed()
 
   height: parent.height
@@ -17,14 +18,14 @@ Item {
     anchors.centerIn: parent
     spacing: Theme.px(10)
     Label { anchors.verticalCenter: parent.verticalCenter; text: root.icon; size: 18; color: root.iconColor }
-    Label {
+    ScrollingLabel {
       anchors.verticalCenter: parent.verticalCenter
       visible: root.text !== ""
-      width: Math.min(implicitWidth, root.textWidth)
-      elide: Text.ElideRight
+      maximumWidth: root.textWidth
+      active: root.selected || mouse.containsMouse
       text: root.text
       size: 13
     }
   }
-  MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.pressed() }
+  MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.pressed() }
 }

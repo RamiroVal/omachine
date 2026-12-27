@@ -234,8 +234,31 @@ Rectangle {
     clip: true
     model: root.apps
     currentIndex: root.index
-    highlightMoveDuration: Theme.duration(180)
+
+    // Leaves part of the next app in sight, so that it shows there is more.
+    readonly property real step: Theme.px(92)
+    function follow() {
+      var peek = step / 2, from = (glide.running ? glide.to : contentX) - originX
+      var left = root.index * step - (root.index > 0 ? peek : 0)
+      var right = (root.index + 1) * step + (root.index < count - 1 ? peek : 0)
+      var most = Math.max(0, count * step - width)
+      var goal = Math.max(0, Math.min(most, Math.max(right - width, Math.min(left, from))))
+      if (goal === from) return
+      glide.to = originX + goal
+      glide.restart()
+    }
+    onCurrentIndexChanged: follow()
+    onCountChanged: follow()
+    onWidthChanged: follow()
+    onMovementStarted: glide.stop()
+    NumberAnimation { id: glide; target: row; property: "contentX"; duration: Theme.duration(220); easing.type: Easing.OutCubic }
+
+    highlightFollowsCurrentItem: false
     highlight: Item {
+      x: row.originX + root.index * row.step
+      width: row.step
+      height: row.height
+      Behavior on x { NumberAnimation { duration: Theme.duration(220); easing.type: Easing.OutCubic } }
       Rectangle {
         anchors { fill: parent; margins: Theme.px(6) }
         radius: Theme.rounding
@@ -254,7 +277,7 @@ Rectangle {
       readonly property bool current: root.index === index && !root.onControls
       readonly property string place: root.placeOf(modelData)
       readonly property bool opening: place === "" && root.opening === root.slug(modelData)
-      width: Theme.px(92)
+      width: row.step
       height: row.height
       Rectangle {
         anchors { fill: parent; margins: Theme.px(6) }
@@ -316,7 +339,7 @@ Rectangle {
         }
       }
     }
-    WheelHandler { onWheel: event => row.contentX = Math.max(0, Math.min(row.contentWidth - row.width, row.contentX - event.angleDelta.y)) }
+    WheelHandler { onWheel: event => { glide.stop(); row.contentX = Math.max(0, Math.min(row.contentWidth - row.width, row.contentX - event.angleDelta.y)) } }
   }
   Label {
     anchors.centerIn: row
