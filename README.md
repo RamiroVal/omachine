@@ -161,3 +161,8 @@ interface apply when reopening the launcher. `install.sh --remove` undoes it.
 cmake -B build && cmake --build build && ctest --test-dir build
 bin/look /tmp/library.png nextTab right
 ```
+
+## License
+
+[MIT](LICENSE). OmaLauncher is not affiliated with Omarchy, Valve, Epic Games, GOG or
+Heroic. Game artwork belongs to its owners and is not part of this repository.
