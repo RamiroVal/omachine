@@ -4,6 +4,8 @@ set -euo pipefail
 
 project="$(cd "$(dirname "$(realpath "$0")")" && pwd)"
 app="${HOME:?}/.local/share/omachine"
+next="$app.next"
+previous="$app.previous"
 command="$HOME/.local/bin/omachine"
 entry="$HOME/.local/share/applications/omachine.desktop"
 icon="$HOME/.local/share/icons/hicolor/scalable/apps/omachine.svg"
@@ -16,65 +18,143 @@ build() {
   cmake --build "$1/build" --parallel --target omachine-library omachine-art omachine-pad omachine-stats omachine-sound
 }
 
+entries=(
+  "$command:bin/omachine"
+  "$entry:share/omachine.desktop"
+  "$icon:share/omachine.svg"
+  "$service:shell/bin/omachine-pad"
+)
+
+# The unit is a copy, since systemd treats a linked one differently, so it is
+# recognized by the command it runs.
+owns_unit() {
+  [[ -f $unit && ! -L $unit ]] && grep -qxF 'ExecStart=%h/.local/bin/omachine-pad' "$unit"
+}
+
+owns_link() {
+  local target root
+  [[ -L $1 ]] || return 1
+  target="$(readlink "$1")"
+  root="${target%"/$2"}"
+  [[ $root != "$target" ]] || return 1
+  [[ $root == "$app" ]] || grep -qsF '"id": "ramiroval.omachine"' "$root/manifest.json"
+}
+
+exists() { [[ -e $1 || -L $1 ]]; }
+
+foreign() {
+  local item path
+  for item in "${entries[@]}"; do
+    path="${item%:*}"
+    if exists "$path" && ! owns_link "$path" "${item##*:}"; then echo "$path"; fi
+  done
+  if exists "$unit" && ! owns_unit; then echo "$unit"; fi
+  for path in "$app" "$next" "$previous"; do
+    if exists "$path" && [[ -L $path || ! -f $path/.installed ]]; then echo "$path"; fi
+  done
+}
+
+check_foreign() {
+  local found
+  found="$(foreign)"
+  [[ -n $found ]] || return 0
+  printf "These files don't belong to Omachine. Move them away and try again:\n%s\n" "$found" >&2
+  return 1
+}
+
 link() {
-  mkdir -p "$(dirname "$command")" "$(dirname "$entry")" "$(dirname "$unit")" "$(dirname "$icon")"
-  ln -sfn "$1/bin/omachine" "$command"
-  ln -sfn "$1/share/omachine.desktop" "$entry"
-  ln -sfn "$1/share/omachine.svg" "$icon"
-  ln -sfn "$1/shell/bin/omachine-pad" "$service"
-  install -m 644 "$1/share/omachine-pad.service" "$unit"
-  systemctl --user daemon-reload
-  systemctl --user enable omachine-pad.service
-  systemctl --user restart omachine-pad.service
+  local item path state
+  check_foreign || return 1
+  mkdir -p "$(dirname "$command")" "$(dirname "$entry")" "$(dirname "$unit")" "$(dirname "$icon")" || return 1
+  for item in "${entries[@]}"; do
+    path="${item%:*}"
+    ln -sfT "$1/${item##*:}" "$path" || return 1
+  done
+  install -m 644 "$1/share/omachine-pad.service" "$unit" || return 1
+  systemctl --user daemon-reload || return 1
+  systemctl --user enable omachine-pad.service || return 1
+  systemctl --user restart omachine-pad.service || return 1
+  # Starting succeeds even when the program fails right after.
+  sleep 1
+  state="$(systemctl --user is-active omachine-pad.service || true)"
+  if [[ $state == failed || $state == activating ]]; then
+    echo "omachine-pad.service doesn't start" >&2
+    return 1
+  fi
+}
+
+unlink_entries() {
+  local item path
+  if owns_unit; then
+    systemctl --user disable --now omachine-pad.service 2>/dev/null || true
+    rm -f "$unit"
+  fi
+  for item in "${entries[@]}"; do
+    path="${item%:*}"
+    if owns_link "$path" "${item##*:}"; then rm -f "$path"; fi
+  done
+  systemctl --user daemon-reload || true
 }
 
 remove() {
-  systemctl --user disable --now omachine-pad.service 2>/dev/null || true
-  rm -f "$command" "$entry" "$icon" "$service" "$unit"
-  [[ ! -e $app/.installed ]] || rm -rf "${app:?}"
-  systemctl --user daemon-reload
+  local path kept
+  unlink_entries
+  for path in "$app" "$next" "$previous"; do
+    if [[ ! -L $path && -f $path/.installed ]]; then rm -rf "${path:?}"; fi
+  done
+  kept="$(foreign)"
+  [[ -z $kept ]] || printf "Kept, since they don't belong to Omachine:\n%s\n" "$kept"
   echo "Omachine uninstalled."
 }
 
 # Omarchy reloads its plugins whenever a file changes in their folders, so the
-# plugin is built from a copy kept outside.
+# plugin is built from a copy kept outside. Its .installed file marks the folder as
+# Omachine's, and holds the version only once everything works.
 install_copy() {
-  local next="${app:?}.next" previous="${app:?}.previous"
-  rm -rf "${next:?}" "${previous:?}"
   mkdir -p "$next"
+  echo incomplete >"$next/.installed"
   git -C "$project" archive HEAD | tar -x -C "$next"
   build "$next"
   rm -rf "${next:?}/build"
-  echo "$1" >"$next/.installed"
   [[ ! -e $app ]] || mv "$app" "$previous"
   mv "$next" "$app"
-  rm -rf "${previous:?}"
   link "$app"
+  echo "$1" >"$app/.installed"
+  rm -rf "${previous:?}"
+}
+
+# Leaves the last version that worked, or nothing if there was none.
+roll_back() {
+  rm -rf "${next:?}"
+  if [[ -e $previous ]]; then
+    rm -rf "${app:?}"
+    mv "$previous" "$app"
+    link "$app" || true
+  elif [[ -e $app && $(cat "$app/.installed") == incomplete ]]; then
+    unlink_entries
+    rm -rf "${app:?}"
+  fi
 }
 
 from_plugin() {
-  local version current
-  mkdir -p "$(dirname "$log")"
-  exec 9>"$log.lock"
-  flock 9
+  local version status
   version="$(git -C "$project" rev-parse HEAD)"
-  current="$(cat "$app/.installed" 2>/dev/null || true)"
-  [[ $version != "$current" ]] || return 0
-  if [[ -L $command && $(readlink "$command") != "$app/"* ]]; then
+  [[ $version != "$(cat "$app/.installed" 2>/dev/null)" ]] || return 0
+  if owns_link "$command" bin/omachine && [[ $(readlink "$command") != "$app/"* ]]; then
     echo "Omachine is already installed from $(readlink "$command")" >"$log"
     return 0
   fi
-  if [[ -e $app && -z $current ]]; then
-    echo "$app exists and is not an Omachine installation" >"$log"
-    omarchy-notification-send -u critical "Omachine wasn't installed" "See $log"
+  if ! check_foreign 2>"$log"; then
+    omarchy-notification-send -u critical "Omachine wasn't installed" "Some files are in the way. See $log" || true
     return 1
   fi
 
   omarchy-notification-send "Installing Omachine" "This takes a moment" || true
   # A subshell of its own: "set -e" is ignored in a function tested by "if".
   set +e
-  (set -e; install_copy "$version") >"$log" 2>&1 9>&-
-  local status=$?
+  (set -e; roll_back; install_copy "$version") >"$log" 2>&1 9>&-
+  status=$?
+  ((status == 0)) || roll_back >>"$log" 2>&1 9>&-
   set -e
   if ((status == 0)); then
     omarchy-notification-send "Omachine is ready" "Open it with the Xbox button or from Super + Space" || true
@@ -85,8 +165,12 @@ from_plugin() {
 }
 
 main() {
+  mkdir -p "$(dirname "$log")"
+  exec 9>"$log.lock"
+  flock 9
   case "${1:-}" in
   "")
+    check_foreign
     build "$project"
     link "$project"
     echo "Done. Open Omachine with the Xbox button, from Super + Space, or with: omachine"
