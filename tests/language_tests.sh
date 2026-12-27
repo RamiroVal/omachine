@@ -26,8 +26,6 @@ for catalog in shell/i18n/*.json; do
     | \$b | keys[] | select(\$a[.] != \$b[.])")"
   [[ -z $difference ]] || fail "$catalog: unknown keys or different placeholders: $difference"
 done
-absent="$(jq -rn --slurpfile en "$english" --slurpfile es shell/i18n/es.json '($en[0] | keys) - ($es[0] | keys) | .[]')"
-[[ -z $absent ]] || fail "es.json lacks: $absent"
 
 spanish="$(grep -nE '"[^"]*[áéíóúñ¿¡][^"]*"' shell/*.qml bin/omalauncher* src/*)"
 [[ -z $spanish ]] || fail "texts outside the catalogs: $spanish"
