@@ -166,6 +166,7 @@ Item {
     }
     ControlButton {
       name: "output"
+      selected: root.focused && root.current === name
       visible: root.hasSound
       icon: Icons.named("output")
       textWidth: Theme.px(root.narrow ? 70 : 130)
@@ -175,6 +176,7 @@ Item {
     ControlButton { name: "previous"; visible: root.player !== null; icon: Icons.named("media-previous"); onPressed: root.run(name) }
     ControlButton {
       name: "play"
+      selected: root.focused && root.current === name
       visible: root.player !== null
       icon: Icons.named(root.player && root.player.isPlaying ? "media-pause" : "media-play")
       textWidth: Theme.px(root.narrow ? 70 : 130)
