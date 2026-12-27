@@ -1,0 +1,39 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # Arch with systemd running, as in Omarchy: console mode needs it.
+      - name: Prepare Arch
+        run: |
+          sudo podman build --tag omalauncher-tests --file .github/Containerfile .github
+          sudo podman run --detach --name arch --systemd=always omalauncher-tests
+          sudo podman cp . arch:/home/tester/omalauncher
+          sudo podman exec arch chown -R tester: /home/tester/omalauncher
+          for _ in {1..20}; do
+            sudo podman exec arch systemctl start user@1500.service && break
+            sleep 1
+          done
+
+      - name: Build
+        run: |
+          sudo podman exec --user tester --workdir /home/tester/omalauncher arch \
+            bash -c 'cmake -B build && cmake --build build --parallel'
+
+      - name: Test
+        run: |
+          sudo podman exec --user tester --workdir /home/tester/omalauncher \
+            --env XDG_RUNTIME_DIR=/run/user/1500 --env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1500/bus \
+            arch ctest --test-dir build --output-on-failure

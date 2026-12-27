@@ -10,7 +10,8 @@ mkdir -p "$tmp/bin" "$OMARCHY_PATH/shell"
 failed=0
 
 stub() { printf '#!/bin/bash\n%s\n' "$2" >"$tmp/bin/$1"; chmod +x "$tmp/bin/$1"; }
-open_shell="systemd-run --user --scope --quiet --collect $tmp/bin/quickshell -n -p $OMARCHY_PATH/shell >/dev/null 2>&1 </dev/null &"
+# Like Hyprland, outside the unit that asks for it, which systemd is about to clean up.
+open_shell="systemd-run --user --quiet --collect $tmp/bin/quickshell -n -p $OMARCHY_PATH/shell >/dev/null 2>&1 </dev/null"
 stub hyprctl "case \$1 in
 dispatch) $open_shell ;;
 eval) case \$2 in *'enter()') echo enter ;; *'leave()') echo leave ;; esac >>$tmp/hypr ;;
