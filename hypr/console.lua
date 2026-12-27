@@ -225,7 +225,9 @@ function M.windows()
   for _, window in ipairs(windows) do
     local place = window.workspace and places[window.workspace.name] or "elsewhere"
     local id = M.owners[window.address] or tool_id(window) or ""
-    lines[#lines + 1] = table.concat({ window.address, place, window.class or "", id }, "\t")
+    -- Apps choose their class, which must not be able to add fields or lines.
+    local class = (window.class or ""):gsub("%c", " ")
+    lines[#lines + 1] = table.concat({ window.address, place, class, id }, "\t")
   end
   return table.concat(lines, "\n")
 end
