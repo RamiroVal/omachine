@@ -159,8 +159,38 @@ interface apply when reopening the launcher. `install.sh --remove` undoes it.
 ```bash
 ./install.sh
 cmake -B build && cmake --build build && ctest --test-dir build
-bin/look /tmp/library.png nextTab right
 ```
+
+### Seeing the interface
+
+`bin/look` draws the interface into an image, at any size, without opening the
+launcher or changing the screen:
+
+```bash
+bin/look /tmp/home.png
+LOOK_SIZE=1366x768 bin/look /tmp/library.png nextTab right
+LOOK_SIZE=1366x768 bin/look /tmp/menu.png menu
+LOOK_SIZE=1366x768 bin/look --tools /tmp/tools.png             # the tools panel
+LOOK_SIZE=1366x768 bin/look --tools /tmp/close.png discard     # its dialog
+```
+
+The words after the image are the actions to take first: `left`, `right`, `up`,
+`down`, `accept`, `back`, `options`, `menu`, `nextTab`, `prevTab`, `nextLetter`,
+`prevLetter`, and `launching` for the screen shown while a game opens. With `--tools`:
+`left`, `right`, `up`, `down`, `discard` and `back`.
+
+| Variable | Example | Default |
+|---|---|---|
+| `LOOK_SIZE` | `1280x800` | `3440x1440` |
+| `LOOK_LANGUAGE` | `en` | The one in use |
+| `LOOK_PAD` | `Xbox` | No gamepad |
+| `OMALAUNCHER_THEME` | `/usr/share/omarchy/themes/catppuccin-latte` | The current theme |
+
+Try at least 1366x768, 1920x1080, 1280x800 and an ultrawide, and a light theme.
+
+**Without `--tools`, `accept` is real**: it can start a game, change a setting or shut
+the computer down. The image doesn't include animations, the windows inside the tools,
+or some shadows.
 
 ## License
 

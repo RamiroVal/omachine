@@ -2,11 +2,32 @@
 
 set -euo pipefail
 
-out="$(realpath -m "${1:?missing output path}")"
+usage="Usage: bin/look [--tools] <image.png> [action...]"
+view=look
+if [[ ${1:-} == --tools ]]; then
+  view=look-tools
+  shift
+fi
+[[ -n ${1:-} && $1 != -* ]] || { echo "$usage" >&2; exit 1; }
+out="$(realpath -m "$1")"
 shift
+
+# The panel acts on the real session: volume, brightness, apps.
+if [[ $view == look-tools ]]; then
+  for action in "$@"; do
+    case "$action" in
+    left | right | up | down | discard | back) ;;
+    *)
+      echo "With --tools the actions are: left right up down discard back" >&2
+      exit 1
+      ;;
+    esac
+  done
+fi
+
 rm -f "$out"
 LOOK_OUT="$out" LOOK_INPUT="$*" QT_QPA_PLATFORM=offscreen \
-  timeout 20 quickshell -p "$(dirname "$(realpath "$0")")/../shell/look.qml" 2>&1 \
-  | grep -vE 'WAYLAND_DISPLAY|--- WARNING|If you are actually|window masks|INFO' || true
+  timeout 20 quickshell -p "$(dirname "$(realpath "$0")")/../shell/$view.qml" 2>&1 \
+  | grep -vE 'WAYLAND_DISPLAY|--- WARNING|If you are actually|window masks|toplevel-mapping|qt\.svg|host portal|INFO' || true
 [[ -s $out ]] || { echo "no image was produced" >&2; exit 1; }
 echo "$out"
