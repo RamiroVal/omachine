@@ -18,7 +18,7 @@ ShellRoot {
     Launcher {
       id: launcher
       anchors.fill: parent
-      opacity: Store.ready && !Store.leaving ? 1 : 0
+      opacity: Store.ready && !Store.leaving && !outro.covered ? 1 : 0
       Behavior on opacity {
         NumberAnimation { duration: Theme.duration(Store.leaving ? 130 : 200); easing.type: Easing.OutCubic }
       }
@@ -29,12 +29,22 @@ ShellRoot {
       id: intro
       anchors.fill: parent
       active: !Store.returned
-      visible: !Store.leaving
+      visible: !Store.leaving && !outro.covered
       onActiveChanged: Store.introducing = active
       Component.onCompleted: Store.introducing = active
       sourceComponent: Intro { onFinished: intro.active = false }
     }
     Connections { target: Theme; function onAnimatedChanged() { intro.active = false } }
+
+    Loader {
+      id: outro
+      readonly property bool covered: item !== null && item.covered
+      anchors.fill: parent
+      active: Store.exiting && Theme.animated
+      opacity: Store.leaving ? 0 : 1
+      Behavior on opacity { NumberAnimation { duration: Theme.duration(130); easing.type: Easing.OutCubic } }
+      sourceComponent: Outro { onFinished: Qt.quit() }
+    }
   }
 
   Timer {
