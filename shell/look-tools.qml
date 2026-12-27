@@ -6,7 +6,10 @@ ShellRoot {
     readonly property var size: (Quickshell.env("LOOK_SIZE") || "3440x1440").split("x")
     implicitWidth: Number(size[0])
     implicitHeight: Number(size[1])
-    Component.onCompleted: Theme.unit = Math.min(size[1] / 720, size[0] / 1100)
+    Component.onCompleted: {
+      Theme.unit = Math.min(size[1] / 720, size[0] / 1100)
+      Gamepad.chosen = Quickshell.env("LOOK_PAD") || ""
+    }
 
     Rectangle {
       id: scene
@@ -17,7 +20,6 @@ ShellRoot {
         id: tools
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.px(156)
-        pad: (Quickshell.env("LOOK_PAD") || "") !== ""
         dialog: confirm
         shown: true
         function survey() {}

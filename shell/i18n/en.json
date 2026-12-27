@@ -75,6 +75,8 @@
   "machine.pad": "GAMEPAD",
   "machine.padReady": "Ready",
   "key.delete": "Del",
+  "key.pageUp": "Page Up",
+  "key.pageDown": "Page Down",
   "tools.search": "Search apps",
   "tools.none": "No app has that name",
   "tools.closeQuestion": "Close %1?",

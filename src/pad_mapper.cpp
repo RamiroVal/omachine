@@ -18,9 +18,14 @@ PadProfile makeProfile(int vendor, const std::string &driver, const std::map<int
 {
     PadProfile profile;
     profile.axes = axes;
-    const bool xbox = vendor == 0x045e || driver == "xpad" || driver.rfind("xone", 0) == 0;
-    profile.leftButton = xbox ? BTN_X : BTN_WEST;
-    profile.topButton = xbox ? BTN_Y : BTN_NORTH;
+    // These drivers report the left button as BTN_X, which has the number of BTN_NORTH.
+    const bool swapped = vendor == 0x045e || driver == "xpad" || driver.rfind("xone", 0) == 0 || driver == "hid-steam";
+    // Nintendo's A is on the right and its X on top; there, players go by the letters.
+    const bool nintendo = vendor == 0x057e || driver == "nintendo";
+    profile.acceptButton = nintendo ? BTN_EAST : BTN_SOUTH;
+    profile.backButton = nintendo ? BTN_SOUTH : BTN_EAST;
+    profile.optionsButton = swapped || nintendo ? BTN_NORTH : BTN_WEST;
+    profile.discardButton = swapped || nintendo ? BTN_WEST : BTN_NORTH;
     // Over Bluetooth, Xbox pads use brake and gas as triggers and Z and RZ as the
     // right stick.
     if (axes.count(ABS_BRAKE) && axes.count(ABS_GAS)) {
@@ -95,13 +100,13 @@ void PadMapper::event(int type, int code, int value, int64_t now, Actions &out)
             held = value != 0;
             return;
         } else if (down) {
-            if (code == m_profile.leftButton)
+            if (code == m_profile.optionsButton)
                 out.emplace_back("options");
-            else if (code == m_profile.topButton)
+            else if (code == m_profile.discardButton)
                 out.emplace_back("discard");
-            else if (code == BTN_SOUTH)
+            else if (code == m_profile.acceptButton)
                 out.emplace_back("accept");
-            else if (code == BTN_EAST)
+            else if (code == m_profile.backButton)
                 out.emplace_back("back");
             else if (code == BTN_MODE || code == KEY_HOMEPAGE)
                 out.emplace_back("guide");

@@ -65,12 +65,11 @@ ShellRoot {
     id: pads
     path: Quickshell.env("XDG_RUNTIME_DIR") + "/omachine-pad.sock"
     connected: true
-    onConnectedChanged: if (!connected) Machine.pad = ""
+    onConnectedChanged: if (!connected) Gamepad.disconnect()
     parser: SplitParser {
       onRead: function(line) {
-        if (line === "nopad") Machine.pad = ""
-        else if (line.startsWith("pad ")) Machine.pad = line.slice(4)
-        else if (line.startsWith("do ")) launcher.input(line.slice(3))
+        if (line.startsWith("do ")) launcher.input(line.slice(3))
+        else Gamepad.read(line)
       }
     }
   }

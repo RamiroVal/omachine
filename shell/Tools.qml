@@ -10,7 +10,6 @@ Rectangle {
   property var dialog: null
   property bool searching: false
   property int index: 0
-  property bool pad: false
   property bool onControls: false
 
   color: Theme.bar
@@ -182,7 +181,6 @@ Rectangle {
     height: Theme.px(54)
     focused: root.onControls
     narrow: root.width < Theme.px(1240)
-    pad: root.pad
   }
 
   Rectangle {
@@ -353,14 +351,14 @@ Rectangle {
     id: hint
     readonly property real space: root.width - controls.contentWidth
     readonly property bool closing: !root.onControls && root.closable(root.apps[root.index]).length > 0
-    readonly property bool roomy: root.pad && space > Theme.px(closing ? 390 : 280)
+    readonly property bool roomy: Gamepad.connected && space > Theme.px(closing ? 390 : 280)
     anchors { right: parent.right; rightMargin: Theme.px(20); verticalCenter: controls.verticalCenter }
     spacing: Theme.px(8)
     KeyCap { visible: hint.roomy; key: "X"; anchors.verticalCenter: parent.verticalCenter }
     Label { visible: hint.roomy; text: I18n.t("hint.mute") + "  "; size: 15; anchors.verticalCenter: parent.verticalCenter }
-    KeyCap { visible: hint.closing && hint.space > Theme.px(260); key: root.pad ? "Y" : I18n.t("key.delete"); anchors.verticalCenter: parent.verticalCenter }
+    KeyCap { visible: hint.closing && hint.space > Theme.px(260); key: Gamepad.connected ? "Y" : I18n.t("key.delete"); anchors.verticalCenter: parent.verticalCenter }
     Label { visible: hint.closing && hint.space > Theme.px(260); text: I18n.t("common.close") + "  "; size: 15; anchors.verticalCenter: parent.verticalCenter }
-    KeyCap { key: root.pad ? "B" : "Super + S"; anchors.verticalCenter: parent.verticalCenter }
+    KeyCap { key: Gamepad.connected ? "B" : "Super + S"; anchors.verticalCenter: parent.verticalCenter }
     Label { text: I18n.t("common.back"); size: 15; anchors.verticalCenter: parent.verticalCenter }
     TapHandler { onTapped: root.closeRequested() }
   }

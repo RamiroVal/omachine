@@ -1,0 +1,11 @@
+{
+  "name": "PlayStation",
+  "ids": ["054c"],
+  "drivers": ["playstation", "sony"],
+  "labels": {
+    "A": "✕", "B": "○", "X": "□", "Y": "△",
+    "LB": "L1", "RB": "R1", "LT": "L2", "RT": "R2",
+    "View": "Create", "Menu": "≡"
+  },
+  "colors": { "A": "blue", "B": "red", "X": "magenta", "Y": "green" }
+}

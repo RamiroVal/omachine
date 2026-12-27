@@ -1,10 +1,8 @@
-#include "pad_mapper.h"
+#include "pad_device.h"
+#include "pad_info.h"
 #include "session.h"
 
-#include <linux/input.h>
-
 #include <dirent.h>
-#include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
 #include <spawn.h>
@@ -22,6 +20,7 @@
 #include <ctime>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 extern char **environ;
@@ -34,19 +33,15 @@ int64_t nowMs()
     return int64_t(time.tv_sec) * 1000 + time.tv_nsec / 1000000;
 }
 
-template<size_t N>
-bool has(const std::array<uint8_t, N> &bits, int code)
-{
-    return bits[code / 8] >> (code % 8) & 1;
-}
-
 struct Pad {
-    std::string path, name;
+    std::string path, description;
     int fd;
     PadMapper mapper;
 
-    Pad(std::string path, std::string name, int fd, PadProfile profile)
-        : path(std::move(path)), name(std::move(name)), fd(fd), mapper(std::move(profile)) {}
+    explicit Pad(PadDevice device)
+        : path(std::move(device.path)),
+          description(padId(device.id) + ' ' + (device.driver.empty() ? "-" : device.driver) + ' ' + device.name),
+          fd(device.fd), mapper(makeProfile(device.id.vendor, device.driver, device.axes)) {}
     Pad(const Pad &) = delete;
     ~Pad() { close(fd); }
 
@@ -95,51 +90,16 @@ private:
     }
 };
 
-std::string driverOf(const std::string &event)
-{
-    char target[512];
-    const std::string link = "/sys/class/input/" + event + "/device/device/driver";
-    const ssize_t length = readlink(link.c_str(), target, sizeof target - 1);
-    if (length <= 0)
-        return {};
-    target[length] = 0;
-    const char *slash = strrchr(target, '/');
-    return slash ? slash + 1 : target;
-}
-
 std::unique_ptr<Pad> openPad(const std::string &event)
 {
-    const std::string path = "/dev/input/" + event;
-    const int fd = open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-    if (fd < 0)
+    PadDevice device = openPadDevice(event);
+    if (device.fd < 0)
         return nullptr;
-
-    std::array<uint8_t, KEY_CNT / 8> keys{};
-    std::array<uint8_t, ABS_CNT / 8> axes{};
-    input_id id{};
-    ioctl(fd, EVIOCGBIT(EV_KEY, keys.size()), keys.data());
-    ioctl(fd, EVIOCGBIT(EV_ABS, axes.size()), axes.data());
-    ioctl(fd, EVIOCGID, &id);
-    // Steam mirrors each pad as a virtual one; reading both doubles every press.
-    const bool steamCopy = id.vendor == 0x28de && id.product == 0x11ff;
-    if (!has(keys, BTN_SOUTH) || !has(keys, BTN_EAST) || !has(axes, ABS_X) || !has(axes, ABS_Y) || steamCopy) {
-        close(fd);
+    if (!device.usable()) {
+        close(device.fd);
         return nullptr;
     }
-
-    std::map<int, AxisRange> ranges;
-    for (int code = 0; code < ABS_CNT; ++code) {
-        input_absinfo info{};
-        if (has(axes, code) && ioctl(fd, EVIOCGABS(code), &info) == 0)
-            ranges[code] = {info.minimum, info.maximum, info.flat};
-    }
-    char name[256] = "";
-    ioctl(fd, EVIOCGNAME(sizeof name - 1), name);
-    for (char *c = name; *c; ++c) {
-        if (uint8_t(*c) < 0x20)
-            *c = ' ';
-    }
-    return std::make_unique<Pad>(path, name, fd, makeProfile(id.vendor, driverOf(event), ranges));
+    return std::make_unique<Pad>(std::move(device));
 }
 
 class Service {
@@ -202,6 +162,7 @@ private:
         if (auto pad = openPad(event)) {
             pad->setActive(active());
             m_pads.push_back(std::move(pad));
+            m_current = m_pads.back().get();
             sendPads();
         }
     }
@@ -214,7 +175,7 @@ private:
     void sendPads()
     {
         for (const int client : m_clients)
-            send(client, m_pads.empty() ? "nopad\n" : "pad " + m_pads.back()->name + "\n");
+            send(client, m_current ? "pad " + m_current->description + "\n" : "nopad\n");
     }
 
     void setActive()
@@ -292,17 +253,31 @@ private:
         const size_t clients = m_clients.size(), pads = m_pads.size();
         PadMapper::Actions actions;
         std::vector<size_t> gone;
+        const Pad *used = m_current;
         for (size_t i = 0; i < pads; ++i) {
+            const size_t before = actions.size();
             if (watched[2 + clients + i].revents && !read(*m_pads[i], now, actions))
                 gone.push_back(i);
             else
                 m_pads[i]->mapper.tick(now, actions);
+            if (actions.size() > before)
+                used = m_pads[i].get();
+        }
+        if (used != m_current) {
+            m_current = used;
+            sendPads();
         }
         perform(actions);
-        for (size_t i = gone.size(); i-- > 0;)
+        for (size_t i = gone.size(); i-- > 0;) {
+            if (m_pads[gone[i]].get() == m_current)
+                m_current = nullptr;
             m_pads.erase(m_pads.begin() + long(gone[i]));
-        if (!gone.empty())
+        }
+        if (!gone.empty()) {
+            if (!m_current && !m_pads.empty())
+                m_current = m_pads.back().get();
             sendPads();
+        }
 
         for (size_t i = clients; i-- > 0;) {
             char buffer[64];
@@ -367,12 +342,15 @@ private:
     int64_t m_quietUntil = 0;
     std::vector<int> m_clients;
     std::vector<std::unique_ptr<Pad>> m_pads;
+    const Pad *m_current = nullptr;
 };
 
 }
 
-int main()
+int main(int count, char **arguments)
 {
+    if (count > 1 && std::string_view(arguments[1]) == "--info")
+        return showPadInfo();
     signal(SIGCHLD, SIG_IGN);
     return Service().run();
 }

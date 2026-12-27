@@ -8,7 +8,6 @@ Item {
   id: root
 
   property bool focused: false
-  property bool pad: false
   property int index: 0
   property bool narrow: false
   readonly property real contentWidth: row.x + row.implicitWidth
@@ -144,7 +143,7 @@ Item {
       icon: Icons.volume(root.volume, root.muted)
       value: root.volume
       dimmed: root.muted
-      keys: root.pad ? ["LT", "RT"] : []
+      keys: Gamepad.connected ? ["LT", "RT"] : []
       onPicked: percent => { root.index = root.items.indexOf("volume"); root.setVolume(percent) }
       onIconPressed: root.toggleMute()
     }
@@ -153,7 +152,7 @@ Item {
       visible: root.brightness >= 0
       icon: Icons.named("brightness")
       value: Math.max(0, root.brightness)
-      keys: root.pad ? ["LB", "RB"] : []
+      keys: Gamepad.connected ? ["LB", "RB"] : []
       onPicked: percent => { root.index = root.items.indexOf("brightness"); root.setBrightness(percent) }
     }
     ControlButton {
