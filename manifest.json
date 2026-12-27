@@ -4,6 +4,7 @@
   "name": "OmaLauncher",
   "version": "1.0.0",
   "author": "Ramiro Valenzuela",
+  "license": "MIT",
   "description": "Your installed games, full screen and with a gamepad. Enabling it builds and installs the launcher.",
   "kinds": ["service"],
   "entryPoints": { "service": "plugin/Installer.qml" }
