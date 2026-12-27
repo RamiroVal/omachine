@@ -37,7 +37,7 @@ Item {
     spacing: Theme.px(8)
     Repeater {
       id: tabItems
-      model: ["Inicio", "Biblioteca"]
+      model: [I18n.t("section.home"), I18n.t("section.library")]
       Item {
         id: tab
         required property int index

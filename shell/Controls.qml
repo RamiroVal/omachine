@@ -160,7 +160,7 @@ Item {
       name: "microphone"
       visible: root.hasMicrophone
       icon: Icons.named(root.microphoneMuted ? "microphone-muted" : "microphone")
-      text: root.microphoneMuted ? "Silenciado" : "Activo"
+      text: root.microphoneMuted ? I18n.t("tools.microphoneOff") : I18n.t("tools.microphoneOn")
       iconColor: root.microphoneMuted ? Theme.alert : Theme.strong
       onPressed: root.run(name)
     }
@@ -169,7 +169,7 @@ Item {
       visible: root.hasSound
       icon: Icons.named("output")
       textWidth: Theme.px(root.narrow ? 70 : 130)
-      text: root.sink ? root.sink.nickname || root.sink.description || "Salida" : ""
+      text: root.sink ? root.sink.nickname || root.sink.description || I18n.t("tools.output") : ""
       onPressed: root.run(name)
     }
     ControlButton { name: "previous"; visible: root.player !== null; icon: Icons.named("media-previous"); onPressed: root.run(name) }

@@ -21,8 +21,8 @@ Singleton {
     if (stats.cpu !== undefined) list.push({ name: "CPU", value: stats.cpu + "°C", alert: stats.cpu >= 90 })
     if (stats.gpu !== undefined) list.push({ name: "GPU", value: stats.gpu + "°C", alert: stats.gpu >= 85 })
     if (stats.ram !== undefined) list.push({ name: "RAM", value: stats.ram + "%", alert: stats.ram >= 90 })
-    if (laptop) list.push(battery("BATERÍA", laptop))
-    if (pad !== "") list.push(padBattery ? battery("CONTROL", padBattery) : { name: "CONTROL", value: "Listo", alert: false })
+    if (laptop) list.push(battery(I18n.t("machine.battery"), laptop))
+    if (pad !== "") list.push(padBattery ? battery(I18n.t("machine.pad"), padBattery) : { name: I18n.t("machine.pad"), value: I18n.t("machine.padReady"), alert: false })
     return list
   }
 
@@ -36,7 +36,7 @@ Singleton {
     command: [Quickshell.shellPath("bin/omalauncher-stats")]
     stdout: SplitParser {
       onRead: function(line) {
-        try { root.stats = JSON.parse(line) } catch (error) { console.warn("omalauncher: sensores: " + line) }
+        try { root.stats = JSON.parse(line) } catch (error) { console.warn("omalauncher: sensors: " + line) }
       }
     }
   }

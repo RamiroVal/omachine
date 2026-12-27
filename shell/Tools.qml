@@ -83,9 +83,13 @@ Rectangle {
   property var used: []
   FileView {
     path: Quickshell.env("HOME") + "/.config/omalauncher/config.json"
+    blockLoading: true
     printErrors: false
-    onLoaded: { try { Sounds.enabled = JSON.parse(text()).sounds !== false } catch (error) { Sounds.enabled = true } }
-    onLoadFailed: Sounds.enabled = true
+    Component.onCompleted: {
+      var stored = I18n.parse(text())
+      Sounds.enabled = stored.sounds !== false
+      I18n.chosen = stored.language || ""
+    }
   }
   Component.onCompleted: { try { used = JSON.parse(history.text()) } catch (error) { used = [] } }
 
@@ -129,10 +133,10 @@ Rectangle {
   function confirmClose(app) {
     if (!dialog || closable(app).length === 0) return
     Sounds.play("open")
-    dialog.open("¿Cerrar " + app.name + "?", function() {
+    dialog.open(() => I18n.t("tools.closeQuestion", app.name), function() {
       return [
-        { label: "Cancelar", run: function() {} },
-        { label: "Cerrar", run: function() { root.tell("close", root.closable(app)) } }
+        { label: I18n.t("common.cancel"), run: function() {} },
+        { label: I18n.t("common.close"), run: function() { root.tell("close", root.closable(app)) } }
       ]
     })
   }
@@ -193,7 +197,7 @@ Rectangle {
     Label {
       anchors { left: parent.left; leftMargin: Theme.px(14); verticalCenter: parent.verticalCenter }
       visible: search.text === ""
-      text: "Buscar aplicación"
+      text: I18n.t("tools.search")
       size: 15
       color: Theme.text
     }
@@ -317,7 +321,7 @@ Rectangle {
   Label {
     anchors.centerIn: row
     visible: root.apps.length === 0
-    text: "Ninguna aplicación se llama así"
+    text: I18n.t("tools.none")
     size: 15
     color: Theme.text
   }
@@ -330,11 +334,11 @@ Rectangle {
     anchors { right: parent.right; rightMargin: Theme.px(20); verticalCenter: controls.verticalCenter }
     spacing: Theme.px(8)
     KeyCap { visible: hint.roomy; key: "X"; anchors.verticalCenter: parent.verticalCenter }
-    Label { visible: hint.roomy; text: "Silenciar  "; size: 15; anchors.verticalCenter: parent.verticalCenter }
-    KeyCap { visible: hint.closing && hint.space > Theme.px(260); key: root.pad ? "Y" : "Supr"; anchors.verticalCenter: parent.verticalCenter }
-    Label { visible: hint.closing && hint.space > Theme.px(260); text: "Cerrar  "; size: 15; anchors.verticalCenter: parent.verticalCenter }
+    Label { visible: hint.roomy; text: I18n.t("hint.mute") + "  "; size: 15; anchors.verticalCenter: parent.verticalCenter }
+    KeyCap { visible: hint.closing && hint.space > Theme.px(260); key: root.pad ? "Y" : I18n.t("key.delete"); anchors.verticalCenter: parent.verticalCenter }
+    Label { visible: hint.closing && hint.space > Theme.px(260); text: I18n.t("common.close") + "  "; size: 15; anchors.verticalCenter: parent.verticalCenter }
     KeyCap { key: root.pad ? "B" : "Super + S"; anchors.verticalCenter: parent.verticalCenter }
-    Label { text: "Volver"; size: 15; anchors.verticalCenter: parent.verticalCenter }
+    Label { text: I18n.t("common.back"); size: 15; anchors.verticalCenter: parent.verticalCenter }
     TapHandler { onTapped: root.closeRequested() }
   }
 }

@@ -54,7 +54,7 @@ check "keeps downloads going" "$(epic true)" $'game a b\n'"$back"
 kill $other 2>/dev/null || { echo "FAIL closed a busy Heroic"; failed=1; }
 
 reset
-first='quickshell status La primera vez tarda un poco más.'
+first='quickshell status status.firstTime'
 check "sets up once" "$(epic true '[["thegame","setup 1"]]' "$tmp/prefix")" "$first"$'\ngame setup 1\ngame a b\n'"$back"
 reset
 check "but not twice" "$(epic true '[["thegame","setup 1"]]' "$tmp/prefix")" $'game a b\n'"$back"
@@ -96,8 +96,8 @@ reset
 steam_says 'changed task to ProcessingInstallScript with' setup 'changed task to ProcessingShaderCache with' \
   'waiting for user response to ProcessingShaderCache' - game 'changed task to Completed with'
 check "waits for the shaders" "$steam_json" "app steam -silent -applaunch 7
-quickshell status Steam está preparando el juego
-quickshell status Steam está compilando los shaders · 94 %
+quickshell status status.preparing
+quickshell status status.shadersAt 94
 $home closed"
 /usr/bin/sleep 0.3
 [[ $(tr -d '\n' <"$STATE/hypr") == "set_enabled(true)set_enabled(false)" ]] || { echo "FAIL Steam window: $(cat "$STATE/hypr")"; failed=1; }
@@ -105,7 +105,7 @@ $home closed"
 reset; touch "$STATE/steam"
 steam_says 'changed task to SynchronizingCloud with' - 'failed with AppError_1'
 check "returns when Steam fails" "$steam_json" "app steam -applaunch 7
-quickshell status Sincronizando partidas guardadas
+quickshell status status.cloud
 $home failed"
 
 ((failed)) || echo "all good"

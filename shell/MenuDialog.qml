@@ -4,13 +4,14 @@ Item {
   id: root
 
   property bool opened: false
-  property string title: ""
+  property var heading: ""
+  readonly property string title: typeof heading === "function" ? heading() : heading
   property var build: null
   property int index: 0
   readonly property var entries: opened && build ? build() : []
 
   function open(name, builder) {
-    title = name
+    heading = name
     index = 0
     build = builder
     opened = true

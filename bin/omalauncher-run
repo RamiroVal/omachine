@@ -74,11 +74,11 @@ steam_step() {
   ProcessingShaderCache)
     local percent
     percent="$(tail -c 4096 "$logs/shader_log.txt" 2>/dev/null | grep -oP "replaying $2 \\(\\K[0-9]+(?=%)" | tail -1)"
-    echo "Steam está compilando los shaders${percent:+ · $percent %}"
+    echo "status.shaders${percent:+At $percent}"
     ;;
-  SynchronizingCloud) echo "Sincronizando partidas guardadas" ;;
-  *Update* | *Download*) echo "Steam está actualizando el juego" ;;
-  ProcessingInstallScript) echo "Steam está preparando el juego" ;;
+  SynchronizingCloud) echo "status.cloud" ;;
+  *Update* | *Download*) echo "status.updating" ;;
+  ProcessingInstallScript) echo "status.preparing" ;;
   esac
 }
 
@@ -151,7 +151,7 @@ play_heroic() {
 
   if [[ -n $prefix && ! -e $prefix/omalauncher-ready ]] && { [[ ! -d $prefix ]] || ((steps > 0)); }; then
     mkdir -p "$prefix"
-    "$here/omalauncher" --status "La primera vez tarda un poco más."
+    "$here/omalauncher" --status "status.firstTime"
     for ((i = 0; i < steps; i++)); do
       mapfile -d '' -t step < <(list ".setup[$i][]")
       timeout 300 env "${environment[@]}" "${step[@]}" >>"$log" 2>&1 \

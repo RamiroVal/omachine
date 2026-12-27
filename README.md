@@ -35,7 +35,11 @@ any button skips it. It isn't shown when returning from a game or with Omarchy's
 animations off.
 
 Moving around, choosing and going back make short sounds, unless turned off under
-Menú > Sonidos.
+Menu > Sounds.
+
+It speaks Omarchy's language, or the system's (`LANG`) without one, and follows it
+live. Menu > Language picks another. For now there are English and Spanish; with any
+other language it is in English.
 
 The top bar shows the CPU and GPU temperature, the RAM in use, the gamepad (with
 its battery when wireless), the computer's battery if it has one, and the time.
@@ -45,6 +49,7 @@ its battery when wireless), the computer's battery if it has one, and the time.
 ```
 shell/        The interface (QML). shell.qml is the window; Launcher.qml, input
               and screens; Store.qml, games and settings; Theme.qml, the theme
+shell/i18n/   The texts, one file per language
 src/          omalauncher-library, the scanner (C++ and Qt Core): prints the
               installed games as JSON and exits
               omalauncher-art, which downloads missing artwork once and exits
@@ -65,13 +70,13 @@ gamescope/    Optional gamescope wrapper; not used yet
 ```
 
 Games come from Steam and, through Heroic, from Epic, GOG, Amazon and sideloaded
-ones. Stores are switched under Menú > Tiendas and saved in
+ones. Stores are switched under Menu > Stores and saved in
 `~/.config/omalauncher/config.json`.
 
 Epic, GOG and Amazon rarely provide a logo or large backgrounds. For those games
 OmaLauncher asks GOG's public database (gamesdb.gog.com) for the same game on
 Steam and downloads its artwork to `~/.cache/omalauncher/art`. Only the game's
-identifier is sent. Turn it off under Menú > Descargar imágenes.
+identifier is sent. Turn it off under Menu > Download artwork.
 
 Windows games use the Wine or Proton picked in Heroic, without opening Heroic.
 Proton runs inside the Steam runtime it asks for, if installed. When a game
@@ -79,7 +84,7 @@ doesn't open, its log is in `~/.cache/omalauncher/launch.log`.
 
 Steam and Heroic read the gamepad even in the background, so they are closed when
 a non-Steam game starts, unless they are downloading or have another game open.
-Turn it off under Menú > Cerrar Steam y Heroic al jugar.
+Turn it off under Menu > Close Steam and Heroic while playing.
 
 ## Console mode
 
@@ -110,6 +115,13 @@ and right move it. Sliders can also be dragged with the mouse.
 The volume and brightness indicator is `bin/console/omarchy-osd`, which comes
 before Omarchy's in the PATH of these bindings. It opens on a change and closes by
 itself.
+
+## Translating
+
+Copy `shell/i18n/en.json` to the language's code (`fr.json`, or `pt-BR.json` for a
+region) and translate the values; `language.name` is what the menu shows. Keep the
+`%1` placeholders. Whatever is missing shows in English. Entries that count have a
+`one` and an `other` form.
 
 ## Development
 

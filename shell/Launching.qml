@@ -36,13 +36,13 @@ Item {
     }
     Label {
       anchors.horizontalCenter: parent.horizontalCenter
-      text: root.shown ? "Abriendo " + root.shown.title : ""
+      text: root.shown ? I18n.t("game.opening", root.shown.title) : ""
       size: 24
       font.bold: true
     }
     Label {
       anchors.horizontalCenter: parent.horizontalCenter
-      text: Store.launchStatus
+      text: I18n.message(Store.launchStatus)
       visible: text !== ""
       size: 16
       color: Theme.text
@@ -72,7 +72,7 @@ Item {
   }
   Hints {
     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-    hints: [[["B"], "Ocultar"]]
+    hints: [[["B"], I18n.t("hint.hide")]]
   }
   MouseArea { anchors.fill: parent; enabled: root.game !== null }
 }

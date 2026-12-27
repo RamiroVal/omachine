@@ -11,8 +11,8 @@ Item {
   readonly property var letters: Store.games.map(function(game) { return game.letter })
     .filter(function(letter, i, all) { return all.indexOf(letter) === i })
   readonly property var hints: [
-    [["A"], "Jugar"], [["X"], "Opciones"], [["LT", "RT"], "Saltar de letra"],
-    [["LB", "RB"], "Cambiar sección"], [["≡"], "Menú"], [["⧉", "≡"], "Herramientas"], [["B"], "Volver"]
+    [["A"], I18n.t("game.play")], [["X"], I18n.t("game.options")], [["LT", "RT"], I18n.t("hint.letter")],
+    [["LB", "RB"], I18n.t("hint.section")], [["≡"], I18n.t("menu.title")], [["⧉", "≡"], I18n.t("menu.tools")], [["B"], I18n.t("common.back")]
   ]
 
   Component.onCompleted: grid.currentIndex = Store.returnIndex(Store.games)
@@ -51,7 +51,7 @@ Item {
     Label {
       id: total
       anchors.verticalCenter: parent.verticalCenter
-      text: Store.games.length === 1 ? "1 juego instalado" : Store.games.length + " juegos instalados"
+      text: I18n.tn("library.count", Store.games.length)
       size: 24
       font.bold: true
     }
@@ -174,10 +174,10 @@ Item {
         spacing: Theme.px(10)
         Repeater {
           model: root.game ? [
-            ["Actividad", Store.lastPlayedText(root.game)],
-            ["Tiempo", Store.playtimeText(root.game)],
-            ["En disco", Store.sizeText(root.game)],
-            ["Tienda", Store.severalStores ? Store.storeNames[root.game.source] : ""]
+            [I18n.t("game.activity"), Store.lastPlayedText(root.game)],
+            [I18n.t("game.time"), Store.playtimeText(root.game)],
+            [I18n.t("game.disk"), Store.sizeText(root.game)],
+            [I18n.t("game.store"), Store.severalStores ? Store.storeNames[root.game.source] : ""]
           ].filter(function(row) { return row[1] !== "" }) : []
           Row {
             id: fact
@@ -194,12 +194,12 @@ Item {
       spacing: Theme.px(12)
       ActionButton {
         width: (buttons.width - buttons.spacing) / 2
-        key: "A"; text: "Jugar"; primary: true
+        key: "A"; text: I18n.t("game.play"); primary: true
         onClicked: root.playRequested(root.game)
       }
       ActionButton {
         width: (buttons.width - buttons.spacing) / 2
-        key: "X"; text: "Opciones"
+        key: "X"; text: I18n.t("game.options")
         onClicked: root.optionsRequested(root.game)
       }
     }

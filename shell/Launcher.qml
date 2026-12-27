@@ -77,35 +77,37 @@ FocusScope {
 
   function gameMenu(game) {
     menu.open(game.title, function() {
-      var entries = [{ label: "Jugar", run: function() { Store.play(game) } }]
+      var entries = [{ label: I18n.t("game.play"), run: function() { Store.play(game) } }]
       if (game.source === "steam") {
-        entries.push({ label: "Propiedades y Proton, en Steam",
+        entries.push({ label: I18n.t("game.properties"),
           run: function() { Store.openInSteam("steam://gameproperties/" + game.appId) } })
-        entries.push({ label: "Ver en Steam",
+        entries.push({ label: I18n.t("game.viewInSteam"),
           run: function() { Store.openInSteam("steam://nav/games/details/" + game.appId) } })
       }
       if (game.installPath && game.source !== "sideload")
-        entries.push({ label: "Abrir carpeta", run: function() { Store.runAndQuit(["xdg-open", game.installPath]) } })
+        entries.push({ label: I18n.t("game.folder"), run: function() { Store.runAndQuit(["xdg-open", game.installPath]) } })
       return entries
     })
   }
 
   function mainMenu() {
-    menu.open("Menú", function() {
+    I18n.findAvailable()
+    menu.open(() => I18n.t("menu.title"), function() {
       return [
-        { label: "Herramientas", value: "Super + S", run: openTools },
-        { label: "Tiendas", value: "›", keepOpen: true, run: storesMenu },
-        { label: "Cerrar Steam y Heroic al jugar", value: Store.closeStores ? "Sí" : "No", keepOpen: true,
+        { label: I18n.t("menu.tools"), value: "Super + S", run: openTools },
+        { label: I18n.t("menu.stores"), value: "›", keepOpen: true, run: storesMenu },
+        { label: I18n.t("menu.language"), value: I18n.chosenName, keepOpen: true, run: languageMenu },
+        { label: I18n.t("menu.closeStores"), value: Store.closeStores ? I18n.t("common.yes") : I18n.t("common.no"), keepOpen: true,
           run: Store.toggleCloseStores },
-        { label: "Sonidos", value: Store.sounds ? "Sí" : "No", keepOpen: true, run: Store.toggleSounds },
-        { label: "Descargar imágenes", value: Store.downloadArt ? "Sí" : "No", keepOpen: true, run: Store.toggleArt },
-        { label: "Bloquear", run: Store.lock },
-        { label: "Suspender", run: function() { Quickshell.execDetached(["systemctl", "suspend"]) } },
-        { label: "Reiniciar", keepOpen: true,
-          run: function() { confirm("¿Reiniciar el equipo?", "Reiniciar", ["omarchy-system", "reboot"]) } },
-        { label: "Apagar", keepOpen: true,
-          run: function() { confirm("¿Apagar el equipo?", "Apagar", ["omarchy-system", "shutdown"]) } },
-        { label: "Salir al escritorio", run: function() { Store.leave() } }
+        { label: I18n.t("menu.sounds"), value: Store.sounds ? I18n.t("common.yes") : I18n.t("common.no"), keepOpen: true, run: Store.toggleSounds },
+        { label: I18n.t("menu.art"), value: Store.downloadArt ? I18n.t("common.yes") : I18n.t("common.no"), keepOpen: true, run: Store.toggleArt },
+        { label: I18n.t("menu.lock"), run: Store.lock },
+        { label: I18n.t("menu.suspend"), run: function() { Quickshell.execDetached(["systemctl", "suspend"]) } },
+        { label: I18n.t("menu.restart"), keepOpen: true,
+          run: function() { confirm("menu.restartQuestion", "menu.restart", ["omarchy-system", "reboot"]) } },
+        { label: I18n.t("menu.shutdown"), keepOpen: true,
+          run: function() { confirm("menu.shutdownQuestion", "menu.shutdown", ["omarchy-system", "shutdown"]) } },
+        { label: I18n.t("menu.desktop"), run: function() { Store.leave() } }
       ]
     })
   }
@@ -115,31 +117,40 @@ FocusScope {
   function troubleMenu(game, problem) {
     var steam = game.source === "steam"
     Sounds.play("problem")
-    menu.open(problem === "failed" ? "Steam no pudo abrir " + game.title : game.title + " se cerró al abrirse", function() {
+    menu.open(() => I18n.t(problem === "failed" ? "trouble.failed" : "trouble.closed", game.title), function() {
       return [
-        { label: "Volver", run: function() {} },
-        { label: "Reintentar", run: function() { Store.play(game) } },
-        steam ? { label: "Propiedades y Proton, en Steam",
+        { label: I18n.t("common.back"), run: function() {} },
+        { label: I18n.t("trouble.retry"), run: function() { Store.play(game) } },
+        steam ? { label: I18n.t("game.properties"),
             run: function() { Store.openInSteam("steam://gameproperties/" + game.appId) } }
-          : { label: "Ver el registro", run: function() { Store.runAndQuit(["xdg-open", Store.logPath]) } }
+          : { label: I18n.t("trouble.log"), run: function() { Store.runAndQuit(["xdg-open", Store.logPath]) } }
       ]
     })
   }
 
   function storesMenu() {
-    menu.open("Tiendas", function() {
+    menu.open(() => I18n.t("menu.stores"), function() {
       return Object.keys(Store.storeNames).map(function(id) {
-        return { label: Store.storeNames[id], value: Store.sources[id] ? "Activada" : "Desactivada",
+        return { label: Store.storeNames[id], value: Store.sources[id] ? I18n.t("store.on") : I18n.t("store.off"),
           keepOpen: true, run: function() { Store.toggleSource(id) } }
       })
     })
   }
 
+  function languageMenu() {
+    menu.open(() => I18n.t("menu.language"), function() {
+      return I18n.choices().map(function(choice) {
+        return { label: choice.name, value: choice.code === I18n.chosen ? "✓" : "",
+          keepOpen: true, run: function() { Store.setLanguage(choice.code) } }
+      })
+    })
+  }
+
   function confirm(question, label, command) {
-    menu.open(question, function() {
+    menu.open(() => I18n.t(question), function() {
       return [
-        { label: "Cancelar", run: function() {} },
-        { label: label, run: function() { Quickshell.execDetached(["uwsm-app", "--"].concat(command)) } }
+        { label: I18n.t("common.cancel"), run: function() {} },
+        { label: I18n.t(label), run: function() { Quickshell.execDetached(["uwsm-app", "--"].concat(command)) } }
       ]
     })
   }
@@ -181,10 +192,10 @@ FocusScope {
     anchors.centerIn: parent
     visible: root.empty
     spacing: Theme.px(12)
-    Label { anchors.horizontalCenter: parent.horizontalCenter; text: "No hay juegos instalados"; size: 32; font.bold: true }
+    Label { anchors.horizontalCenter: parent.horizontalCenter; text: I18n.t("library.empty"); size: 32; font.bold: true }
     Label {
       anchors.horizontalCenter: parent.horizontalCenter
-      text: "Instala uno en Steam o Heroic, o activa su tienda en el menú"
+      text: I18n.t("library.emptyHelp")
       color: Theme.text
     }
   }
@@ -197,8 +208,8 @@ FocusScope {
   }
   Hints {
     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-    hints: menu.opened ? [[["A"], "Elegir"], [["B"], "Cerrar"]]
-      : root.empty ? [[["≡"], "Menú"], [["B"], "Salir"]]
+    hints: menu.opened ? [[["A"], I18n.t("common.choose")], [["B"], I18n.t("common.close")]]
+      : root.empty ? [[["≡"], I18n.t("menu.title")], [["B"], I18n.t("common.exit")]]
       : root.view.hints
   }
   MenuDialog { id: menu; anchors.fill: parent; anchors.bottomMargin: Theme.px(40) }
@@ -211,7 +222,7 @@ FocusScope {
     opacity: Store.exiting ? 1 : 0
     visible: opacity > 0
     Behavior on opacity { NumberAnimation { duration: Theme.duration(160); easing.type: Easing.OutCubic } }
-    Label { anchors.centerIn: parent; text: "Volviendo al escritorio"; size: 24; font.bold: true }
+    Label { anchors.centerIn: parent; text: I18n.t("launcher.leaving"); size: 24; font.bold: true }
   }
 
   // Hyprland doesn't count the pad as activity, and Omarchy's idle lock is off.

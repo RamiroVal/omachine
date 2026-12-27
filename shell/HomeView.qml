@@ -13,7 +13,7 @@ Item {
   readonly property var game: shown[Math.min(index, shown.length - 1)] || null
   readonly property string gameId: game ? game.id : ""
   readonly property var hints: [
-    [["A"], "Jugar"], [["X"], "Opciones"], [["LB", "RB"], "Cambiar sección"], [["≡"], "Menú"], [["⧉", "≡"], "Herramientas"], [["B"], "Salir"]
+    [["A"], I18n.t("game.play")], [["X"], I18n.t("game.options")], [["LB", "RB"], I18n.t("hint.section")], [["≡"], I18n.t("menu.title")], [["⧉", "≡"], I18n.t("menu.tools")], [["B"], I18n.t("common.exit")]
   ]
 
   function input(action) {
@@ -136,7 +136,7 @@ Item {
       Row {
         spacing: Theme.px(14)
         Label {
-          text: root.game && (root.game.lastPlayed || root.game.playtimeMinutes) ? "SEGUIR JUGANDO" : "EMPEZAR A JUGAR"
+          text: root.game && (root.game.lastPlayed || root.game.playtimeMinutes) ? I18n.t("game.continue") : I18n.t("game.start")
           size: 15
           font.bold: true
           font.letterSpacing: Theme.px(1)

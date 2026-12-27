@@ -9,7 +9,7 @@ Singleton {
 
   readonly property string configPath: Quickshell.env("HOME") + "/.config/omalauncher/config.json"
   readonly property string logPath: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/omalauncher/launch.log"
-  readonly property var storeNames: ({ steam: "Steam", epic: "Epic", gog: "GOG", amazon: "Amazon", sideload: "Otros" })
+  readonly property var storeNames: ({ steam: "Steam", epic: "Epic", gog: "GOG", amazon: "Amazon", sideload: I18n.t("store.other") })
 
   property bool ready: false
   property bool introducing: false
@@ -46,7 +46,7 @@ Singleton {
     var found
     try { found = JSON.parse(text).games } catch (error) { found = null }
     if (!Array.isArray(found)) {
-      console.warn("omalauncher: el escaner no devolvio una biblioteca")
+      console.warn("omalauncher: the scanner returned no library")
       found = []
     }
     for (var i = 0; i < found.length; i++) {
@@ -105,7 +105,7 @@ Singleton {
   }
 
   function save() {
-    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, recents: recents }, null, 2) + "\n")
+    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, language: I18n.chosen, recents: recents }, null, 2) + "\n")
   }
 
   function toggleSource(id) {
@@ -125,6 +125,8 @@ Singleton {
     Sounds.play("accept")
   }
 
+  function setLanguage(code) { I18n.chosen = code; save() }
+
   function toggleArt() {
     downloadArt = !downloadArt
     save()
@@ -140,6 +142,7 @@ Singleton {
       downloadArt = stored.downloadArt !== false
       sounds = stored.sounds !== false
       recents = stored.recents || {}
+      I18n.chosen = stored.language || ""
     } catch (error) {
     }
     Sounds.enabled = sounds
@@ -219,15 +222,15 @@ Singleton {
 
   function lastPlayedText(game) {
     if (!game.lastPlayed && game.playtimeMinutes) return ""
-    if (!game.lastPlayed) return "Sin jugar todavía"
+    if (!game.lastPlayed) return I18n.t("played.never")
     var then = new Date(game.lastPlayed * 1000)
     var now = new Date()
     var days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate())
       - new Date(then.getFullYear(), then.getMonth(), then.getDate())) / 86400000)
-    if (days <= 0) return "Jugado hoy"
-    if (days === 1) return "Jugado ayer"
-    if (days < 30) return "Jugado hace " + days + " días"
-    return "Jugado el " + then.toLocaleDateString(Qt.locale(), "d MMM yyyy")
+    if (days <= 0) return I18n.t("played.today")
+    if (days === 1) return I18n.t("played.yesterday")
+    if (days < 30) return I18n.tn("played.days", days)
+    return I18n.t("played.date", then.toLocaleDateString(I18n.locale, I18n.t("played.dateFormat")))
   }
 
   function playtimeText(game) {
@@ -239,6 +242,6 @@ Singleton {
   }
 
   function sizeText(game) {
-    return game.sizeGb > 0 ? game.sizeGb.toLocaleString(Qt.locale(), "f", 1) + " GB" : ""
+    return game.sizeGb > 0 ? game.sizeGb.toLocaleString(I18n.locale, "f", 1) + " GB" : ""
   }
 }
