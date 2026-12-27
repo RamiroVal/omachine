@@ -1,0 +1,11 @@
+{
+  "name": "Generic",
+  "ids": [],
+  "drivers": [],
+  "labels": {
+    "A": "A", "B": "B", "X": "X", "Y": "Y",
+    "LB": "LB", "RB": "RB", "LT": "LT", "RT": "RT",
+    "View": "Select", "Menu": "Start"
+  },
+  "colors": { "A": "green", "B": "red", "X": "blue", "Y": "yellow" }
+}

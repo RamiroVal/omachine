@@ -1,0 +1,11 @@
+{
+  "name": "PlayStation 4",
+  "ids": ["054c:05c4", "054c:09cc", "054c:0ba0"],
+  "drivers": [],
+  "labels": {
+    "A": "✕", "B": "○", "X": "□", "Y": "△",
+    "LB": "L1", "RB": "R1", "LT": "L2", "RT": "R2",
+    "View": "Share", "Menu": "Options"
+  },
+  "colors": { "A": "blue", "B": "red", "X": "magenta", "Y": "green" }
+}

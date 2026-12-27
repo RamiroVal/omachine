@@ -8,7 +8,6 @@ import Quickshell.Services.UPower
 Singleton {
   id: root
 
-  property string pad: ""
   property var stats: ({})
 
   readonly property var padBattery: UPower.devices.values.find(function(device) {
@@ -22,7 +21,7 @@ Singleton {
     if (stats.gpu !== undefined) list.push({ name: "GPU", value: stats.gpu + "°C", alert: stats.gpu >= 85 })
     if (stats.ram !== undefined) list.push({ name: "RAM", value: stats.ram + "%", alert: stats.ram >= 90 })
     if (laptop) list.push(battery(I18n.t("machine.battery"), laptop))
-    if (pad !== "") list.push(padBattery ? battery(I18n.t("machine.pad"), padBattery) : { name: I18n.t("machine.pad"), value: I18n.t("machine.padReady"), alert: false })
+    if (Gamepad.connected) list.push(padBattery ? battery(I18n.t("machine.pad"), padBattery) : { name: I18n.t("machine.pad"), value: I18n.t("machine.padReady"), alert: false })
     return list
   }
 

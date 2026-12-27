@@ -1,0 +1,11 @@
+{
+  "name": "Steam",
+  "ids": ["28de"],
+  "drivers": ["hid-steam"],
+  "labels": {
+    "A": "A", "B": "B", "X": "X", "Y": "Y",
+    "LB": "L1", "RB": "R1", "LT": "L2", "RT": "R2",
+    "View": "⧉", "Menu": "≡"
+  },
+  "colors": {}
+}

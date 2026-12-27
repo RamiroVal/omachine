@@ -102,6 +102,9 @@ is already open.
 The Xbox (or PS) button opens Omachine from the desktop and closes it when it
 is open. With something full screen it does nothing: in a game, it is Steam's.
 
+The buttons in this table are Xbox's. On screen you see your gamepad's own, and with
+several connected, those of the last one used. Without a gamepad, you see the keys.
+
 It starts with its logo being assembled out of pixels, in a different way each time;
 any button skips it. It isn't shown when returning from a game or with Omarchy's
 animations off. When leaving, the logo comes apart once the desktop is ready.
@@ -119,12 +122,35 @@ has them all.
 The top bar shows the CPU and GPU temperature, the RAM in use, the gamepad (with
 its battery when wireless), the computer's battery if it has one, and the time.
 
+## Gamepads
+
+| Gamepad | Buttons on screen | State |
+|---|---|---|
+| Xbox, and others in X-input mode | A B X Y | Tested with an Xbox gamepad |
+| PlayStation 4 and 5 | ✕ ○ □ △ | Should work, not tested |
+| Nintendo Switch Pro | A B X Y, by their letters | Should work, not tested |
+| Steam Controller | A B X Y | Uncertain: Steam may keep it for itself while open |
+| Any other | A B X Y | Works if Linux reports it as a standard gamepad |
+
+Do you have one that isn't tested, or that doesn't work? With Omachine closed, run:
+
+```bash
+omachine --pad-info
+```
+
+It shows how the gamepad is identified and what each button does. Send it in a
+[gamepad issue](https://github.com/RamiroVal/omachine/issues/new?template=gamepad.yml),
+also if everything works: that is how a gamepad gets marked as tested.
+
+To add the buttons of another brand, see [Adding a gamepad](AGENTS.md#adding-a-gamepad).
+
 ## How it is built
 
 ```
 shell/        The interface (QML). shell.qml is the window; Launcher.qml, input
               and screens; Store.qml, games and settings; Theme.qml, the theme
 shell/i18n/   The texts, one file per language
+shell/gamepads/  The buttons shown for each kind of gamepad, one file per kind
 src/          omachine-library, the scanner (C++ and Qt Core): prints the
               installed games as JSON and exits
               omachine-art, which downloads missing artwork once and exits
@@ -231,7 +257,7 @@ The words after the image are the actions to take first: `left`, `right`, `up`,
 |---|---|---|
 | `LOOK_SIZE` | `1280x800` | `3440x1440` |
 | `LOOK_LANGUAGE` | `en` | The one in use |
-| `LOOK_PAD` | `Xbox` | No gamepad |
+| `LOOK_PAD` | `playstation`, or another file in `shell/gamepads` | No gamepad |
 | `OMACHINE_THEME` | `/usr/share/omarchy/themes/catppuccin-latte` | The current theme |
 
 Try at least 1366x768, 1920x1080, 1280x800 and an ultrawide, and a light theme.

@@ -77,9 +77,8 @@ ShellRoot {
     connected: true
     parser: SplitParser { 
       onRead: function(line) {
-        if (line === "nopad") tools.pad = false
-        else if (line.startsWith("pad ")) tools.pad = true
-        else if (line.startsWith("do ")) { padQuiet.restart(); tools.input(line.slice(3)) }
+        if (line.startsWith("do ")) { padQuiet.restart(); tools.input(line.slice(3)) }
+        else Gamepad.read(line)
       }
     }
   }

@@ -8,7 +8,7 @@ ShellRoot {
     implicitHeight: Number(size[1])
 
     Component.onCompleted: {
-      Machine.pad = Quickshell.env("LOOK_PAD") || ""
+      Gamepad.chosen = Quickshell.env("LOOK_PAD") || ""
       Store.downloadArt = false
       Sounds.enabled = false
     }

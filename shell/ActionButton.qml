@@ -19,7 +19,7 @@ Rectangle {
     id: row
     anchors.centerIn: parent
     spacing: Theme.px(12)
-    KeyCap { key: root.key; anchors.verticalCenter: parent.verticalCenter }
+    KeyCap { key: root.key; onAccent: root.primary; anchors.verticalCenter: parent.verticalCenter }
     Label {
       id: label
       text: root.text

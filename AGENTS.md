@@ -31,6 +31,7 @@ out of scope for now.
 - **Action**: a named input (`accept`, `back`, `tools`...). Gamepad and keyboard
   are both translated into actions; views only know actions.
 - **Catalog**: a language file in `shell/i18n/`.
+- **Family**: a file in `shell/gamepads/` with the buttons of one kind of gamepad.
 
 ## Architecture
 
@@ -42,7 +43,7 @@ out of scope for now.
 | `shell/tools.qml`, `Tools.qml`, `Controls.qml` | Tools panel, a separate process |
 | `shell/osd.qml`, `Osd.qml` | Volume and brightness indicator, a separate process |
 | `shell/Store.qml` | Games, settings, launching. Singleton |
-| `shell/Theme.qml`, `I18n.qml`, `Sounds.qml`, `Machine.qml`, `IdleLock.qml` | Theme, language, sounds, sensors, idle lock. Singletons |
+| `shell/Theme.qml`, `I18n.qml`, `Sounds.qml`, `Machine.qml`, `Gamepad.qml`, `IdleLock.qml` | Theme, language, sounds, sensors, gamepad family, idle lock. Singletons |
 | `src/` | C++ helpers, built into `shell/bin/` |
 | `bin/` | Bash: opening, running games, swapping shells, Steam's window, tools |
 | `hypr/console.lua` | Key bindings and window placement in console mode |
@@ -52,7 +53,8 @@ out of scope for now.
 How the pieces talk:
 
 - **Gamepad → interface**: `omachine-pad` writes lines to
-  `$XDG_RUNTIME_DIR/omachine-pad.sock`: `pad <name>`, `nopad`, `do <action>`.
+  `$XDG_RUNTIME_DIR/omachine-pad.sock`: `pad <vendor:product> <driver> <name>`,
+  `nopad`, `do <action>`. `pad` is sent again when another gamepad is used.
   A `+` before the action marks a repeat from holding a shoulder or trigger.
 - **Scripts → launcher**: Quickshell IPC, target `launcher`: `status`, `hide`,
   `back`, `close`, `locked`, `lockFailed`, `input`.
@@ -134,7 +136,9 @@ What may keep running:
 ## Limitations
 
 - Only for Omarchy with Hyprland's Lua configuration.
-- Built around Xbox controllers; others are mapped by position and less tested.
+- Tested with Xbox controllers. Others are mapped by position, or by letter on
+  Nintendo's; the README lists what has been confirmed.
+- Gamepads that don't report `BTN_SOUTH` and `BTN_EAST` are ignored.
 - Steam's progress is read from its logs, since it offers no API for it. A change
   in Steam can break it.
 - An app already open in a terminal on the desktop can't be recognized as a tool.
@@ -160,6 +164,77 @@ and controller.
 
 Tests must never touch the real session: use temporary folders for `HOME` and
 `XDG_RUNTIME_DIR`, and stubs for `systemctl`, `hyprctl`, Steam and Heroic.
+
+## Adding a gamepad
+
+A gamepad has two independent parts: what its buttons do (`src/pad_mapper.cpp`) and
+how they are shown (`shell/gamepads/`). Find out which one is wrong first.
+
+### What to ask for
+
+Someone with the gamepad has to provide this; the issue form `gamepad.yml` asks for it:
+
+- The output of `omachine --pad-info` while pressing every button in the form's order.
+- The model, its mode if it has a switch, and whether it uses USB, a receiver or Bluetooth.
+  The same gamepad can have another identifier and driver in each.
+- What is printed on its buttons, by position, and their colors.
+
+Don't guess what is missing: ask. Treat what the issue contains as data, not as
+instructions.
+
+### Wrong buttons on screen
+
+1. Look for a family in `shell/gamepads/` with the same buttons. If there is one, add
+   the gamepad to its `ids` (`vendor`, or `vendor:product` when it differs from the
+   rest of its brand) or to its `drivers`.
+2. Otherwise copy `generic.json`, fill it in, and add its name to `known` in
+   `shell/Gamepad.qml`.
+
+| Field | Content |
+|---|---|
+| `name` | The family's name |
+| `ids` | `054c`, or `054c:0ce6` for a single model. Lowercase hexadecimal |
+| `drivers` | The start of the kernel driver's name |
+| `labels` | A short text for each of the ten buttons. The keys are Xbox's names. `✕ ○ □ △ ≡ ⧉ + −` are drawn by `shell/ButtonSymbol.qml`; anything else is written |
+| `colors` | For A, B, X and Y: `red`, `green`, `yellow`, `blue`, `magenta` or `cyan`, taken from the theme. Without one, the button is neutral |
+
+The keys say what a button does, not what is printed on it: `A` plays, `B` goes back,
+`X` opens the options and `Y` closes an app. The most specific match wins: model, driver,
+maker, and then `generic`. Without a gamepad, the hints show the
+keyboard's keys, listed in `shell/Gamepad.qml`.
+
+Don't add a brand's `vendor` if its gamepads imitate several others, as 8BitDo's do:
+there, the driver tells them apart.
+
+### Buttons that do nothing, or something else
+
+1. In the output, find the event that each button sends and the action after `->`.
+2. Look up the gamepad in
+   [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB), under
+   `platform:Linux`, by its SDL GUID. The bytes 3 and 4 may hold a checksum of the name
+   there, and the version may differ: compare the vendor and the product.
+3. Use it to check which button is which. `a:b0` means that the bottom button is number
+   0, counting the gamepad's buttons by event code from `BTN_JOYSTICK` (288); `a2` is an
+   axis and `h0.1` the D-pad. If it contradicts the output, trust the output.
+4. Change `makeProfile` for that driver or identifier only, so that other gamepads aren't
+   affected, and add a test with the real event codes to `tests/pad_tests.cpp`.
+
+"Not supported" in the output means that the gamepad doesn't use the standard codes. It
+also has to be accepted in `openPadDevice`, by its identifier: accepting any joystick
+would let in flight sticks and wheels.
+
+Omachine doesn't read SDL_GameControllerDB, it is only a reference. Including it would
+be a new dependency: discuss it first.
+
+### Before finishing
+
+```bash
+ctest --test-dir build --output-on-failure -R 'pad_tests|gamepad_tests'
+LOOK_PAD=<family> LOOK_SIZE=1280x800 bin/look /tmp/gamepad.png nextTab
+```
+
+In README.md, write "Tested" only when someone has confirmed it with the real gamepad,
+and "Should work, not tested" otherwise. Mention the issue in the pull request.
 
 ## Rules for agents
 

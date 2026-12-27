@@ -75,6 +75,8 @@
   "machine.pad": "CONTROL",
   "machine.padReady": "Listo",
   "key.delete": "Supr",
+  "key.pageUp": "Re Pág",
+  "key.pageDown": "Av Pág",
   "tools.search": "Buscar aplicación",
   "tools.none": "Ninguna aplicación se llama así",
   "tools.closeQuestion": "¿Cerrar %1?",

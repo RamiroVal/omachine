@@ -12,7 +12,7 @@ Item {
     .filter(function(letter, i, all) { return all.indexOf(letter) === i })
   readonly property var hints: [
     [["A"], I18n.t("game.play")], [["X"], I18n.t("game.options")], [["LT", "RT"], I18n.t("hint.letter")],
-    [["LB", "RB"], I18n.t("hint.section")], [["≡"], I18n.t("menu.title")], [["⧉", "≡"], I18n.t("menu.tools")], [["B"], I18n.t("common.back")]
+    [["LB", "RB"], I18n.t("hint.section")], [["Menu"], I18n.t("menu.title")], [["Tools"], I18n.t("menu.tools")], [["B"], I18n.t("common.back")]
   ]
 
   Component.onCompleted: grid.currentIndex = Store.returnIndex(Store.games)
@@ -63,7 +63,7 @@ Item {
       ListView {
         id: strip
         orientation: ListView.Horizontal
-        width: Math.min(contentWidth, toolbar.width - total.width - Theme.px(130))
+        width: Math.min(contentWidth, toolbar.width - total.width - lt.width - rt.width - Theme.px(66))
         height: toolbar.height
         clip: true
         interactive: false
@@ -91,7 +91,7 @@ Item {
           MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toLetter(letterItem.modelData) }
         }
       }
-      KeyCap { key: "RT"; anchors.verticalCenter: parent.verticalCenter }
+      KeyCap { id: rt; key: "RT"; anchors.verticalCenter: parent.verticalCenter }
     }
   }
 

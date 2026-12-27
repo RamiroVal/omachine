@@ -1,0 +1,11 @@
+{
+  "name": "Nintendo",
+  "ids": ["057e"],
+  "drivers": ["nintendo"],
+  "labels": {
+    "A": "A", "B": "B", "X": "X", "Y": "Y",
+    "LB": "L", "RB": "R", "LT": "ZL", "RT": "ZR",
+    "View": "−", "Menu": "+"
+  },
+  "colors": {}
+}

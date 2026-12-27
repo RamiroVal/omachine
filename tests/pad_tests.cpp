@@ -1,4 +1,4 @@
-#include "pad_mapper.h"
+#include "pad_device.h"
 #include "session.h"
 
 #include <QFile>
@@ -44,6 +44,26 @@ private slots:
     {
         PadMapper pad(makeProfile(0x054c, "playstation", kXboxUsb));
         QCOMPARE(feed(pad, {{EV_KEY, BTN_NORTH, 1}, {EV_KEY, BTN_WEST, 1}}), Actions({"discard", "options"}));
+    }
+
+    void nintendoPadsGoByTheirLetters()
+    {
+        PadMapper pad(makeProfile(0x057e, "nintendo", kXboxUsb));
+        QCOMPARE(feed(pad, {{EV_KEY, BTN_EAST, 1}, {EV_KEY, BTN_SOUTH, 1}, {EV_KEY, BTN_NORTH, 1}, {EV_KEY, BTN_WEST, 1}}),
+                 Actions({"accept", "back", "options", "discard"}));
+    }
+
+    void steamControllerNamesItsButtonsLikeXbox()
+    {
+        PadMapper pad(makeProfile(0x28de, "hid-steam", {}));
+        QCOMPARE(feed(pad, {{EV_KEY, BTN_X, 1}, {EV_KEY, BTN_Y, 1}}), Actions({"options", "discard"}));
+    }
+
+    void identifiersMatchOtherDatabases()
+    {
+        const input_id dualSense{BUS_USB, 0x054c, 0x0ce6, 0x8111};
+        QCOMPARE(padId(dualSense), "054c:0ce6");
+        QCOMPARE(sdlGuid(dualSense), "030000004c050000e60c000011810000");
     }
 
     void dpadAsHatOrButtons()

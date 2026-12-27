@@ -223,7 +223,7 @@ FocusScope {
   Hints {
     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
     hints: menu.opened ? [[["A"], I18n.t("common.choose")], [["B"], I18n.t("common.close")]]
-      : root.empty ? [[["≡"], I18n.t("menu.title")], [["B"], I18n.t("common.exit")]]
+      : root.empty ? [[["Menu"], I18n.t("menu.title")], [["B"], I18n.t("common.exit")]]
       : root.view.hints
   }
   MenuDialog { id: menu; anchors.fill: parent; anchors.bottomMargin: Theme.px(40) }

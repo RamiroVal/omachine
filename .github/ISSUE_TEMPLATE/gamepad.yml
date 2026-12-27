@@ -1,0 +1,53 @@
+name: Gamepad
+description: A gamepad that doesn't work, shows the wrong buttons, or works and isn't in the README's list.
+title: "Gamepad: "
+labels: [gamepad]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Gamepad
+      description: Brand and model. If it has a mode switch, which mode it is in.
+      placeholder: 8BitDo Ultimate 2C, in X-input mode
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection
+      options: [USB cable, Its own USB receiver, Bluetooth]
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: What happens
+      options:
+        - It works, and the buttons on screen are right
+        - It works, but the buttons on screen are wrong
+        - Some buttons do nothing or do something else
+        - It isn't detected
+    validations:
+      required: true
+  - type: textarea
+    id: info
+    attributes:
+      label: Output of omachine --pad-info
+      description: >
+        Close Omachine and run `omachine --pad-info` in a terminal. Press, in this order and one at a
+        time: bottom, right, left and top face buttons; left and right shoulder; left and right trigger;
+        select, start and the logo button; D-pad up, down, left and right; left stick up, down, left and
+        right. Then press Ctrl+C and paste everything here.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: labels
+    attributes:
+      label: What is printed on its buttons
+      description: The face buttons by position (bottom, right, left, top) with their colors, the shoulders, the triggers, select and start. A photo also helps.
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Whether Steam was open, whether other games see it, and which button does the wrong thing.

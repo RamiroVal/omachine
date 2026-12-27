@@ -12,9 +12,10 @@ struct AxisRange {
 };
 
 struct PadProfile {
-    // BTN_X on Xbox drivers, which shares its number with BTN_NORTH; BTN_WEST elsewhere.
-    int leftButton = 0;
-    int topButton = 0;
+    int acceptButton = 0;
+    int backButton = 0;
+    int optionsButton = 0;
+    int discardButton = 0;
     int leftTriggerAxis = -1;
     int rightTriggerAxis = -1;
     std::map<int, AxisRange> axes;
