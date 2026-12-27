@@ -27,10 +27,10 @@ pa_simple *openStream()
     buffer.maxlength = buffer.prebuf = buffer.minreq = buffer.fragsize = uint32_t(-1);
     buffer.tlength = uint32_t(kChunk * 3 * sizeof(float));
     int error = 0;
-    pa_simple *stream = pa_simple_new(nullptr, "OmaLauncher", PA_STREAM_PLAYBACK, nullptr, "Interface sounds", &format,
+    pa_simple *stream = pa_simple_new(nullptr, "Omachine", PA_STREAM_PLAYBACK, nullptr, "Interface sounds", &format,
                                       nullptr, &buffer, &error);
     if (!stream)
-        fprintf(stderr, "omalauncher-sound: %s\n", pa_strerror(error));
+        fprintf(stderr, "omachine-sound: %s\n", pa_strerror(error));
     return stream;
 }
 }

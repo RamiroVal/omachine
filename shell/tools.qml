@@ -10,7 +10,7 @@ ShellRoot {
     anchors { left: true; right: true; bottom: true }
     implicitHeight: Theme.px(156)
     color: "transparent"
-    WlrLayershell.namespace: "omalauncher-tools"
+    WlrLayershell.namespace: "omachine-tools"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: !tools.shown || confirm.opened ? WlrKeyboardFocus.None
       : tools.searching ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
@@ -25,7 +25,7 @@ ShellRoot {
     visible: confirm.opacity > 0
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    WlrLayershell.namespace: "omalauncher-tools-dialog"
+    WlrLayershell.namespace: "omachine-tools-dialog"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: confirm.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
@@ -45,7 +45,7 @@ ShellRoot {
 
   // The launcher's own idle timer stops while the tools are open.
   readonly property bool unattended: quiet.isIdle && !padQuiet.running
-  onUnattendedChanged: if (unattended) Quickshell.execDetached([Quickshell.shellPath("../bin/omalauncher-console"), "lock"])
+  onUnattendedChanged: if (unattended) Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-console"), "lock"])
   IdleMonitor {
     id: quiet
     enabled: IdleLock.seconds > 0 && tools.shown
@@ -58,7 +58,7 @@ ShellRoot {
     if (closing) return
     closing = true
     Sounds.play("back")
-    Quickshell.execDetached(["hyprctl", "eval", "omalauncher.tools()"])
+    Quickshell.execDetached(["hyprctl", "eval", "omachine.tools()"])
   }
   Connections { target: tools; function onCloseRequested() { close() } }
 
@@ -73,7 +73,7 @@ ShellRoot {
   }
 
   Socket {
-    path: Quickshell.env("XDG_RUNTIME_DIR") + "/omalauncher-pad.sock"
+    path: Quickshell.env("XDG_RUNTIME_DIR") + "/omachine-pad.sock"
     connected: true
     parser: SplitParser { 
       onRead: function(line) {

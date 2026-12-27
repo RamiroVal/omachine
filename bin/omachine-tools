@@ -7,11 +7,11 @@ bar) exec quickshell -n -p "$here/../shell/tools.qml" ;;
 open)
   id="${2%.desktop}"
   id="${id//[^A-Za-z0-9_.]/_}"
-  hyprctl eval "omalauncher.expect('$id')" >/dev/null
-  exec uwsm-app -a "omalauncher-tool-$id" -- "$2"
+  hyprctl eval "omachine.expect('$id')" >/dev/null
+  exec uwsm-app -a "omachine-tool-$id" -- "$2"
   ;;
 *)
-  echo "usage: omalauncher-tools bar | open <id.desktop>" >&2
+  echo "usage: omachine-tools bar | open <id.desktop>" >&2
   exit 1
   ;;
 esac

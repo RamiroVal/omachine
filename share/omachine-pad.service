@@ -1,12 +1,12 @@
 [Unit]
-Description=Open and drive OmaLauncher with a gamepad
+Description=Open and drive Omachine with a gamepad
 After=graphical-session.target
 PartOf=graphical-session.target
 ConditionEnvironment=WAYLAND_DISPLAY
 
 [Service]
 Type=simple
-ExecStart=%h/.local/bin/omalauncher-pad
+ExecStart=%h/.local/bin/omachine-pad
 Restart=on-failure
 RestartSec=5
 

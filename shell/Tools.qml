@@ -34,7 +34,7 @@ Rectangle {
   Process {
     id: surveyor
     running: true
-    command: ["hyprctl", "repl", "return omalauncher.windows()"]
+    command: ["hyprctl", "repl", "return omachine.windows()"]
     stdout: StdioCollector {
       onStreamFinished: {
         root.windows = text.split("\n").map(line => line.trim().split("\t")).filter(part => part.length >= 3 && /^(0x)?[0-9a-f]+$/i.test(part[0]))
@@ -75,14 +75,14 @@ Rectangle {
 
   FileView {
     id: history
-    path: Quickshell.env("HOME") + "/.config/omalauncher/tools.json"
+    path: Quickshell.env("HOME") + "/.config/omachine/tools.json"
     blockLoading: true
     blockWrites: true
     printErrors: false
   }
   property var used: []
   FileView {
-    path: Quickshell.env("HOME") + "/.config/omalauncher/config.json"
+    path: Quickshell.env("HOME") + "/.config/omachine/config.json"
     blockLoading: true
     printErrors: false
     Component.onCompleted: {
@@ -127,7 +127,7 @@ Rectangle {
       return
     }
     opening = slug(app)
-    Quickshell.execDetached([Quickshell.shellPath("../bin/omalauncher-tools"), "open", app.id + ".desktop"])
+    Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-tools"), "open", app.id + ".desktop"])
   }
   function closable(app) { return app ? windowsOf(app).filter(window => window.place !== "elsewhere") : [] }
   function confirmClose(app) {
@@ -141,7 +141,7 @@ Rectangle {
     })
   }
   function tell(what, targets) {
-    Quickshell.execDetached(["hyprctl", "eval", "omalauncher." + what + "({" + targets.map(window => "'" + window.address + "'").join(",") + "})"])
+    Quickshell.execDetached(["hyprctl", "eval", "omachine." + what + "({" + targets.map(window => "'" + window.address + "'").join(",") + "})"])
   }
 
   function input(action) {

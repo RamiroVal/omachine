@@ -3,37 +3,37 @@
 set -euo pipefail
 
 project="$(cd "$(dirname "$(realpath "$0")")" && pwd)"
-app="${HOME:?}/.local/share/omalauncher"
-command="$HOME/.local/bin/omalauncher"
-entry="$HOME/.local/share/applications/omalauncher.desktop"
-icon="$HOME/.local/share/icons/hicolor/scalable/apps/omalauncher.svg"
-service="$HOME/.local/bin/omalauncher-pad"
-unit="$HOME/.config/systemd/user/omalauncher-pad.service"
-log="${XDG_CACHE_HOME:-$HOME/.cache}/omalauncher/install.log"
+app="${HOME:?}/.local/share/omachine"
+command="$HOME/.local/bin/omachine"
+entry="$HOME/.local/share/applications/omachine.desktop"
+icon="$HOME/.local/share/icons/hicolor/scalable/apps/omachine.svg"
+service="$HOME/.local/bin/omachine-pad"
+unit="$HOME/.config/systemd/user/omachine-pad.service"
+log="${XDG_CACHE_HOME:-$HOME/.cache}/omachine/install.log"
 
 build() {
   cmake -S "$1" -B "$1/build" -DCMAKE_BUILD_TYPE=Release >/dev/null
-  cmake --build "$1/build" --parallel --target omalauncher-library omalauncher-art omalauncher-pad omalauncher-stats omalauncher-sound
+  cmake --build "$1/build" --parallel --target omachine-library omachine-art omachine-pad omachine-stats omachine-sound
 }
 
 link() {
   mkdir -p "$(dirname "$command")" "$(dirname "$entry")" "$(dirname "$unit")" "$(dirname "$icon")"
-  ln -sfn "$1/bin/omalauncher" "$command"
-  ln -sfn "$1/share/omalauncher.desktop" "$entry"
-  ln -sfn "$1/share/omalauncher.svg" "$icon"
-  ln -sfn "$1/shell/bin/omalauncher-pad" "$service"
-  install -m 644 "$1/share/omalauncher-pad.service" "$unit"
+  ln -sfn "$1/bin/omachine" "$command"
+  ln -sfn "$1/share/omachine.desktop" "$entry"
+  ln -sfn "$1/share/omachine.svg" "$icon"
+  ln -sfn "$1/shell/bin/omachine-pad" "$service"
+  install -m 644 "$1/share/omachine-pad.service" "$unit"
   systemctl --user daemon-reload
-  systemctl --user enable omalauncher-pad.service
-  systemctl --user restart omalauncher-pad.service
+  systemctl --user enable omachine-pad.service
+  systemctl --user restart omachine-pad.service
 }
 
 remove() {
-  systemctl --user disable --now omalauncher-pad.service 2>/dev/null || true
+  systemctl --user disable --now omachine-pad.service 2>/dev/null || true
   rm -f "$command" "$entry" "$icon" "$service" "$unit"
   [[ ! -e $app/.installed ]] || rm -rf "${app:?}"
   systemctl --user daemon-reload
-  echo "OmaLauncher uninstalled."
+  echo "Omachine uninstalled."
 }
 
 # Omarchy reloads its plugins whenever a file changes in their folders, so the
@@ -61,25 +61,25 @@ from_plugin() {
   current="$(cat "$app/.installed" 2>/dev/null || true)"
   [[ $version != "$current" ]] || return 0
   if [[ -L $command && $(readlink "$command") != "$app/"* ]]; then
-    echo "OmaLauncher is already installed from $(readlink "$command")" >"$log"
+    echo "Omachine is already installed from $(readlink "$command")" >"$log"
     return 0
   fi
   if [[ -e $app && -z $current ]]; then
-    echo "$app exists and is not an OmaLauncher installation" >"$log"
-    omarchy-notification-send -u critical "OmaLauncher wasn't installed" "See $log"
+    echo "$app exists and is not an Omachine installation" >"$log"
+    omarchy-notification-send -u critical "Omachine wasn't installed" "See $log"
     return 1
   fi
 
-  omarchy-notification-send "Installing OmaLauncher" "This takes a moment" || true
+  omarchy-notification-send "Installing Omachine" "This takes a moment" || true
   # A subshell of its own: "set -e" is ignored in a function tested by "if".
   set +e
   (set -e; install_copy "$version") >"$log" 2>&1 9>&-
   local status=$?
   set -e
   if ((status == 0)); then
-    omarchy-notification-send "OmaLauncher is ready" "Open it with the Xbox button or from Super + Space" || true
+    omarchy-notification-send "Omachine is ready" "Open it with the Xbox button or from Super + Space" || true
   else
-    omarchy-notification-send -u critical "OmaLauncher wasn't installed" "See $log" || true
+    omarchy-notification-send -u critical "Omachine wasn't installed" "See $log" || true
     return 1
   fi
 }
@@ -89,7 +89,7 @@ main() {
   "")
     build "$project"
     link "$project"
-    echo "Done. Open OmaLauncher with the Xbox button, from Super + Space, or with: omalauncher"
+    echo "Done. Open Omachine with the Xbox button, from Super + Space, or with: omachine"
     ;;
   --plugin) from_plugin ;;
   --remove) remove ;;

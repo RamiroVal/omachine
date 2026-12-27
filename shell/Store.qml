@@ -7,8 +7,8 @@ import Quickshell.Io
 Singleton {
   id: root
 
-  readonly property string configPath: Quickshell.env("HOME") + "/.config/omalauncher/config.json"
-  readonly property string logPath: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/omalauncher/launch.log"
+  readonly property string configPath: Quickshell.env("HOME") + "/.config/omachine/config.json"
+  readonly property string logPath: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/omachine/launch.log"
   readonly property var storeNames: ({ steam: "Steam", epic: "Epic", gog: "GOG", amazon: "Amazon", sideload: I18n.t("store.other") })
 
   property bool ready: false
@@ -20,7 +20,7 @@ Singleton {
   property bool sounds: true
   property var recents: ({})
 
-  readonly property var returned: (Quickshell.env("OMALAUNCHER_RETURN") || "").match(/^([01]):(.+)$/)
+  readonly property var returned: (Quickshell.env("OMACHINE_RETURN") || "").match(/^([01]):(.+)$/)
   property int section: returned ? Number(returned[1]) : 0
   function returnIndex(list) {
     return returned ? Math.max(0, list.findIndex(function(game) { return game.id === returned[2] })) : 0
@@ -46,7 +46,7 @@ Singleton {
     var found
     try { found = JSON.parse(text).games } catch (error) { found = null }
     if (!Array.isArray(found)) {
-      console.warn("omalauncher: the scanner returned no library")
+      console.warn("omachine: the scanner returned no library")
       found = []
     }
     for (var i = 0; i < found.length; i++) {
@@ -71,7 +71,7 @@ Singleton {
   function scan() {
     if (scanner.running) { scanAgain = true; return }
     var enabled = Object.keys(sources).filter(function(id) { return sources[id] })
-    scanner.command = [Quickshell.shellPath("bin/omalauncher-library"), "--sources", enabled.join(",")]
+    scanner.command = [Quickshell.shellPath("bin/omachine-library"), "--sources", enabled.join(",")]
     scanner.running = true
   }
 
@@ -91,7 +91,7 @@ Singleton {
   property bool artSearched: false
   Process {
     id: artFinder
-    command: [Quickshell.shellPath("bin/omalauncher-art")]
+    command: [Quickshell.shellPath("bin/omachine-art")]
     stdout: StdioCollector { id: artCount }
     onExited: if (Number(artCount.text) > 0) root.scan()
   }
@@ -165,7 +165,7 @@ Singleton {
   }
   Process {
     id: desktop
-    command: [Quickshell.shellPath("../bin/omalauncher-console"), "leave"]
+    command: [Quickshell.shellPath("../bin/omachine-console"), "leave"]
     onExited: { root.desktopReady = true; if (root.hurried || !Theme.animated) root.quit() }
   }
   Timer { interval: 10000; running: root.exiting; onTriggered: root.quit() }
@@ -174,10 +174,10 @@ Singleton {
   property bool tools: false
   function lock() {
     locked = true
-    Quickshell.execDetached([Quickshell.shellPath("../bin/omalauncher-console"), "lock"])
+    Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-console"), "lock"])
   }
 
-  function openInSteam(address) { runAndQuit([Quickshell.shellPath("../bin/omalauncher-steam"), "open", address]) }
+  function openInSteam(address) { runAndQuit([Quickshell.shellPath("../bin/omachine-steam"), "open", address]) }
 
   property bool leaving: false
   function quit() { leaving = true; farewell.start() }
@@ -212,8 +212,8 @@ Singleton {
     Sounds.play("launch")
     // Other users can read the arguments of a process, but not its environment.
     Quickshell.execDetached({
-      command: ["uwsm-app", "--", Quickshell.shellPath("../bin/omalauncher-run")],
-      environment: { OMALAUNCHER_GAME: JSON.stringify(Object.assign({ section: String(section), closeStores: closeStores }, game)) }
+      command: ["uwsm-app", "--", Quickshell.shellPath("../bin/omachine-run")],
+      environment: { OMACHINE_GAME: JSON.stringify(Object.assign({ section: String(section), closeStores: closeStores }, game)) }
     })
   }
 

@@ -7,7 +7,7 @@ import Quickshell.Io
 Singleton {
   id: root
 
-  readonly property string current: Quickshell.env("OMALAUNCHER_THEME")
+  readonly property string current: Quickshell.env("OMACHINE_THEME")
     || Quickshell.env("HOME") + "/.local/state/omarchy/current/theme"
 
   property real unit: 2

@@ -6,17 +6,17 @@ shell="$here/../shell/shell.qml"
 if [[ ${1:-} == --from-pad ]]; then
   [[ $(hyprctl -j activewindow | jq -r '.fullscreen // 0') -ge 2 ]] && exit 0
   # Steam also reacts to the guide button, showing its window half a second later.
-  "$here/omalauncher-steam" hide "pad$$"
-  (sleep 3; "$here/omalauncher-steam" release "pad$$") >/dev/null 2>&1 </dev/null &
+  "$here/omachine-steam" hide "pad$$"
+  (sleep 3; "$here/omachine-steam" release "pad$$") >/dev/null 2>&1 </dev/null &
 elif [[ ${1:-} == --tools ]]; then
-  exec "$here/omalauncher-console" tools
+  exec "$here/omachine-console" tools
 elif [[ ${1:-} == --status ]]; then
   exec quickshell ipc -p "$shell" call launcher status "${2:-}" >/dev/null 2>&1
 elif [[ ${1:-} == --hide ]]; then
   exec quickshell ipc -p "$shell" call launcher hide >/dev/null 2>&1
 elif [[ ${1:-} == --return ]]; then
   quickshell ipc -p "$shell" call launcher back "${2#*:}" "${3:-}" >/dev/null 2>&1 && exit 0
-  export OMALAUNCHER_RETURN="${2:-}" OMALAUNCHER_PROBLEM="${3:-}"
+  export OMACHINE_RETURN="${2:-}" OMACHINE_PROBLEM="${3:-}"
 else
   quickshell ipc -p "$shell" call launcher close >/dev/null 2>&1 && exit 0
 fi

@@ -11,7 +11,7 @@ ShellRoot {
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.namespace: "omalauncher"
+    WlrLayershell.namespace: "omachine"
     WlrLayershell.layer: Store.tools || toolsLeaving.running ? WlrLayer.Bottom : WlrLayer.Overlay
     WlrLayershell.keyboardFocus: Store.tools ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
 
@@ -50,7 +50,7 @@ ShellRoot {
   Timer {
     interval: 400
     running: Store.ready
-    onTriggered: Quickshell.execDetached([Quickshell.shellPath("../bin/omalauncher-console"), "start"])
+    onTriggered: Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-console"), "start"])
   }
 
   // Qt only hides a cursor that was already there once it moves.
@@ -63,7 +63,7 @@ ShellRoot {
 
   Socket {
     id: pads
-    path: Quickshell.env("XDG_RUNTIME_DIR") + "/omalauncher-pad.sock"
+    path: Quickshell.env("XDG_RUNTIME_DIR") + "/omachine-pad.sock"
     connected: true
     onConnectedChanged: if (!connected) Machine.pad = ""
     parser: SplitParser {
@@ -100,7 +100,7 @@ ShellRoot {
     function onRawEvent(event) {
       var data = event.data.split(",")
       if (event.name === "openwindow" ? data[2] !== "steam" && data[1] !== "special:scratchpad"
-          : event.name === "movewindow" && data[1] === "omalauncher") gameShown.start()
+          : event.name === "movewindow" && data[1] === "omachine") gameShown.start()
     }
   }
   Timer { id: gameShown; interval: 700; onTriggered: if (Store.launching) Store.quit() }

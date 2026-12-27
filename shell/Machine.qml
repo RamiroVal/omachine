@@ -33,10 +33,10 @@ Singleton {
 
   Process {
     running: true
-    command: [Quickshell.shellPath("bin/omalauncher-stats")]
+    command: [Quickshell.shellPath("bin/omachine-stats")]
     stdout: SplitParser {
       onRead: function(line) {
-        try { root.stats = JSON.parse(line) } catch (error) { console.warn("omalauncher: sensors: " + line) }
+        try { root.stats = JSON.parse(line) } catch (error) { console.warn("omachine: sensors: " + line) }
       }
     }
   }

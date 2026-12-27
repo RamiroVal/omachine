@@ -1,13 +1,13 @@
 
-local M = omalauncher or {}
+local M = omachine or {}
 M.moved = M.moved or {}
 M.owners = M.owners or {}
-omalauncher = M
+omachine = M
 
 local TOOLS = "special:scratchpad"
-local MINIMIZED = "special:omalauncher-tools"
-local HOME = "name:omalauncher"
-local MAP = "omalauncher"
+local MINIMIZED = "special:omachine-tools"
+local HOME = "name:omachine"
+local MAP = "omachine"
 
 local function tools_open()
   local workspace = hl.get_active_special_workspace()
@@ -21,7 +21,7 @@ local function without_shell(name)
   elseif kind == "brightness" then
     return "omarchy-brightness-display " .. (action == "raise" and "+5%" or "5%-")
   elseif kind == "ipc" and action:match("^media%.") then
-    return "'" .. M.bin .. "/omalauncher-media' " .. action:match("^media%.(.+)$")
+    return "'" .. M.bin .. "/omachine-media' " .. action:match("^media%.(.+)$")
   end
   return "true"
 end
@@ -71,7 +71,7 @@ local function define_keys()
   hl.define_submap(MAP, function()
     keep_hardware_keys()
     hl.bind("SUPER + S", function() M.tools() end, { description = "Tools" })
-    hl.bind("SUPER + ESCAPE", hl.dsp.exec_cmd("'" .. M.bin .. "/omalauncher-console' exit"), { description = "Back to desktop" })
+    hl.bind("SUPER + ESCAPE", hl.dsp.exec_cmd("'" .. M.bin .. "/omachine-console' exit"), { description = "Back to desktop" })
     hl.bind("SUPER + W", in_tools(hl.dsp.window.close()))
     hl.bind("SUPER + Q", in_tools(hl.dsp.window.close()))
     hl.bind("SUPER + F", in_tools(hl.dsp.window.fullscreen({ mode = "maximized" })))
@@ -95,7 +95,7 @@ local function process_group(pid)
 end
 
 local function tool_id(window)
-  return process_group(window.pid):match("omalauncher\\x2dtool\\x2d([%w_.]+)%-")
+  return process_group(window.pid):match("omachine\\x2dtool\\x2d([%w_.]+)%-")
 end
 
 -- An app may hand its window to a process that was already running, or leave its
@@ -116,7 +116,7 @@ local function is_game(window)
   if class == "steam" then return false end
   if class:match("^steam_app_%d") then return true end
   local group = process_group(window.pid)
-  return group:find("omalauncher\\x2drun-", 1, true) ~= nil or group:find("[/-]steam[-@]") ~= nil
+  return group:find("omachine\\x2drun-", 1, true) ~= nil or group:find("[/-]steam[-@]") ~= nil
 end
 
 -- New windows open in the visible workspace, tools included. Once shown it is
@@ -150,12 +150,12 @@ function M.enter()
   watch_windows()
   if not M.active then
     local workspace = hl.get_active_workspace()
-    M.origin = workspace and workspace.name ~= "omalauncher" and workspace.id or nil
+    M.origin = workspace and workspace.name ~= "omachine" and workspace.id or nil
   end
   M.active = true
   hl.dispatch(hl.dsp.submap(MAP))
   local workspace = hl.get_active_workspace()
-  if not workspace or workspace.name ~= "omalauncher" then
+  if not workspace or workspace.name ~= "omachine" then
     hl.dispatch(hl.dsp.focus({ workspace = HOME }))
   end
 end
@@ -182,7 +182,7 @@ end
 function M.tools()
   local opening = not tools_open()
   hl.dispatch(hl.dsp.workspace.toggle_special("scratchpad"))
-  if opening then hl.exec_cmd("'" .. M.bin .. "/omalauncher-tools' bar") end
+  if opening then hl.exec_cmd("'" .. M.bin .. "/omachine-tools' bar") end
 end
 
 function M.expect(id)

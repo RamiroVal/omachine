@@ -10,10 +10,10 @@ struct LibraryPaths {
 
     QString steam() const { return home + QStringLiteral("/.local/share/Steam"); }
     QString heroic() const { return home + QStringLiteral("/.config/heroic"); }
-    QString settings() const { return home + QStringLiteral("/.config/omalauncher/config.json"); }
+    QString settings() const { return home + QStringLiteral("/.config/omachine/config.json"); }
     QString art(const QString &gameId) const
     {
-        return home + QStringLiteral("/.cache/omalauncher/art/") + QString(gameId).replace(u'/', u'_');
+        return home + QStringLiteral("/.cache/omachine/art/") + QString(gameId).replace(u'/', u'_');
     }
 };
 

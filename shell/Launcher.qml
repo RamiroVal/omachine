@@ -16,7 +16,7 @@ FocusScope {
     section = Store.section
     Qt.callLater(function() {
       settled = true
-      if (Store.returned) Store.tell(Store.returned[2], Quickshell.env("OMALAUNCHER_PROBLEM") || "")
+      if (Store.returned) Store.tell(Store.returned[2], Quickshell.env("OMACHINE_PROBLEM") || "")
     })
   }
   Component.onCompleted: settle()
@@ -31,7 +31,7 @@ FocusScope {
 
   signal introSkipped()
 
-  function openTools() { Quickshell.execDetached([Quickshell.shellPath("../bin/omalauncher-console"), "tools"]) }
+  function openTools() { Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-console"), "tools"]) }
 
   function input(action) {
     var opened = menu.opened, entry = menu.index, section = root.section, game = view.game, exiting = Store.exiting

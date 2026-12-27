@@ -14,7 +14,7 @@ ShellRoot {
     implicitHeight: Theme.px(60)
     color: "transparent"
     mask: Region {}
-    WlrLayershell.namespace: "omalauncher-osd"
+    WlrLayershell.namespace: "omachine-osd"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     onScreenChanged: rescale()
@@ -26,7 +26,7 @@ ShellRoot {
 
   FileView {
     id: state
-    path: Quickshell.env("XDG_RUNTIME_DIR") + "/omalauncher-osd.json"
+    path: Quickshell.env("XDG_RUNTIME_DIR") + "/omachine-osd.json"
     blockLoading: true
     watchChanges: true
     printErrors: false
