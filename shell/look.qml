@@ -19,6 +19,7 @@ ShellRoot {
       interval: 900
       running: Store.ready
       onTriggered: {
+        if (Quickshell.env("LOOK_LANGUAGE")) I18n.chosen = Quickshell.env("LOOK_LANGUAGE")
         var actions = (Quickshell.env("LOOK_INPUT") || "").split(" ").filter(a => a !== "")
         for (var i = 0; i < actions.length; i++) {
           if (actions[i] === "launching") Store.launching = launcher.view.game
