@@ -57,8 +57,8 @@ FocusScope {
     else if (action === "prevTab" || action === "nextTab") section = 1 - section
     else if (action === "back") { if (section === 1) section = 0; else Store.leave() }
     else if (empty) return
-    else if (action === "accept") Store.play(view.game)
-    else if (action === "options") gameMenu(view.game)
+    else if (action === "accept") { if (view.game) Store.play(view.game); else section = 1 }
+    else if (action === "options") { if (view.game) gameMenu(view.game) }
     else view.input(action)
   }
 
@@ -168,6 +168,7 @@ FocusScope {
     shift: -root.progress * Theme.px(140)
     opacity: 1 - root.progress
     visible: opacity > 0 && !root.empty
+    onAllRequested: root.section = 1
     onPlayRequested: game => Store.play(game)
     onOptionsRequested: game => root.gameMenu(game)
   }
