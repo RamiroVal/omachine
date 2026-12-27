@@ -9,16 +9,8 @@ Item {
   property bool assembled: false
   property size area: Qt.size(0, 0)
 
-  readonly property var letters: ({
-    O: ["####", "#..#", "#..#", "#..#", "####"], M: ["#...#", "##.##", "#.#.#", "#...#", "#...#"],
-    A: ["####", "#..#", "####", "#..#", "#..#"], L: ["#...", "#...", "#...", "#...", "####"],
-    U: ["#..#", "#..#", "#..#", "#..#", "####"], N: ["#..#", "##.#", "#.##", "#..#", "#..#"],
-    C: ["####", "#...", "#...", "#...", "####"], H: ["#..#", "#..#", "####", "#..#", "#..#"],
-    E: ["####", "#...", "###.", "#...", "####"], R: ["####", "#..#", "####", "#.#.", "#..#"]
-  })
-  readonly property var word: [0, 1, 2, 3, 4].map(row => "OMALAUNCHER".split("").map(letter => letters[letter][row]).join("."))
-  readonly property int columns: word[0].length
-  readonly property int rows: logo.rows.length + 3 + word.length
+  readonly property int columns: word.rows[0].length
+  readonly property int rows: logo.rows.length + 3 + word.rows.length
   readonly property int cell: Math.max(2, Theme.px(9))
   readonly property var pixels: {
     var list = []
@@ -28,7 +20,7 @@ Item {
       }))
     }
     add(logo.rows, (columns - logo.rows[0].length) / 2, 0)
-    add(word, 0, logo.rows.length + 3)
+    add(word.rows, 0, logo.rows.length + 3)
     return list
   }
 
@@ -45,6 +37,7 @@ Item {
   height: rows * cell
 
   Logo { id: logo; visible: false }
+  Wordmark { id: word; visible: false }
 
   Repeater {
     model: root.pixels

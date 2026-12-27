@@ -16,17 +16,16 @@ Item {
     anchors { left: parent.left; leftMargin: Theme.px(24); verticalCenter: parent.verticalCenter }
     spacing: Theme.px(12)
     Logo {
-      cell: Math.max(1, Theme.px(1.6))
+      id: logo
+      cell: Math.max(1, Math.floor(root.height * 0.75 / rows.length))
       color: Theme.accent
       anchors.verticalCenter: parent.verticalCenter
     }
-    Label {
+    Wordmark {
       anchors.verticalCenter: parent.verticalCenter
-      visible: Theme.px(62) + implicitWidth + Theme.px(24) < tabs.x
-      text: "OMALAUNCHER"
-      size: 14
-      font.bold: true
-      font.letterSpacing: Theme.px(1.5)
+      visible: Theme.px(60) + logo.width + implicitWidth < tabs.x
+      cell: Math.max(1, Theme.px(2))
+      color: Theme.strong
     }
   }
 
