@@ -8,7 +8,10 @@ Item {
   signal filterRequested()
 
   property var all: []
-  readonly property var games: Store.filtered(all)
+  property string query: ""
+  property bool searching: false
+  readonly property var games: Store.matching(Store.sorted(Store.filtered(all)), query)
+  readonly property bool byLetter: Store.order === "name" && query === ""
   readonly property string filter: {
     var shown = Store.shownStores(all)
     if (shown.length === Store.storesOf(all).length) return ""
@@ -20,22 +23,43 @@ Item {
   readonly property string gameId: game ? game.id : ""
   readonly property var letters: games.map(function(game) { return game.letter })
     .filter(function(letter, i, all) { return all.indexOf(letter) === i })
-  readonly property var hints: (playable ? [[["A"], I18n.t("game.play")]] : []).concat([
-    [["X"], I18n.t("game.options")], [["LT", "RT"], I18n.t("hint.letter")],
-    [["LB", "RB"], I18n.t("hint.section")]
-  ]).concat(Store.severalStores ? [[["Y"], I18n.t("hint.filter")]] : []).concat([
-    [["Menu"], I18n.t("menu.title")], [["Tools"], I18n.t("menu.tools")], [["B"], I18n.t("common.back")]
+  readonly property var hints: searching ? [
+    [["A"], I18n.t("hint.write")], [["X"], I18n.t("search.erase")], [["Y"], I18n.t("search.space")],
+    [["Menu"], I18n.t("search.done")], [["B"], I18n.t("common.cancel")]
+  ] : (playable ? [[["A"], I18n.t("game.play")]] : []).concat(game ? [
+    [["X"], I18n.t("game.options")], [["LT", "RT"], I18n.t(byLetter ? "hint.letter" : "hint.page")]
+  ] : []).concat([
+    [["LB", "RB"], I18n.t("hint.section")], [["Y"], I18n.t("hint.filter")],
+    [["Menu"], I18n.t("menu.title")], [["Tools"], I18n.t("menu.tools")],
+    [["B"], I18n.t(query ? "hint.clear" : "common.back")]
   ])
 
   // The list is read again after a game, and the available ones arrive later.
   property string held: Store.returned ? Store.returned[2] : ""
+  property int place: 0
   function hold(index) {
     grid.currentIndex = index
+    place = index
     held = gameId
   }
-  function restore() { grid.currentIndex = Math.max(0, games.findIndex(function(game) { return game.id === held })) }
+  function restore() {
+    var found = games.findIndex(function(game) { return game.id === held })
+    grid.currentIndex = found >= 0 ? found : Math.max(0, Math.min(place, games.length - 1))
+  }
   onGamesChanged: Qt.callLater(restore)
   Component.onCompleted: restore()
+
+  property string heldBefore: ""
+  function search() {
+    if (query === "") heldBefore = gameId
+    pane.start()
+    searching = true
+  }
+  function clearSearch() {
+    if (query !== "") held = heldBefore
+    query = ""
+    searching = false
+  }
 
   function toLetter(letter) {
     for (var i = 0; i < games.length; i++) {
@@ -43,7 +67,13 @@ Item {
     }
   }
 
+  function turnPage(direction) {
+    var page = grid.columns * Math.max(1, Math.floor(grid.height / grid.cellHeight))
+    if (grid.count > 0) hold(Math.max(0, Math.min(grid.count - 1, grid.currentIndex + direction * page)))
+  }
+
   function input(action) {
+    if (searching) { pane.input(action); return true }
     var at = game ? letters.indexOf(game.letter) : 0
     if (action === "left") { if (grid.currentIndex % grid.columns > 0) hold(grid.currentIndex - 1) }
     else if (action === "right") {
@@ -55,6 +85,7 @@ Item {
       if (Math.floor(grid.currentIndex / grid.columns) < lastRow)
         hold(Math.min(grid.count - 1, grid.currentIndex + grid.columns))
     }
+    else if (!byLetter && (action === "prevLetter" || action === "nextLetter")) turnPage(action === "nextLetter" ? 1 : -1)
     else if (action === "prevLetter") { if (at > 0) toLetter(letters[at - 1]) }
     else if (action === "nextLetter") { if (at < letters.length - 1) toLetter(letters[at + 1]) }
     else return false
@@ -71,14 +102,25 @@ Item {
     Label {
       id: total
       anchors.verticalCenter: parent.verticalCenter
+      width: Math.min(implicitWidth, toolbar.width - (root.byLetter ? Theme.px(260) : order.visible ? order.width + Theme.px(24) : 0))
+      elide: Text.ElideRight
       text: I18n.tn(root.countKey, root.games.length) + (root.filter ? "  ·  " + root.filter : "")
+        + (root.query && !root.searching ? "  ·  “" + root.query.trim() + "”" : "")
       size: 24
       font.bold: true
-      MouseArea { anchors.fill: parent; enabled: Store.severalStores; cursorShape: Qt.PointingHandCursor; onClicked: root.filterRequested() }
+      MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.filterRequested() }
+    }
+    Label {
+      id: order
+      anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+      visible: Store.order !== "name"
+      text: I18n.t(Store.orders[Store.order].label) + "  ↓"
+      size: 16
+      color: Theme.text
     }
     Row {
       anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-      visible: root.letters.length > 1
+      visible: root.byLetter && root.letters.length > 1
       spacing: Theme.px(8)
       KeyCap { id: lt; key: "LT"; anchors.verticalCenter: parent.verticalCenter }
       ListView {
@@ -152,13 +194,32 @@ Item {
     }
   }
 
+  Label {
+    anchors { horizontalCenter: grid.horizontalCenter; top: grid.top; topMargin: Theme.px(120) }
+    visible: root.games.length === 0
+    text: I18n.t("library.noMatches")
+    size: 20
+    color: Theme.text
+  }
+
+  SearchPane {
+    id: pane
+    anchors.fill: detail
+    visible: root.searching
+    query: root.query
+    matched: root.games.length > 0
+    onEdited: query => { root.held = ""; root.place = 0; root.query = query }
+    onFinished: { root.held = root.gameId; root.searching = false }
+    onCancelled: root.clearSearch()
+  }
+
   Rectangle {
     id: detail
     x: root.width - width - Theme.px(24)
     y: Theme.px(58)
     width: Theme.px(400)
     height: root.height - y - Theme.px(60)
-    visible: root.game !== null
+    visible: root.game !== null && !root.searching
     color: Theme.bar
     radius: Theme.rounding
     border.width: Theme.px(2)

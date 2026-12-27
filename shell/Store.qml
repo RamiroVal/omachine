@@ -29,14 +29,14 @@ Singleton {
   function chooseFolder(path) { chosenFolder = path; save() }
   function fits(game) { return folder === null || folder.freeGb > game.sizeGb }
 
-  property var hidden: ({})
+  property var hiddenStores: ({})
   function storesOf(list) {
     return Object.keys(storeNames).filter(function(id) { return list.some(function(game) { return game.source === id }) })
   }
   // A section where every store is hidden shows them all, rather than nothing.
   function shownStores(list) {
     var present = storesOf(list)
-    var shown = present.filter(function(id) { return !hidden[id] })
+    var shown = present.filter(function(id) { return !hiddenStores[id] })
     return shown.length > 0 ? shown : present
   }
   function filtered(list) {
@@ -44,12 +44,46 @@ Singleton {
     return list.filter(function(game) { return shown.indexOf(game.source) >= 0 })
   }
   function toggleShown(id, list) {
-    var next = Object.assign({}, hidden), shown = shownStores(list)
+    var next = Object.assign({}, hiddenStores), shown = shownStores(list)
     storesOf(list).forEach(function(store) { next[store] = shown.indexOf(store) < 0 })
     if (shown.length === 1 && shown[0] === id) return
     next[id] = !next[id]
-    hidden = next
+    hiddenStores = next
   }
+  property var hiddenGames: []
+  property bool showHidden: false
+  function isHidden(game) { return hiddenGames.indexOf(game.id) >= 0 }
+  function toggleHidden(game) {
+    hiddenGames = isHidden(game) ? hiddenGames.filter(function(id) { return id !== game.id }) : hiddenGames.concat([game.id])
+    if (hiddenGames.length === 0) showHidden = false
+    save()
+  }
+  function unhidden(list) { return list.filter(function(game) { return !isHidden(game) }) }
+  readonly property var shownGames: showHidden ? games : unhidden(games)
+  readonly property var shownEverything: showHidden ? everything : unhidden(everything)
+
+  readonly property var orders: ({
+    name: { label: "order.name", field: "" },
+    played: { label: "order.played", field: "lastPlayed" },
+    time: { label: "order.time", field: "playtimeMinutes" },
+    size: { label: "order.size", field: "sizeGb" }
+  })
+  property string order: "name"
+  function setOrder(id) { order = id; save() }
+  function sorted(list) {
+    var field = orders[order].field
+    return field ? list.slice().sort(function(a, b) { return (b[field] || 0) - (a[field] || 0) }) : list
+  }
+
+  function plain(text) {
+    return text.normalize("NFD").replace(/[\u0300-\u036f'’.™®©]/g, "").toLowerCase().replace(/[^a-z0-9\u0080-\uffff]+/g, " ")
+  }
+  function matching(list, query) {
+    var words = plain(query).split(" ").filter(function(word) { return word !== "" })
+    if (words.length === 0) return list
+    return list.filter(function(game) { return words.every(function(word) { return game.plainTitle.indexOf(word) >= 0 }) })
+  }
+
   readonly property bool hasAvailable: sources.steam && (available.length > 0 || !availableKnown)
   readonly property var everything: {
     if (!hasAvailable) return games
@@ -73,7 +107,7 @@ Singleton {
     return false
   }
 
-  readonly property var recentGames: games.slice().sort(function(a, b) {
+  readonly property var recentGames: unhidden(games).sort(function(a, b) {
     return b.lastPlayed - a.lastPlayed || b.updated - a.updated || a.sortTitle.localeCompare(b.sortTitle)
   })
 
@@ -105,6 +139,7 @@ Singleton {
       var game = found[i]
       game.installed = installed
       game.sortTitle = sortTitle(game.title)
+      game.plainTitle = plain(game.title)
       game.letter = letterOf(game.sortTitle)
       game.lastPlayed = Math.max(game.lastPlayed, recents[game.id] || 0)
     }
@@ -170,7 +205,7 @@ Singleton {
   }
 
   function save() {
-    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, folder: chosenFolder, language: I18n.chosen, recents: recents }, null, 2) + "\n")
+    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, folder: chosenFolder, order: order, hidden: hiddenGames, language: I18n.chosen, recents: recents }, null, 2) + "\n")
   }
 
   function toggleSource(id) {
@@ -208,6 +243,8 @@ Singleton {
       sounds = stored.sounds !== false
       recents = stored.recents || {}
       chosenFolder = stored.folder || ""
+      order = stored.order in orders ? stored.order : "name"
+      hiddenGames = Array.isArray(stored.hidden) ? stored.hidden : []
       I18n.chosen = stored.language || ""
     } catch (error) {
     }

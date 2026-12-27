@@ -9,7 +9,8 @@ QtObject {
     "brightness": "\u{F0379}", "keyboard": "\u{F030C}", "touchpad": "\u{F07F8}", "output": "\u{F02CB}",
     "media": "\u{F075A}", "media-source": "\u{F075A}", "media-play": "\u{F040A}", "media-pause": "\u{F03E4}",
     "media-next": "\u{F04AD}", "media-previous": "\u{F04AE}",
-    "download": "\u{F01DA}"
+    "download": "\u{F01DA}",
+    "hidden": "\u{F0209}"
   })
   function named(name) { return byName[name] || name }
   function volume(percent, muted) {

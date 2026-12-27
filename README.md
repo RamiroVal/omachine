@@ -96,8 +96,9 @@ is already open.
 | Game options | X | X |
 | Menu | Menu (≡) | M |
 | Switch section | LB / RB | Tab |
-| Jump by letter | LT / RT | Page Up / Page Down |
-| Filter by store | Y | F |
+| Jump by letter, or by page | LT / RT | Page Up / Page Down |
+| Search, sort and filter | Y | F |
+| Search | Y, then A | / |
 | Tools | View + Menu (⧉ + ≡) | Super + S |
 
 The Xbox (or PS) button opens Omachine from the desktop and closes it when it
@@ -124,6 +125,11 @@ options open them in Steam. It shows what they take on disk and to download, whi
 is approximate, in red when it doesn't fit; with several Steam folders, the options
 pick one. The list comes from Steam's own files on your computer, so a refunded game
 or an expired free weekend may still appear.
+
+Y opens a menu to search, sort (by name, last played, time played or size), choose the
+stores to show, and see the hidden games. To search, write with the letters on screen
+or with a keyboard: accents and punctuation don't matter. A game is hidden from its
+options, only in Omachine, and also leaves Home.
 
 The top bar shows the CPU and GPU temperature, the RAM in use, how full each disk
 where Steam installs is, the gamepad (with its battery when wireless), the

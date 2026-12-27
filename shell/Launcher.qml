@@ -50,10 +50,14 @@ FocusScope {
 
   function input(action) {
     var opened = menu.opened, entry = menu.index, section = root.section, game = view.game, exiting = Store.exiting
+    var typing = view.searching === true && !opened, searched = view.query || ""
     act(action)
+    if (typing) return
     if (menu.opened !== opened) { if (action !== "accept" || menu.opened) Sounds.play(menu.opened ? "open" : "back") }
     else if (menu.index !== entry && action !== "accept") Sounds.play("move")
     else if (view.game !== game && root.section === section) Sounds.play("move")
+    else if (action === "search" && view.searching) Sounds.play("open")
+    else if (action === "back" && searched) Sounds.play("back")
     else if (action === "back" && !exiting && (Store.leaving || Store.exiting)) Sounds.play("back")
   }
 
@@ -68,27 +72,37 @@ FocusScope {
     if (Store.launching) { if (action === "back") Store.quit(); return }
     if (action === "tools") { menu.opened = false; openTools(); return }
     if (menu.opened) { menu.input(action); return }
+    if (view.searching) { view.input(action); return }
     if (action === "menu") mainMenu()
     else if (action === "prevTab" || action === "nextTab") section = (section + (action === "nextTab" ? 1 : sections.length - 1)) % sections.length
+    else if (action === "back" && view.query) view.clearSearch()
     else if (action === "back") { if (section > 0) section = 0; else Store.leave() }
     else if (empty) return
     else if (action === "accept") { if (view.game) Store.play(view.game); else section = 1 }
     else if (action === "options") { if (view.game) gameMenu(view.game) }
-    else if (action === "discard") { if (section > 0 && Store.severalStores) filterMenu() }
+    else if (action === "discard") { if (section > 0) filterMenu() }
+    else if (action === "search") { if (section > 0) view.search() }
     else view.input(action)
   }
 
   readonly property var keys: ({
     [Qt.Key_Left]: "left", [Qt.Key_Right]: "right", [Qt.Key_Up]: "up", [Qt.Key_Down]: "down",
     [Qt.Key_Return]: "accept", [Qt.Key_Enter]: "accept", [Qt.Key_Space]: "accept",
-    [Qt.Key_Escape]: "back", [Qt.Key_Backspace]: "back", [Qt.Key_X]: "options", [Qt.Key_F]: "discard", [Qt.Key_M]: "menu",
+    [Qt.Key_Escape]: "back", [Qt.Key_Backspace]: "back", [Qt.Key_X]: "options", [Qt.Key_F]: "discard", [Qt.Key_Slash]: "search", [Qt.Key_M]: "menu",
     [Qt.Key_Tab]: "nextTab", [Qt.Key_Backtab]: "prevTab",
     [Qt.Key_PageUp]: "prevLetter", [Qt.Key_PageDown]: "nextLetter"
   })
   Keys.onPressed: function(event) {
     var action = keys[event.key]
+    var typing = view.searching === true && !menu.opened
+    if (typing && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+      if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) action = "done"
+      else if (event.key === Qt.Key_Backspace) action = "erase"
+      else if (event.text >= " " && event.key !== Qt.Key_Delete && event.key !== Qt.Key_Escape) action = "type:" + event.text
+    }
     if (!action) return
     event.accepted = true
+    if (typing && event.isAutoRepeat && action === "erase") { input(action); return }
     if (!event.isAutoRepeat || ["left", "right", "up", "down"].indexOf(action) >= 0) input(action)
   }
 
@@ -105,6 +119,7 @@ FocusScope {
       }
       if (game.installPath && game.source !== "sideload")
         entries.push({ label: I18n.t("game.folder"), run: function() { Store.runAndQuit(["xdg-open", game.installPath]) } })
+      entries.push({ label: I18n.t(Store.isHidden(game) ? "game.unhide" : "game.hide"), run: function() { Store.toggleHidden(game) } })
       return entries
     })
   }
@@ -126,13 +141,30 @@ FocusScope {
   }
 
   function filterMenu() {
-    menu.open(() => I18n.t("filter.title"), function() {
-      var all = section === 1 ? Store.games : Store.everything, shown = Store.shownStores(all)
-      return Store.storesOf(all).map(function(id) {
+    menu.open(() => I18n.t("hint.filter"), function() {
+      var all = section === 1 ? Store.shownGames : Store.shownEverything, shown = Store.shownStores(all), stores = Store.storesOf(all)
+      var hiddenCount = (section === 1 ? Store.games : Store.everything).filter(Store.isHidden).length
+      return [
+        { label: I18n.t("search.title"), value: view.query ? "“" + view.query.trim() + "”" : "", run: function() { view.search() } },
+        { label: I18n.t("order.title"), value: I18n.t(Store.orders[Store.order].label), keepOpen: true, run: orderMenu }
+      ].concat(stores.length < 2 ? [] : stores.map(function(id) {
         return { label: Store.storeNames[id], value: String(all.filter(function(game) { return game.source === id }).length),
           on: shown.indexOf(id) >= 0, keepOpen: true, run: function() { Store.toggleShown(id, all) } }
+      })).concat(hiddenCount === 0 ? [] : [
+        { label: I18n.t("filter.hidden"), value: String(hiddenCount), on: Store.showHidden, keepOpen: true,
+          run: function() { Store.showHidden = !Store.showHidden } }
+      ])
+    })
+  }
+
+  function orderMenu() {
+    var ids = Object.keys(Store.orders)
+    menu.open(() => I18n.t("order.title"), function() {
+      return ids.map(function(id) {
+        return { label: I18n.t(Store.orders[id].label), value: id === Store.order ? "✓" : "", run: function() { Store.setOrder(id) } }
       })
     })
+    menu.index = ids.indexOf(Store.order)
   }
 
   function mainMenu() {
@@ -240,7 +272,7 @@ FocusScope {
     opacity: root.presence(1)
     visible: opacity > 0 && !root.empty
     sourceComponent: LibraryView {
-      all: Store.games
+      all: Store.shownGames
       onFilterRequested: root.filterMenu()
       onPlayRequested: game => Store.play(game)
       onOptionsRequested: game => root.gameMenu(game)
@@ -255,7 +287,7 @@ FocusScope {
     opacity: root.presence(2)
     visible: opacity > 0 && !root.empty
     sourceComponent: LibraryView {
-      all: Store.everything
+      all: Store.shownEverything
       onFilterRequested: root.filterMenu()
       countKey: "library.total"
       onPlayRequested: game => Store.play(game)

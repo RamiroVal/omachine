@@ -10,7 +10,7 @@ Item {
   property int index: 0
   property real shift: 0
   readonly property var shown: Store.recentGames.slice(0, 12)
-  readonly property int hiddenGames: Store.games.length - shown.length
+  readonly property int hiddenGames: Store.recentGames.length - shown.length
   readonly property int last: shown.length - (hiddenGames > 0 ? 0 : 1)
   readonly property int position: Math.min(index, last)
   readonly property bool onAll: hiddenGames > 0 && position === last
@@ -155,7 +155,7 @@ Item {
         Label {
           size: 15
           text: root.game ? [Store.playtimeText(root.game), Store.lastPlayedText(root.game), Store.sizeText(root.game)]
-            .filter(function(part) { return part !== "" }).map(function(part) { return "·  " + part }).join("  ") : I18n.tn("library.count", Store.games.length)
+            .filter(function(part) { return part !== "" }).map(function(part) { return "·  " + part }).join("  ") : I18n.tn("library.count", Store.recentGames.length)
         }
       }
     }

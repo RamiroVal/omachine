@@ -56,6 +56,15 @@ Item {
       }
     }
     Rectangle {
+      anchors { left: parent.left; top: parent.top; margins: Theme.px(8) }
+      visible: Store.isHidden(root.game)
+      width: Theme.px(28)
+      height: width
+      radius: Theme.rounding
+      color: Theme.bar
+      Label { anchors.centerIn: parent; text: Icons.named("hidden"); size: 17; color: Theme.strong }
+    }
+    Rectangle {
       anchors { right: parent.right; top: parent.top; margins: Theme.px(8) }
       visible: !root.game.installed
       width: Theme.px(28)

@@ -39,7 +39,7 @@ out of scope for now.
 |---|---|
 | `shell/shell.qml` | Window, gamepad socket, IPC, Hyprland events |
 | `shell/Launcher.qml` | Input routing, menus, sections |
-| `shell/HomeView.qml`, `LibraryView.qml` | The sections. Installed and Library share the second |
+| `shell/HomeView.qml`, `LibraryView.qml`, `SearchPane.qml` | The sections, and the letters to search. Installed and Library share the second |
 | `shell/tools.qml`, `Tools.qml`, `Controls.qml` | Tools panel, a separate process |
 | `shell/osd.qml`, `Osd.qml` | Volume and brightness indicator, a separate process |
 | `shell/Store.qml` | Games, settings, launching. Singleton |
