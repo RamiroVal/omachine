@@ -5,6 +5,7 @@ Rectangle {
 
   property var game: null
   property bool titled: false
+  property real footer: 0
 
   color: Theme.raised
   clip: true
@@ -19,7 +20,7 @@ Rectangle {
     opacity: root.titled ? 1 : 0.35
   }
   Label {
-    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.px(8) }
+    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.px(8); bottomMargin: Theme.px(8) + root.footer }
     visible: root.titled
     text: root.game ? root.game.title : ""
     size: 12

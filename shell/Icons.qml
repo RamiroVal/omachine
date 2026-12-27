@@ -8,7 +8,8 @@ QtObject {
     "microphone": "\u{F036C}", "microphone-muted": "\u{F036D}", "microphone-off": "\u{F036D}",
     "brightness": "\u{F0379}", "keyboard": "\u{F030C}", "touchpad": "\u{F07F8}", "output": "\u{F02CB}",
     "media": "\u{F075A}", "media-source": "\u{F075A}", "media-play": "\u{F040A}", "media-pause": "\u{F03E4}",
-    "media-next": "\u{F04AD}", "media-previous": "\u{F04AE}"
+    "media-next": "\u{F04AD}", "media-previous": "\u{F04AE}",
+    "download": "\u{F01DA}"
   })
   function named(name) { return byName[name] || name }
   function volume(percent, muted) {

@@ -8,6 +8,8 @@ Rectangle {
   property bool primary: false
   signal clicked()
 
+  opacity: enabled ? 1 : 0.45
+
   implicitWidth: row.implicitWidth + Theme.px(40)
   implicitHeight: Theme.px(48)
   radius: Theme.rounding

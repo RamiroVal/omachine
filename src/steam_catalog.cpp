@@ -7,6 +7,8 @@
 #include <QStringList>
 #include <QtEndian>
 
+#include <algorithm>
+
 // Both files are described in https://github.com/ValveResourceFormat/SteamAppInfo
 
 using namespace Qt::StringLiterals;
@@ -121,9 +123,9 @@ bool readNode(Reader &reader, VdfNode &node, const Strings *strings, int depth =
     return false;
 }
 
-class Titles {
+class Games {
 public:
-    explicit Titles(const QSet<quint32> &wanted) : m_wanted(wanted) {}
+    explicit Games(const QSet<quint32> &wanted) : m_wanted(wanted) {}
 
     void readSingle(const QByteArray &file)
     {
@@ -173,7 +175,7 @@ public:
         }
     }
 
-    QHash<quint32, QString> found;
+    QHash<quint32, SteamGame> found;
 
 private:
     void add(quint32 id, QByteArrayView entry, quint64 headerSize, const Strings *strings)
@@ -186,9 +188,31 @@ private:
         if (!readNode(reader, root, strings))
             return;
         const VdfNode common = root.at({u"appinfo"_s, u"common"_s});
-        const QString title = common.value(u"name"_s);
-        if (common.value(u"type"_s).compare("game"_L1, Qt::CaseInsensitive) == 0 && !title.isEmpty())
-            found.insert(id, title);
+        SteamGame game;
+        game.title = common.value(u"name"_s);
+        if (common.value(u"type"_s).compare("game"_L1, Qt::CaseInsensitive) != 0 || game.title.isEmpty())
+            return;
+        measure(game, root.at({u"appinfo"_s, u"depots"_s}),
+                common.value(u"oslist"_s).contains("linux"_L1) ? u"linux"_s : u"windows"_s);
+        found.insert(id, game);
+    }
+
+    static void measure(SteamGame &game, const VdfNode &depots, const QString &system)
+    {
+        for (const VdfNode &depot : depots.children) {
+            const VdfNode config = depot.at({u"config"_s});
+            const auto allows = [&config](const QString &key, const QString &wanted) {
+                const QString value = config.value(key);
+                return value.isEmpty() || value.split(u',').contains(wanted);
+            };
+            const bool extra = !depot.value(u"dlcappid"_s).isEmpty() || !depot.value(u"depotfromapp"_s).isEmpty()
+                || !config.value(u"optionaldlc"_s).isEmpty() || config.value(u"lowviolence"_s) == "1"_L1;
+            if (extra || !allows(u"oslist"_s, system) || !allows(u"language"_s, u"english"_s) || !allows(u"osarch"_s, u"64"_s))
+                continue;
+            const VdfNode manifest = depot.at({u"manifests"_s, u"public"_s});
+            game.size += std::max(0LL, manifest.value(u"size"_s).toLongLong());
+            game.download += std::max(0LL, manifest.value(u"download"_s).toLongLong());
+        }
     }
 
     const QSet<quint32> &m_wanted;
@@ -223,13 +247,13 @@ QSet<quint32> steamPackageApps(const QString &steam)
     return apps;
 }
 
-QHash<quint32, QString> steamGameTitles(const QString &steam, const QSet<quint32> &wanted)
+QHash<quint32, SteamGame> steamGames(const QString &steam, const QSet<quint32> &wanted)
 {
-    Titles titles(wanted);
-    titles.readSingle(readFile(steam + u"/appcache/appinfo.vdf"_s));
+    Games games(wanted);
+    games.readSingle(readFile(steam + u"/appcache/appinfo.vdf"_s));
     // Since November 2026 the cache is split; the new files win over an old one left behind.
     const QDir shards(steam + u"/appcache/appinfo"_s);
     for (const QString &name : shards.entryList({u"appinfo_*.vdf"_s}, QDir::Files))
-        titles.readShard(readFile(shards.filePath(name)));
-    return titles.found;
+        games.readShard(readFile(shards.filePath(name)));
+    return games.found;
 }

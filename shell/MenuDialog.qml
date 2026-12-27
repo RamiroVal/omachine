@@ -59,7 +59,7 @@ Item {
       x: list.x
       y: list.y + (target ? target.y : 0)
       width: list.width
-      height: Theme.px(48)
+      height: target ? target.height : 0
       radius: Theme.rounding
       color: Theme.accent
       Behavior on y { enabled: root.visible; NumberAnimation { duration: Theme.duration(160); easing.type: Easing.OutCubic } }
@@ -84,20 +84,61 @@ Item {
           required property int index
           readonly property var entry: root.shownEntries[index] || ({})
           readonly property bool current: root.index === index
+          readonly property var meter: entry.meter || null
+          readonly property color ink: current ? Theme.accentText : Theme.accent
           width: list.width
-          height: Theme.px(48)
+          height: Theme.px(meter ? 100 : 48)
+          Item { id: line; width: parent.width; height: Theme.px(48) }
+          Rectangle {
+            id: track
+            visible: row.meter !== null
+            anchors { left: parent.left; right: parent.right; top: line.bottom; leftMargin: Theme.px(16); rightMargin: Theme.px(16) }
+            height: Theme.px(10)
+            radius: Theme.rounding > 0 ? height / 2 : 0
+            color: Qt.alpha(row.current ? Theme.accentText : Theme.text, 0.2)
+            clip: true
+            Rectangle {
+              readonly property real end: row.meter ? Math.min(1, row.meter.used + row.meter.added) : 0
+              width: parent.width * end
+              height: parent.height
+              radius: parent.radius
+              color: row.meter && row.meter.full && !row.current ? Theme.alert : Qt.alpha(row.ink, 0.5)
+            }
+            Rectangle {
+              width: row.meter ? parent.width * Math.min(1, row.meter.used) : 0
+              height: parent.height
+              radius: parent.radius
+              color: row.ink
+            }
+          }
           Label {
-            anchors { left: parent.left; leftMargin: Theme.px(16); verticalCenter: parent.verticalCenter }
+            visible: row.meter !== null
+            anchors { left: track.left; right: track.right; top: track.bottom; topMargin: Theme.px(6) }
+            text: row.entry.note || ""
+            size: 14
+            elide: Text.ElideRight
+            color: row.current ? Theme.accentText : row.meter && row.meter.full ? Theme.alert : Theme.text
+          }
+          Label {
+            anchors { left: parent.left; leftMargin: Theme.px(16); verticalCenter: line.verticalCenter }
             text: row.entry.label || ""
             font.bold: row.current
             color: row.current ? Theme.accentText : Theme.strong
             Behavior on color { ColorAnimation { duration: Theme.duration(160) } }
           }
           Label {
-            anchors { right: parent.right; rightMargin: Theme.px(16); verticalCenter: parent.verticalCenter }
+            anchors { right: toggle.visible ? toggle.left : parent.right; rightMargin: Theme.px(16); verticalCenter: line.verticalCenter }
             text: row.entry.value || ""
             color: row.current ? Theme.accentText : Theme.text
             Behavior on color { ColorAnimation { duration: Theme.duration(160) } }
+          }
+          Switch {
+            id: toggle
+            anchors { right: parent.right; rightMargin: Theme.px(16); verticalCenter: line.verticalCenter }
+            visible: row.entry.on !== undefined
+            on: row.entry.on === true
+            ink: row.current ? Theme.accentText : Theme.accent
+            offInk: row.current ? Theme.accentText : Theme.text
           }
           MouseArea {
             anchors.fill: parent

@@ -5,10 +5,25 @@ FocusScope {
   id: root
 
   property int section: 0
+  property int before: 0
+  property int lastSection: 0
+  readonly property var sections: [I18n.t("section.home"), I18n.t("section.installed")]
+    .concat(Store.hasAvailable ? [I18n.t("section.library")] : [])
+  onSectionsChanged: if (section >= sections.length) section = sections.length - 1
   onSectionChanged: {
-    if (settled) Sounds.play("section")
-    if (section === 1) libraryLoader.active = true
+    before = lastSection
+    lastSection = section
+    if (settled) { Sounds.play("section"); slide.restart() }
+    if (section === 1) installedLoader.active = true
+    if (section === 2) libraryLoader.active = true
     Store.section = section
+  }
+  property real arrival: 1
+  NumberAnimation { id: slide; target: root; property: "arrival"; from: 0; to: 1; duration: Theme.duration(280); easing.type: Easing.OutCubic }
+  function presence(index) { return index === section ? arrival : index === before ? 1 - arrival : 0 }
+  function offset(index) {
+    var side = section > before ? 1 : -1
+    return Theme.px(140) * side * (index === section ? 1 - arrival : -arrival)
   }
   property bool settled: false
   function settle() {
@@ -21,8 +36,8 @@ FocusScope {
   }
   Component.onCompleted: settle()
   Connections { target: Store; function onReadyChanged() { root.settle() } }
-  readonly property var view: section === 0 ? home : library
-  readonly property bool empty: Store.ready && Store.games.length === 0
+  readonly property var view: section === 0 ? home : section === 1 ? installedLoader.item || home : libraryLoader.item || home
+  readonly property bool empty: Store.ready && (section === 2 ? Store.everything : Store.games).length === 0
 
   focus: true
   onWidthChanged: rescale()
@@ -54,18 +69,19 @@ FocusScope {
     if (action === "tools") { menu.opened = false; openTools(); return }
     if (menu.opened) { menu.input(action); return }
     if (action === "menu") mainMenu()
-    else if (action === "prevTab" || action === "nextTab") section = 1 - section
-    else if (action === "back") { if (section === 1) section = 0; else Store.leave() }
+    else if (action === "prevTab" || action === "nextTab") section = (section + (action === "nextTab" ? 1 : sections.length - 1)) % sections.length
+    else if (action === "back") { if (section > 0) section = 0; else Store.leave() }
     else if (empty) return
     else if (action === "accept") { if (view.game) Store.play(view.game); else section = 1 }
     else if (action === "options") { if (view.game) gameMenu(view.game) }
+    else if (action === "discard") { if (section > 0 && Store.severalStores) filterMenu() }
     else view.input(action)
   }
 
   readonly property var keys: ({
     [Qt.Key_Left]: "left", [Qt.Key_Right]: "right", [Qt.Key_Up]: "up", [Qt.Key_Down]: "down",
     [Qt.Key_Return]: "accept", [Qt.Key_Enter]: "accept", [Qt.Key_Space]: "accept",
-    [Qt.Key_Escape]: "back", [Qt.Key_Backspace]: "back", [Qt.Key_X]: "options", [Qt.Key_M]: "menu",
+    [Qt.Key_Escape]: "back", [Qt.Key_Backspace]: "back", [Qt.Key_X]: "options", [Qt.Key_F]: "discard", [Qt.Key_M]: "menu",
     [Qt.Key_Tab]: "nextTab", [Qt.Key_Backtab]: "prevTab",
     [Qt.Key_PageUp]: "prevLetter", [Qt.Key_PageDown]: "nextLetter"
   })
@@ -78,9 +94,11 @@ FocusScope {
 
   function gameMenu(game) {
     menu.open(game.title, function() {
-      var entries = [{ label: I18n.t("game.play"), run: function() { Store.play(game) } }]
+      var entries = game.installed ? [{ label: I18n.t("game.play"), run: function() { Store.play(game) } }] : []
+      if (!game.installed && Store.folders.length > 1) entries.push({ label: I18n.t("game.installOn"),
+        value: Store.folderName(Store.folder), keepOpen: true, run: function() { storageMenu(game) } })
       if (game.source === "steam") {
-        entries.push({ label: I18n.t("game.properties"),
+        if (game.installed) entries.push({ label: I18n.t("game.properties"),
           run: function() { Store.openInSteam("steam://gameproperties/" + game.appId) } })
         entries.push({ label: I18n.t("game.viewInSteam"),
           run: function() { Store.openInSteam("steam://nav/games/details/" + game.appId) } })
@@ -91,17 +109,46 @@ FocusScope {
     })
   }
 
+  // With a game, each disk also shows how it would be left.
+  function storageMenu(game) {
+    menu.open(() => I18n.t(game ? "game.installOn" : "menu.storage"), function() {
+      return Store.folders.map(function(folder) {
+        var size = game ? game.sizeGb : 0, left = folder.freeGb - size
+        var note = !size ? I18n.t("disk.used", Store.gigabytes(folder.usedGb) || "0 GB", Store.gigabytes(folder.totalGb))
+          : left > 0 ? I18n.t("disk.left", Store.gigabytes(left)) : I18n.t("disk.missing", Store.gigabytes(-left) || "1 MB")
+        return { label: Store.folderName(folder) + (folder === Store.folder && Store.folders.length > 1 ? "  ✓" : ""),
+          value: I18n.t("disk.free", Store.gigabytes(folder.freeGb) || "0 GB"), note: note,
+          meter: { used: Store.usedShare(folder), added: size / ((folder.usedGb + folder.freeGb) || 1), full: size > 0 ? left <= 0 : folder.freeGb < 10 },
+          keepOpen: !game, run: function() { Store.chooseFolder(folder.path) } }
+      })
+    })
+    menu.index = Math.max(0, Store.folders.indexOf(Store.folder))
+  }
+
+  function filterMenu() {
+    menu.open(() => I18n.t("filter.title"), function() {
+      var all = section === 1 ? Store.games : Store.everything, shown = Store.shownStores(all)
+      return Store.storesOf(all).map(function(id) {
+        return { label: Store.storeNames[id], value: String(all.filter(function(game) { return game.source === id }).length),
+          on: shown.indexOf(id) >= 0, keepOpen: true, run: function() { Store.toggleShown(id, all) } }
+      })
+    })
+  }
+
   function mainMenu() {
     I18n.findAvailable()
     menu.open(() => I18n.t("menu.title"), function() {
       return [
         { label: I18n.t("menu.tools"), value: "Super + S", run: openTools },
         { label: I18n.t("menu.stores"), value: "›", keepOpen: true, run: storesMenu },
+      ].concat(Store.folder ? [
+        { label: I18n.t("menu.storage"), value: "›", keepOpen: true, run: function() { storageMenu(null) } }
+      ] : []).concat([
         { label: I18n.t("menu.language"), value: I18n.chosenName, keepOpen: true, run: languageMenu },
-        { label: I18n.t("menu.closeStores"), value: Store.closeStores ? I18n.t("common.yes") : I18n.t("common.no"), keepOpen: true,
+        { label: I18n.t("menu.closeStores"), on: Store.closeStores, keepOpen: true,
           run: Store.toggleCloseStores },
-        { label: I18n.t("menu.sounds"), value: Store.sounds ? I18n.t("common.yes") : I18n.t("common.no"), keepOpen: true, run: Store.toggleSounds },
-        { label: I18n.t("menu.art"), value: Store.downloadArt ? I18n.t("common.yes") : I18n.t("common.no"), keepOpen: true, run: Store.toggleArt },
+        { label: I18n.t("menu.sounds"), on: Store.sounds, keepOpen: true, run: Store.toggleSounds },
+        { label: I18n.t("menu.art"), on: Store.downloadArt, keepOpen: true, run: Store.toggleArt },
         { label: I18n.t("menu.lock"), run: Store.lock },
         { label: I18n.t("menu.suspend"), run: function() { Quickshell.execDetached(["systemctl", "suspend"]) } },
         { label: I18n.t("menu.restart"), keepOpen: true,
@@ -109,7 +156,7 @@ FocusScope {
         { label: I18n.t("menu.shutdown"), keepOpen: true,
           run: function() { confirm("menu.shutdownQuestion", "menu.shutdown", ["omarchy-system", "shutdown"]) } },
         { label: I18n.t("menu.desktop"), run: function() { Store.leave() } }
-      ]
+      ])
     })
   }
 
@@ -144,7 +191,7 @@ FocusScope {
   function storesMenu() {
     menu.open(() => I18n.t("menu.stores"), function() {
       return Object.keys(Store.storeNames).map(function(id) {
-        return { label: Store.storeNames[id], value: Store.sources[id] ? I18n.t("store.on") : I18n.t("store.off"),
+        return { label: Store.storeNames[id], on: Store.sources[id],
           keepOpen: true, run: function() { Store.toggleSource(id) } }
       })
     })
@@ -170,33 +217,47 @@ FocusScope {
 
   Rectangle { anchors.fill: parent; color: Theme.background }
 
-  property real progress: section
-  Behavior on progress { enabled: root.settled; NumberAnimation { duration: Theme.duration(280); easing.type: Easing.OutCubic } }
-
   HomeView {
     id: home
     width: parent.width
     height: parent.height
-    shift: -root.progress * Theme.px(140)
-    opacity: 1 - root.progress
+    shift: root.offset(0)
+    opacity: root.presence(0)
     visible: opacity > 0 && !root.empty
     onAllRequested: root.section = 1
     onPlayRequested: game => Store.play(game)
     onOptionsRequested: game => root.gameMenu(game)
   }
 
-  readonly property var library: libraryLoader.item || home
-  Timer { interval: 500; running: Store.ready; onTriggered: libraryLoader.active = true }
+  Timer { interval: 500; running: Store.ready; onTriggered: installedLoader.active = true }
+  Loader {
+    id: installedLoader
+    width: parent.width
+    height: parent.height
+    active: false
+    asynchronous: root.section === 0
+    x: root.offset(1)
+    opacity: root.presence(1)
+    visible: opacity > 0 && !root.empty
+    sourceComponent: LibraryView {
+      all: Store.games
+      onFilterRequested: root.filterMenu()
+      onPlayRequested: game => Store.play(game)
+      onOptionsRequested: game => root.gameMenu(game)
+    }
+  }
   Loader {
     id: libraryLoader
     width: parent.width
     height: parent.height
     active: false
-    asynchronous: root.section === 0
-    x: (1 - root.progress) * Theme.px(140)
-    opacity: root.progress
+    x: root.offset(2)
+    opacity: root.presence(2)
     visible: opacity > 0 && !root.empty
     sourceComponent: LibraryView {
+      all: Store.everything
+      onFilterRequested: root.filterMenu()
+      countKey: "library.total"
       onPlayRequested: game => Store.play(game)
       onOptionsRequested: game => root.gameMenu(game)
     }
@@ -217,13 +278,15 @@ FocusScope {
   Header {
     width: parent.width
     current: root.section
-    backgroundOpacity: 0.72 + 0.28 * root.progress
+    sections: root.sections
+    backgroundOpacity: 1 - 0.28 * root.presence(0)
+    onStorageRequested: root.storageMenu(null)
     onPicked: index => root.section = index
   }
   Hints {
     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
     hints: menu.opened ? [[["A"], I18n.t("common.choose")], [["B"], I18n.t("common.close")]]
-      : root.empty ? [[["Menu"], I18n.t("menu.title")], [["B"], I18n.t("common.exit")]]
+      : root.empty ? [[["LB", "RB"], I18n.t("hint.section")], [["Menu"], I18n.t("menu.title")], [["B"], I18n.t(root.section > 0 ? "common.back" : "common.exit")]]
       : root.view.hints
   }
   MenuDialog { id: menu; anchors.fill: parent; anchors.bottomMargin: Theme.px(40) }

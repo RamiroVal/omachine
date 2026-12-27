@@ -5,8 +5,10 @@ Item {
   id: root
 
   property int current: 0
+  property var sections: []
   property real backgroundOpacity: 1
   signal picked(int index)
+  signal storageRequested()
 
   height: Theme.px(40)
 
@@ -36,7 +38,7 @@ Item {
     spacing: Theme.px(8)
     Repeater {
       id: tabItems
-      model: [I18n.t("section.home"), I18n.t("section.library")]
+      model: root.sections
       Item {
         id: tab
         required property int index
@@ -92,6 +94,54 @@ Item {
         Column {
           Label { text: reading.modelData.name; size: 9; font.bold: true; color: Theme.text }
           Label { text: reading.modelData.value; size: 13; font.bold: true; color: reading.modelData.alert ? Theme.alert : Theme.strong }
+        }
+      }
+    }
+    Grid {
+      anchors.verticalCenter: parent.verticalCenter
+      visible: Machine.disks.length > 0
+      flow: Grid.TopToBottom
+      rows: Math.max(1, Math.min(3, Machine.disks.length))
+      columnSpacing: Theme.px(16)
+      rowSpacing: Theme.px(Machine.disks.length > 2 ? 0 : 4)
+      TapHandler { onTapped: root.storageRequested() }
+      HoverHandler { cursorShape: Qt.PointingHandCursor }
+      Repeater {
+        model: Machine.disks
+        Row {
+          id: disk
+          required property var modelData
+          readonly property color ink: modelData.alert ? Theme.alert : Theme.accent
+          spacing: Theme.px(6)
+          Label {
+            width: Theme.px(52)
+            text: disk.modelData.name
+            size: 9
+            font.bold: true
+            elide: Text.ElideRight
+            color: Theme.text
+          }
+          Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Theme.px(56)
+            height: Theme.px(6)
+            radius: Theme.rounding > 0 ? height / 2 : 0
+            color: Qt.alpha(Theme.text, 0.25)
+            Rectangle {
+              width: Math.max(Theme.px(2), parent.width * disk.modelData.used)
+              height: parent.height
+              radius: parent.radius
+              color: disk.ink
+            }
+          }
+          Label {
+            width: Theme.px(24)
+            horizontalAlignment: Text.AlignRight
+            text: Math.round(disk.modelData.used * 100) + "%"
+            size: 9
+            font.bold: true
+            color: disk.modelData.alert ? Theme.alert : Theme.strong
+          }
         }
       }
     }

@@ -134,7 +134,7 @@ Item {
       }
       Label {
         width: parent.width
-        text: root.game ? root.game.title : I18n.t("section.library")
+        text: root.game ? root.game.title : I18n.t("section.installed")
         size: 38
         font.bold: true
         wrapMode: Text.Wrap

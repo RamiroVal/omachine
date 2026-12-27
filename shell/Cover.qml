@@ -22,6 +22,7 @@ Item {
       visible: art.status !== Image.Ready
       game: root.game
       titled: true
+      footer: Store.severalStores ? Theme.px(18) : 0
     }
     Image {
       id: art
@@ -31,6 +32,37 @@ Item {
       source: root.game.cover ? "file://" + root.game.cover : ""
       sourceSize.width: Math.round(root.width * root.growth)
       mipmap: true
+    }
+    Rectangle {
+      anchors.fill: parent
+      visible: !root.game.installed && opacity > 0
+      opacity: root.selected ? 0 : 0.5
+      Behavior on opacity { NumberAnimation { duration: Theme.duration(200); easing.type: Easing.OutCubic } }
+      color: Theme.background
+    }
+    Rectangle {
+      anchors { left: parent.left; bottom: parent.bottom }
+      visible: Store.severalStores
+      width: store.implicitWidth + Theme.px(10)
+      height: Theme.px(18)
+      color: Theme.bar
+      Label {
+        id: store
+        anchors.centerIn: parent
+        text: Store.storeNames[root.game.source].toUpperCase()
+        size: 10
+        font.bold: true
+        color: Theme.strong
+      }
+    }
+    Rectangle {
+      anchors { right: parent.right; top: parent.top; margins: Theme.px(8) }
+      visible: !root.game.installed
+      width: Theme.px(28)
+      height: width
+      radius: Theme.rounding
+      color: Theme.bar
+      Label { anchors.centerIn: parent; text: Icons.named("download"); size: 17; color: Theme.accent }
     }
   }
   Rectangle {

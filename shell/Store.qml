@@ -14,13 +14,55 @@ Singleton {
   property bool ready: false
   property bool introducing: false
   property var games: []
+  property var available: []
+  property bool availableKnown: false
+  property var folders: []
+  property string chosenFolder: ""
+  readonly property var folder: folders.find(function(folder) { return folder.path === chosenFolder }) || folders[0] || null
+  // Several folders can share a disk, and its space.
+  readonly property var disks: folders.filter(function(folder, index) {
+    return folders.findIndex(function(other) { return other.device === folder.device }) === index
+  })
+  // What is free is what can be used: some systems keep a part of the disk for themselves.
+  function usedShare(folder) { return folder.usedGb / ((folder.usedGb + folder.freeGb) || 1) }
+  function folderName(folder) { return folder.name || I18n.t("disk.main") }
+  function chooseFolder(path) { chosenFolder = path; save() }
+  function fits(game) { return folder === null || folder.freeGb > game.sizeGb }
+
+  property var hidden: ({})
+  function storesOf(list) {
+    return Object.keys(storeNames).filter(function(id) { return list.some(function(game) { return game.source === id }) })
+  }
+  // A section where every store is hidden shows them all, rather than nothing.
+  function shownStores(list) {
+    var present = storesOf(list)
+    var shown = present.filter(function(id) { return !hidden[id] })
+    return shown.length > 0 ? shown : present
+  }
+  function filtered(list) {
+    var shown = shownStores(list)
+    return list.filter(function(game) { return shown.indexOf(game.source) >= 0 })
+  }
+  function toggleShown(id, list) {
+    var next = Object.assign({}, hidden), shown = shownStores(list)
+    storesOf(list).forEach(function(store) { next[store] = shown.indexOf(store) < 0 })
+    if (shown.length === 1 && shown[0] === id) return
+    next[id] = !next[id]
+    hidden = next
+  }
+  readonly property bool hasAvailable: sources.steam && (available.length > 0 || !availableKnown)
+  readonly property var everything: {
+    if (!hasAvailable) return games
+    var installed = new Set(games.map(function(game) { return game.id }))
+    return inOrder(games.concat(available.filter(function(game) { return !installed.has(game.id) })))
+  }
   property var sources: ({ steam: true, epic: true, gog: true, amazon: true, sideload: true })
   property bool closeStores: true
   property bool downloadArt: true
   property bool sounds: true
   property var recents: ({})
 
-  readonly property var returned: (Quickshell.env("OMACHINE_RETURN") || "").match(/^([01]):(.+)$/)
+  readonly property var returned: (Quickshell.env("OMACHINE_RETURN") || "").match(/^([012]):(.+)$/)
   property int section: returned ? Number(returned[1]) : 0
   function returnIndex(list) {
     return returned ? Math.max(0, list.findIndex(function(game) { return game.id === returned[2] })) : 0
@@ -42,24 +84,37 @@ Singleton {
     return first >= "A" && first <= "Z" ? first : "#"
   }
 
-  function accept(text) {
+  function inOrder(list) {
+    return list.sort(function(a, b) {
+      return a.letter.localeCompare(b.letter) || a.sortTitle.localeCompare(b.sortTitle)
+    })
+  }
+
+  function read(text, installed) {
     var found
-    try { found = JSON.parse(text).games } catch (error) { found = null }
+    try {
+      var result = JSON.parse(text)
+      found = result.games
+      if (result.folders) folders = result.folders
+    } catch (error) { found = null }
     if (!Array.isArray(found)) {
       console.warn("omachine: the scanner returned no library")
       found = []
     }
     for (var i = 0; i < found.length; i++) {
       var game = found[i]
+      game.installed = installed
       game.sortTitle = sortTitle(game.title)
       game.letter = letterOf(game.sortTitle)
       game.lastPlayed = Math.max(game.lastPlayed, recents[game.id] || 0)
     }
-    found.sort(function(a, b) {
-      return a.letter.localeCompare(b.letter) || a.sortTitle.localeCompare(b.sortTitle)
-    })
-    games = found
+    return inOrder(found)
+  }
+
+  function accept(text) {
+    games = read(text, true)
     ready = true
+    if (sources.steam && !availableScanner.running) availableScanner.running = true
     if (downloadArt && !artSearched) {
       artSearched = true
       artFinder.running = true
@@ -88,6 +143,16 @@ Singleton {
     }
   }
 
+  Process {
+    id: availableScanner
+    command: [Quickshell.shellPath("bin/omachine-library"), "--available"]
+    stdout: StdioCollector { id: availableOutput }
+    onExited: {
+      root.available = root.read(availableOutput.text, false)
+      root.availableKnown = true
+    }
+  }
+
   property bool artSearched: false
   Process {
     id: artFinder
@@ -105,7 +170,7 @@ Singleton {
   }
 
   function save() {
-    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, language: I18n.chosen, recents: recents }, null, 2) + "\n")
+    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, folder: chosenFolder, language: I18n.chosen, recents: recents }, null, 2) + "\n")
   }
 
   function toggleSource(id) {
@@ -142,6 +207,7 @@ Singleton {
       downloadArt = stored.downloadArt !== false
       sounds = stored.sounds !== false
       recents = stored.recents || {}
+      chosenFolder = stored.folder || ""
       I18n.chosen = stored.language || ""
     } catch (error) {
     }
@@ -202,7 +268,7 @@ Singleton {
   }
 
   function play(game) {
-    if (launching) return
+    if (launching || !game.installed) return
     var next = Object.assign({}, recents)
     next[game.id] = Math.floor(Date.now() / 1000)
     recents = next
@@ -238,7 +304,13 @@ Singleton {
     return Math.floor(minutes / 60) + " h" + (minutes < 600 && rest ? " " + rest + " min" : "")
   }
 
+  function gigabytes(amount) {
+    if (!(amount > 0)) return ""
+    if (amount >= 1000) return (amount / 1024).toLocaleString(I18n.locale, "f", 1) + " TB"
+    return amount < 0.95 ? Math.ceil(amount * 1024) + " MB" : amount.toLocaleString(I18n.locale, "f", amount < 100 ? 1 : 0) + " GB"
+  }
+
   function sizeText(game) {
-    return game.sizeGb > 0 ? game.sizeGb.toLocaleString(I18n.locale, "f", 1) + " GB" : ""
+    return gigabytes(game.sizeGb)
   }
 }

@@ -16,6 +16,7 @@
 #include <QProcess>
 #include <QSet>
 #include <QStandardPaths>
+#include <QStorageInfo>
 
 #include <algorithm>
 #include <cmath>
@@ -54,9 +55,15 @@ QString firstOf(const QJsonObject &object, std::initializer_list<QLatin1StringVi
     return {};
 }
 
+double inGigabytes(double bytes)
+{
+    return std::round(bytes / (1024.0 * 1024 * 1024) * 100) / 100;
+}
+
 struct Game {
     QString source, appId, title, installPath, cover, hero, logo, prefix;
     double bytes = 0;
+    double download = 0;
     qint64 lastPlayed = 0;
     qint64 updated = 0;
     int playtimeMinutes = 0;
@@ -74,7 +81,8 @@ struct Game {
             {u"cover"_s, textOrNull(cover)},
             {u"hero"_s, textOrNull(hero)},
             {u"logo"_s, textOrNull(logo)},
-            {u"sizeGb"_s, std::round(bytes / (1024.0 * 1024 * 1024) * 100) / 100},
+            {u"sizeGb"_s, inGigabytes(bytes)},
+            {u"downloadGb"_s, inGigabytes(download)},
             {u"lastPlayed"_s, lastPlayed},
             {u"updated"_s, updated},
             {u"playtimeMinutes"_s, playtimeMinutes},
@@ -208,14 +216,16 @@ QList<Game> scanSteamAvailable(const LibraryPaths &paths)
         }
     }
 
-    const auto titles = steamGameTitles(steam, apps);
+    const auto found = steamGames(steam, apps);
     const auto activity = steamActivity(steam);
     QList<Game> games;
-    for (auto it = titles.cbegin(); it != titles.cend(); ++it) {
+    for (auto it = found.cbegin(); it != found.cend(); ++it) {
         Game game;
         game.source = u"steam"_s;
         game.appId = QString::number(it.key());
-        game.title = it.value();
+        game.title = it->title;
+        game.bytes = double(it->size);
+        game.download = double(it->download);
         const Played played = activity.value(game.appId);
         game.lastPlayed = played.last;
         game.playtimeMinutes = played.minutes;
@@ -223,6 +233,41 @@ QList<Game> scanSteamAvailable(const LibraryPaths &paths)
         games << game;
     }
     return games;
+}
+
+// "index" is the number that Steam's own commands use for the folder.
+QJsonArray steamFolders(const QString &steam)
+{
+    const VdfNode folders = parseVdf(readFile(steam + u"/steamapps/libraryfolders.vdf"_s)).at({u"libraryfolders"_s});
+    QMap<int, QJsonObject> found;
+    for (auto it = folders.children.cbegin(); it != folders.children.cend(); ++it) {
+        const QString path = it->value(u"path"_s);
+        bool numbered = false;
+        const int index = it.key().toInt(&numbered);
+        if (!numbered || !QFileInfo(path + u"/steamapps"_s).isDir())
+            continue;
+        const QStorageInfo disk(path);
+        QString name = it->value(u"label"_s);
+        const bool main = QFileInfo(path).canonicalFilePath() == QFileInfo(steam).canonicalFilePath();
+        if (name.isEmpty() && !main)
+            name = QFileInfo(disk.isRoot() ? path : disk.rootPath()).fileName();
+        found.insert(index, {{u"index"_s, index}, {u"path"_s, path}, {u"name"_s, name},
+                             {u"disk"_s, name}, {u"device"_s, QString::fromUtf8(disk.device())},
+                             {u"freeGb"_s, inGigabytes(double(disk.bytesAvailable()))},
+                             {u"usedGb"_s, inGigabytes(double(disk.bytesTotal() - disk.bytesFree()))},
+                             {u"totalGb"_s, inGigabytes(double(disk.bytesTotal()))}});
+    }
+    QStringList names;
+    for (const QJsonObject &folder : std::as_const(found))
+        names << folder.value("name"_L1).toString();
+    QJsonArray list;
+    for (QJsonObject folder : std::as_const(found)) {
+        const QString name = folder.value("name"_L1).toString();
+        if (!name.isEmpty() && names.count(name) > 1)
+            folder.insert("name"_L1, name + u" · "_s + QFileInfo(folder.value("path"_L1).toString()).fileName());
+        list << folder;
+    }
+    return list;
 }
 
 QString heroicTool(const LibraryPaths &paths, const QString &name)
@@ -623,5 +668,5 @@ QJsonObject scanLibrary(const LibraryPaths &paths, const QStringList &sources)
 QJsonObject scanAvailable(const LibraryPaths &paths)
 {
     QList<Game> games = scanSteamAvailable(paths);
-    return {{u"games"_s, toJson(paths, games)}};
+    return {{u"games"_s, toJson(paths, games)}, {u"folders"_s, steamFolders(paths.steam())}};
 }

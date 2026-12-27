@@ -36,9 +36,19 @@ struct Binary {
     QByteArray text(const QByteArray &name, const QByteArray &value) const { return '\1' + key(name) + value + '\0'; }
     QByteArray integer(const QByteArray &name, quint32 value) const { return '\2' + key(name) + number(value); }
     QByteArray object(const QByteArray &name, const QByteArray &content) const { return '\0' + key(name) + content + '\x08'; }
-    QByteArray app(quint32 id, const QByteArray &title, const QByteArray &type) const
+    QByteArray depot(const QByteArray &id, const QByteArray &size, const QByteArray &config, const QByteArray &other = {}) const
     {
-        return object("appinfo", integer("appid", id) + object("common", text("name", title) + text("type", type))) + '\x08';
+        return object(id, object("config", config) + other
+                              + object("manifests", object("public", text("size", size) + text("download", size + "0"))));
+    }
+    QByteArray app(quint32 id, const QByteArray &title, const QByteArray &type, const QByteArray &systems) const
+    {
+        const QByteArray depots = depot("1", "1073741824", {}) + depot("2", "2147483648", text("oslist", "windows"))
+            + depot("3", "4294967296", text("oslist", "linux") + text("osarch", "64")) + depot("4", "8589934592", text("osarch", "32"))
+            + depot("5", "17179869184", text("language", "french")) + depot("6", "34359738368", {}, text("dlcappid", "9"))
+            + depot("7", "68719476736", {}, text("depotfromapp", "9")) + depot("8", "-5", {}) + text("branches", "x");
+        return object("appinfo", integer("appid", id) + object("depots", depots)
+                          + object("common", text("name", title) + text("type", type) + text("oslist", systems))) + '\x08';
     }
 };
 
@@ -54,6 +64,7 @@ struct App {
     quint32 id;
     QByteArray title;
     QByteArray type = "game";
+    QByteArray systems = "windows";
 };
 
 QByteArray packages(const QList<QPair<quint32, QList<quint32>>> &list)
@@ -75,7 +86,7 @@ QByteArray singleFile(const QList<App> &apps, bool table)
     const Binary vdf{table ? &strings : nullptr};
     QByteArray entries;
     for (const App &app : apps) {
-        const QByteArray body = QByteArray(60, 'x') + vdf.app(app.id, app.title, app.type);
+        const QByteArray body = QByteArray(60, 'x') + vdf.app(app.id, app.title, app.type, app.systems);
         entries += number(app.id) + number(quint64(body.size())) + body;
     }
     entries += number(0);
@@ -91,7 +102,7 @@ QByteArray shard(const QList<App> &apps)
     const Binary vdf{&strings};
     QByteArray index, data;
     for (const App &app : apps) {
-        const QByteArray body = QByteArray(20, 'x') + vdf.app(app.id, app.title, app.type);
+        const QByteArray body = QByteArray(20, 'x') + vdf.app(app.id, app.title, app.type, app.systems);
         const QByteArray summary(62, 'x');
         index += number(app.id) + number(quint64(data.size())) + number(quint64(body.size()))
             + number(quint64(summary.size())) + summary;
@@ -257,6 +268,53 @@ private slots:
         QVERIFY(game["cover"_L1].toString().endsWith("12/library_600x900.jpg"_L1));
         QVERIFY(game["installPath"_L1].isNull());
         QCOMPARE(games({u"steam"_s}).size(), 1);
+    }
+
+    void steamMeasuresWhatThisSystemWouldInstall()
+    {
+        const QString cache = kSteam + u"/appcache/"_s;
+        write(cache + u"packageinfo.vdf"_s, packages({{7, {1, 2}}}));
+        write(cache + u"appinfo/appinfo_00.vdf"_s, shard({{1, "A Windows"}, {2, "B Native", "game", "windows,linux"}}));
+        const QJsonValue found = scanAvailable(m_paths).value("games"_L1);
+        QCOMPARE(found[0]["sizeGb"_L1].toDouble(), 3.0);
+        QCOMPARE(found[0]["downloadGb"_L1].toDouble(), 30.0);
+        QCOMPARE(found[1]["sizeGb"_L1].toDouble(), 5.0);
+    }
+
+    void steamListsTheFoldersToInstallOn()
+    {
+        const QString drive = m_home->filePath(u"drive"_s);
+        QVERIFY(QDir().mkpath(drive + u"/steamapps"_s));
+        QVERIFY(QDir().mkpath(m_home->filePath(kSteam + u"/steamapps"_s)));
+        write(kSteam + u"/steamapps/libraryfolders.vdf"_s,
+              "\"libraryfolders\" { \"0\" { \"path\" \"" + m_home->filePath(kSteam).toUtf8()
+                  + "\" } \"10\" { \"path\" \"" + drive.toUtf8() + "\" \"label\" \"Games\" }"
+                    " \"2\" { \"path\" \"/unplugged\" } \"x\" { \"path\" \"" + drive.toUtf8() + "\" } }");
+        const QJsonArray folders = scanAvailable(m_paths).value("folders"_L1).toArray();
+        QCOMPARE(folders.size(), 2);
+        QCOMPARE(folders[0]["index"_L1].toInt(), 0);
+        QCOMPARE(folders[0]["name"_L1].toString(), QString());
+        QVERIFY(folders[0]["freeGb"_L1].toDouble() > 0);
+        QVERIFY(folders[0]["totalGb"_L1].toDouble() >= folders[0]["freeGb"_L1].toDouble());
+        QVERIFY(folders[0]["totalGb"_L1].toDouble() >= folders[0]["usedGb"_L1].toDouble());
+        QCOMPARE(folders[0]["device"_L1], folders[1]["device"_L1]);
+        QCOMPARE(folders[1]["index"_L1].toInt(), 10);
+        QCOMPARE(folders[1]["name"_L1].toString(), u"Games"_s);
+    }
+
+    void steamTellsFoldersOfTheSameDiskApart()
+    {
+        QByteArray folders;
+        for (const auto &name : {u"One"_s, u"Two"_s}) {
+            QVERIFY(QDir().mkpath(m_home->filePath(name + u"/steamapps"_s)));
+            folders += "\"" + QByteArray::number(name.size() + (name == "Two"_L1)) + "\" { \"path\" \"" + m_home->filePath(name).toUtf8()
+                + "\" \"label\" \"Disk\" }";
+        }
+        write(kSteam + u"/steamapps/libraryfolders.vdf"_s, "\"libraryfolders\" { " + folders + " }");
+        const QJsonValue found = scanAvailable(m_paths).value("folders"_L1);
+        QCOMPARE(found[0]["name"_L1].toString(), u"Disk · One"_s);
+        QCOMPARE(found[1]["name"_L1].toString(), u"Disk · Two"_s);
+        QCOMPARE(found[1]["disk"_L1].toString(), u"Disk"_s);
     }
 
     void steamPrefersTheSplitCache()
