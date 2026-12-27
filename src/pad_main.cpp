@@ -1,4 +1,5 @@
 #include "pad_mapper.h"
+#include "session.h"
 
 #include <linux/input.h>
 
@@ -225,6 +226,11 @@ private:
     void perform(const PadMapper::Actions &actions)
     {
         for (const std::string &action : actions) {
+            if (!active() && action != "guide" && action != "tools")
+                continue;
+            // Pads are read directly, so the lock screen doesn't stop them.
+            if (!sessionUnlocked())
+                return;
             if (active()) {
                 for (const int client : m_clients)
                     send(client, "do " + (action == "guide" ? "close" : action) + "\n");

@@ -25,4 +25,4 @@ next) icon=media-next ;;
 previous) icon=media-previous ;;
 *) [[ $(property PlaybackStatus) == *Playing* ]] && icon=media-play || icon=media-pause ;;
 esac
-omarchy-osd -i "$icon" -m "$(property Metadata | jq -r '.data["xesam:title"].data // "Musica"')"
+omarchy-osd -i "$icon" -m "$(property Metadata | jq -r '.data["xesam:title"].data // "Musica" | .[:200]')"

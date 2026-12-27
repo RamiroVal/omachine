@@ -37,7 +37,7 @@ Rectangle {
     command: ["hyprctl", "repl", "return omalauncher.windows()"]
     stdout: StdioCollector {
       onStreamFinished: {
-        root.windows = text.split("\n").map(line => line.trim().split("\t")).filter(part => part.length >= 3)
+        root.windows = text.split("\n").map(line => line.trim().split("\t")).filter(part => part.length >= 3 && /^(0x)?[0-9a-f]+$/i.test(part[0]))
           .map(part => ({ address: part[0], place: part[1], name: part[2].toLowerCase(), app: part[3] || "" }))
         if (root.opening !== "" && root.windows.some(window => window.app === root.opening)) root.opening = ""
         if (root.surveyed) return

@@ -119,10 +119,10 @@ Turn it off under Menu > Close Steam and Heroic while playing.
 ## Console mode
 
 While OmaLauncher is on screen Omarchy's shell is off (bar, notifications, menu),
-and it stays off during the game. It returns when leaving to the desktop, if
-OmaLauncher fails, and to lock the screen or suspend. A transient systemd unit,
-`omalauncher-console`, watches over it. If it ever failed to return:
-`omarchy restart shell`.
+and it stays off during the game, when the screen doesn't lock by itself. It
+returns when leaving to the desktop, if OmaLauncher fails, and to lock the screen
+or suspend. A transient systemd unit, `omalauncher-console`, watches over it. If it
+ever failed to return: `omarchy restart shell`.
 
 Hyprland keeps running underneath with other key bindings (`hypr/console.lua`, in
 memory, without touching your configuration):

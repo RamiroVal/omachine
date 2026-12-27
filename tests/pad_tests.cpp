@@ -1,8 +1,13 @@
 #include "pad_mapper.h"
+#include "session.h"
 
+#include <QFile>
+#include <QTemporaryDir>
 #include <QTest>
 
 #include <linux/input.h>
+
+#include <csignal>
 
 using Actions = PadMapper::Actions;
 
@@ -120,6 +125,24 @@ private slots:
         feed(pad, {{EV_KEY, BTN_SELECT, 1}, {EV_KEY, BTN_START, 1}});
         pad.reset();
         QCOMPARE(feed(pad, {{EV_KEY, BTN_START, 0}, {EV_KEY, BTN_SELECT, 0}}), Actions());
+    }
+
+    void onlyAnUnlockedSessionCounts()
+    {
+        signal(SIGCHLD, SIG_IGN);
+        QTemporaryDir folder;
+        const QByteArray path = qgetenv("PATH");
+        qputenv("PATH", folder.path().toUtf8() + ":/usr/bin:/bin");
+        QFile command(folder.filePath("omarchy-hyprland-session-locked"));
+        for (const auto &[status, unlocked] : {std::pair{0, false}, {1, true}, {2, false}}) {
+            QVERIFY(command.open(QFile::WriteOnly));
+            command.write("#!/bin/sh\nexit " + QByteArray::number(status) + "\n");
+            command.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+            command.close();
+            QCOMPARE(sessionUnlocked(), unlocked);
+        }
+        qputenv("PATH", path);
+        signal(SIGCHLD, SIG_DFL);
     }
 };
 

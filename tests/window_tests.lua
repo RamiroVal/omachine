@@ -95,6 +95,9 @@ expect("back to its workspace", discord.workspace.name, 2)
 expect("minimized tool stays reachable", cliamp.workspace.name, TOOLS)
 check("outside console mode", true, { class = "norland", pid = 2 }, nil)
 
+desktop = { { address = "0xf", class = "a\tb\n'})evil()--\topen\tfoot\tfoot\r", pid = 4, focus_history_id = 0 } }
+expect("a class can't forge other windows", omalauncher.windows(), "0xf\telsewhere\ta b '})evil()-- open foot foot \t")
+
 desktop = { discord, cliamp }
 omalauncher.close({ "0xc" })
 expect("only the chosen window closes", #desktop == 1 and desktop[1].address, "0xd")
