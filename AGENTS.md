@@ -1,0 +1,182 @@
+# AGENTS.md
+
+Rules for agents and people contributing to OmaLauncher. README.md explains how
+to use it; this file explains how to change it.
+
+## What it is
+
+A full-screen, gamepad-first game launcher for Omarchy, like SteamOS's console
+mode. It is a Quickshell shell of its own: it replaces Omarchy's shell while in
+use and exits when a game starts, leaving its memory to the game.
+
+Scope: games that are already installed. Browsing, buying or installing games is
+out of scope for now.
+
+## Priorities, in order
+
+1. Never leave the user stuck: Omarchy's shell always comes back, if it was running.
+2. Never lose or change the user's files, configuration or games.
+3. Low memory and CPU use, above all while a game is running.
+4. Everything works with only a gamepad.
+5. It looks and feels like part of Omarchy.
+
+## Definitions
+
+- **Launcher**: the main window, `shell/shell.qml`.
+- **Console mode**: from opening the launcher until returning to the desktop,
+  games included. Omarchy's shell is off and `hypr/console.lua` is in effect.
+- **Tools**: the panel of apps and controls over the launcher or a game. Its
+  windows live in Hyprland's `special:scratchpad`.
+- **Minimized**: a tool's window moved to `special:omalauncher-tools`, still running.
+- **Action**: a named input (`accept`, `back`, `tools`...). Gamepad and keyboard
+  are both translated into actions; views only know actions.
+- **Catalog**: a language file in `shell/i18n/`.
+
+## Architecture
+
+| Path | Responsibility |
+|---|---|
+| `shell/shell.qml` | Window, gamepad socket, IPC, Hyprland events |
+| `shell/Launcher.qml` | Input routing, menus, sections |
+| `shell/HomeView.qml`, `LibraryView.qml` | The two sections |
+| `shell/tools.qml`, `Tools.qml`, `Controls.qml` | Tools panel, a separate process |
+| `shell/osd.qml`, `Osd.qml` | Volume and brightness indicator, a separate process |
+| `shell/Store.qml` | Games, settings, launching. Singleton |
+| `shell/Theme.qml`, `I18n.qml`, `Sounds.qml`, `Machine.qml`, `IdleLock.qml` | Theme, language, sounds, sensors, idle lock. Singletons |
+| `src/` | C++ helpers, built into `shell/bin/` |
+| `bin/` | Bash: opening, running games, swapping shells, Steam's window, tools |
+| `hypr/console.lua` | Key bindings and window placement in console mode |
+| `plugin/`, `manifest.json`, `install.sh` | Installation. The plugin only runs `install.sh` |
+| `tests/` | One test file per area, registered in `CMakeLists.txt` |
+
+How the pieces talk:
+
+- **Gamepad → interface**: `omalauncher-pad` writes lines to
+  `$XDG_RUNTIME_DIR/omalauncher-pad.sock`: `pad <name>`, `nopad`, `do <action>`.
+  A `+` before the action marks a repeat from holding a shoulder or trigger.
+- **Scripts → launcher**: Quickshell IPC, target `launcher`: `status`, `hide`,
+  `back`, `close`, `locked`, `lockFailed`, `input`.
+- **Library**: `omalauncher-library` prints the installed games as JSON and exits.
+- **Launching**: the launcher starts `omalauncher-run`, which outlives it, waits
+  for the game and opens the launcher again. The game travels in the environment
+  (`OMALAUNCHER_GAME`), never in the arguments, which other users can read.
+- **Console mode**: `omalauncher-console` runs as a transient systemd unit that
+  restores Omarchy's shell even if the launcher fails.
+- **Settings**: `~/.config/omalauncher/config.json`, written only by `Store.qml`.
+  `tools.json`, beside it, is the order of the tools, written only by `Tools.qml`.
+
+What may keep running:
+
+| Process | Lifetime |
+|---|---|
+| `omalauncher-pad` | Always. In a game it only listens for Xbox, View and Menu |
+| `omalauncher-run`, `omalauncher-console` | During the game and console mode |
+| `omalauncher-stats`, `omalauncher-sound` | While the interface that uses them is open |
+| `omalauncher-library`, `omalauncher-art` | Run once and exit |
+
+## Do
+
+- Read the code around a change first, and follow its style.
+- Keep changes small and about one thing.
+- Use Qt Quick for the interface, C++20 for helpers, Bash for short glue, and Lua
+  only inside Hyprland.
+- React to events (sockets, IPC, Hyprland events, file watches). Poll only when
+  there is no event, and stop when it isn't needed.
+- Take colors, sizes, corners and durations from `Theme`: `Theme.accent`,
+  `Theme.px(…)`, `Theme.rounding`, `Theme.duration(…)`.
+- Add every visible text to `en.json`, and show it with `I18n.t(…)` or
+  `I18n.tn(…)`. Scripts send a key, never a sentence. Other languages are optional:
+  whatever they lack is shown in English.
+- Give every feature a gamepad path and a keyboard one, and show it in the hints.
+- Ask for confirmation before closing apps, restarting or shutting down, with
+  "Cancel" selected.
+- Quote shell variables, and guard deletions: `rm -rf "${dir:?}"`.
+- Add or update a test for every behavior that can be tested, and README.md when
+  what the user sees changes.
+- Add a new helper to both `CMakeLists.txt` and `install.sh`.
+
+## Don't
+
+- Don't write to the user's Omarchy, Hyprland, Steam or Heroic configuration.
+  Hyprland changes are made in memory and undone on leaving.
+- Don't add Python, Electron, a web view or another runtime.
+- Don't add a dependency or a permanent process without discussing it first. Give
+  its cost in memory and what it replaces. QtMultimedia, for example, was measured
+  at about 98 MB more just to play short sounds.
+- Don't react to other gamepad buttons during a game, or grab the gamepad there.
+  The Xbox button in a game belongs to Steam.
+- Don't act on the gamepad while the session is locked. An unknown state counts as
+  locked.
+- Don't trust window titles and classes, media titles or store data: other programs
+  write them. Never build a command or Lua code from them unchecked.
+- Don't open the tools with Select alone: many games use it. It is Select + Start.
+- Don't close Steam or Heroic while they download or run another game.
+- Don't write fixed colors, pixel sizes or visible texts in QML.
+- Don't write build output inside the installed plugin's folder: Omarchy reloads
+  its plugins whenever a file changes there.
+- Don't add symlinks to the repository: Omarchy rejects plugins that contain them.
+- Don't add network requests, telemetry or personal data. The only request today
+  is for missing artwork: it sends just the game's identifier and can be turned off.
+- Don't commit binaries, logs, local paths, or game artwork outside the README's
+  screenshots.
+
+## Code style
+
+- Code, identifiers, logs, documentation and commits are in English. Only the
+  catalogs are translated.
+- No comments unless the reason can't be seen in the code. Explain why, not what.
+- Names say what a thing is. Avoid abbreviations.
+- No dead code, unused options or abstractions for a single use.
+- C++ builds without warnings under `-Wall -Wextra`. Helpers that stay running
+  avoid Qt.
+- Animations are short, ease out, and disappear when Omarchy's are off.
+
+## Limitations
+
+- Only for Omarchy with Hyprland's Lua configuration.
+- Built around Xbox controllers; others are mapped by position and less tested.
+- Steam's progress is read from its logs, since it offers no API for it. A change
+  in Steam can break it.
+- An app already open in a terminal on the desktop can't be recognized as a tool.
+- Plurals only have `one` and `other` forms.
+
+## Checking a change
+
+```bash
+cmake -B build && cmake --build build
+ctest --test-dir build --output-on-failure
+bin/look /tmp/library.png nextTab right     # draws the launcher into an image
+bin/look --tools /tmp/tools.png             # draws the tools panel
+omarchy plugin validate .
+```
+
+`bin/look` reads the real settings, so don't use it with inputs that change them.
+It doesn't draw the windows inside the tools, the intro or some shadows.
+
+For interface changes, look at the result in a light and a dark theme, and leave
+room for longer texts in other languages. For changes to games, windows or the
+gamepad, simulated tests aren't enough: say whether you tried it with a real game
+and controller.
+
+Tests must never touch the real session: use temporary folders for `HOME` and
+`XDG_RUNTIME_DIR`, and stubs for `systemctl`, `hyprctl`, Steam and Heroic.
+
+## Rules for agents
+
+- Do only what was asked. Propose anything else instead of doing it.
+- Work on a branch, never directly on `main`.
+- Don't restart services, reload Hyprland, or close the user's apps or games
+  without permission. Stop only the processes you started.
+- Don't delete anything outside your own temporary folder.
+- Report plainly what was tested, how, and what wasn't. Never present a simulated
+  test as a real one.
+- When unsure about scope or behavior, ask before writing code.
+
+## Commits and pull requests
+
+- One topic per commit, with a short imperative subject: `Add French`.
+- A pull request says what changes for the user, how it was tested, and includes
+  an image when the interface changes.
+- All tests pass, and new texts are in `en.json`.
+- Only contribute code you have the right to share, and name its source if it is
+  adapted from another project.

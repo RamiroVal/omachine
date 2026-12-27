@@ -142,7 +142,6 @@ bin/          omalauncher, which opens or closes the launcher
 bin/look      Draws the launcher into an image, without using the screen
 hypr/         console.lua, what Hyprland does in console mode
 plugin/       What Omarchy loads as a plugin: it only runs install.sh
-gamescope/    Optional gamescope wrapper; not used yet
 ```
 
 Games come from Steam and, through Heroic, from Epic, GOG, Amazon and sideloaded
