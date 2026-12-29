@@ -30,7 +30,7 @@ FocusScope {
   property bool settled: false
   function settle() {
     if (settled || !Store.ready) return
-    section = Store.section
+    section = Math.min(Store.section, sections.length - 1)
     Qt.callLater(function() {
       settled = true
       if (Store.returned) Store.tell(Store.returned[2], Quickshell.env("OMACHINE_PROBLEM") || "")
@@ -126,7 +126,7 @@ FocusScope {
       }
       if (game.installPath && game.source !== "sideload")
         entries.push({ icon: "folder", label: I18n.t("game.folder"), run: function() { Store.runAndQuit(["xdg-open", game.installPath]) } })
-      if (game.source === "steam" && game.installed && !Store.isRemoving(game) && !Store.isChanging(game))
+      if (Store.managesSteam && game.source === "steam" && game.installed && !Store.isRemoving(game) && !Store.isChanging(game))
         entries.push({ icon: "remove", label: I18n.t("uninstall.action"), keepOpen: true, run: function() { uninstallMenu(game) } })
       entries.push({ icon: Store.isHidden(game) ? "show" : "hidden", label: I18n.t(Store.isHidden(game) ? "game.unhide" : "game.hide"), run: function() { Store.toggleHidden(game) } })
       return entries
@@ -139,7 +139,7 @@ FocusScope {
       .concat(Store.runsOnWindows(game) ? Store.versions : [])
   }
   function canChangeTool(game) {
-    return game.source === "steam" && game.installed && !Store.isRemoving(game) && !Store.isChanging(game) && toolsFor(game).length > 1
+    return Store.managesSteam && game.source === "steam" && game.installed && !Store.isRemoving(game) && !Store.isChanging(game) && toolsFor(game).length > 1
   }
   function compatMenu(game) {
     var tools = toolsFor(game)
@@ -254,6 +254,9 @@ FocusScope {
         { icon: "store", label: I18n.t("menu.stores"), more: true, keepOpen: true, run: storesMenu },
       ].concat(Store.folder ? [
         { icon: "disk", label: I18n.t("menu.storage"), more: true, keepOpen: true, run: function() { storageMenu(null) } }
+      ] : []).concat(Store.sources.steam ? [
+        { icon: "experiment", label: I18n.t("menu.manager"), value: I18n.t("manager.experimental"), on: Store.steamManager, keepOpen: true,
+          run: function() { if (Store.steamManager) Store.setSteamManager(false); else managerMenu() } }
       ] : []).concat([
         { icon: "language", label: I18n.t("menu.language"), value: I18n.chosenName, more: true, keepOpen: true, run: languageMenu },
         { icon: "close", label: I18n.t("menu.closeStores"), on: Store.closeStores, keepOpen: true,
@@ -312,6 +315,15 @@ FocusScope {
           : { label: I18n.t("trouble.log"), run: function() { Store.runAndQuit(["xdg-open", Store.logPath]) } }
       ]
     })
+  }
+
+  function managerMenu() {
+    menu.open(() => I18n.t("manager.question"), function() {
+      return [
+        { label: I18n.t("common.cancel"), run: function() {} },
+        { label: I18n.t("manager.enable"), run: function() { Store.setSteamManager(true) } }
+      ]
+    }, I18n.t("manager.warning"))
   }
 
   function storesMenu() {

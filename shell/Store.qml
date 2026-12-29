@@ -84,7 +84,7 @@ Singleton {
     return list.filter(function(game) { return words.every(function(word) { return game.plainTitle.indexOf(word) >= 0 }) })
   }
 
-  readonly property bool hasAvailable: sources.steam && (available.length > 0 || !availableKnown)
+  readonly property bool hasAvailable: managesSteam && (available.length > 0 || !availableKnown)
   readonly property var everything: {
     if (!hasAvailable) return games
     var installed = new Set(games.map(function(game) { return game.id }))
@@ -92,6 +92,15 @@ Singleton {
   }
   property var sources: ({ steam: true, epic: true, gog: true, amazon: true, sideload: true })
   property bool closeStores: true
+  // Everything Steam has no official way to do: off unless the user accepts that it can break.
+  property bool steamManager: false
+  readonly property bool managesSteam: steamManager && sources.steam
+  function setSteamManager(on) {
+    steamManager = on
+    save()
+    if (!on) { available = []; availableKnown = false; folders = []; versions = []; downloads = {}; requested = {}; stopped = false }
+    scan()
+  }
   property bool downloadArt: true
   property bool sounds: true
   property var recents: ({})
@@ -150,7 +159,7 @@ Singleton {
   function accept(text) {
     games = read(text, true)
     ready = true
-    if (sources.steam && !availableScanner.running) availableScanner.running = true
+    if (managesSteam && !availableScanner.running) availableScanner.running = true
     if (downloadArt && !artSearched) {
       artSearched = true
       artFinder.running = true
@@ -184,6 +193,7 @@ Singleton {
     command: [Quickshell.shellPath("bin/omachine-library"), "--available"]
     stdout: StdioCollector { id: availableOutput }
     onExited: {
+      if (!root.managesSteam) return
       root.available = root.read(availableOutput.text, false)
       root.availableKnown = true
       downloadScanner.running = true
@@ -395,9 +405,11 @@ Singleton {
       else if (at - requested[id].since > 90000) installFailed(requested[id].game)
       else waiting[id] = requested[id]
     }
-    downloads = now
-    requested = waiting
-    stopped = found.stopped === true && Object.keys(now).length > 0
+    if (managesSteam) {
+      downloads = now
+      requested = waiting
+      stopped = found.stopped === true && Object.keys(now).length > 0
+    }
     if (finished) Sounds.play("accept")
     if (finished || updated) scan()
   }
@@ -410,7 +422,7 @@ Singleton {
   }
   // Steam writes here when it finds an update, so there is no need to keep asking.
   FileView {
-    path: root.sources.steam ? Quickshell.env("HOME") + "/.local/share/Steam/logs/content_log.txt" : ""
+    path: root.managesSteam ? Quickshell.env("HOME") + "/.local/share/Steam/logs/content_log.txt" : ""
     preload: false
     watchChanges: true
     printErrors: false
@@ -419,7 +431,7 @@ Singleton {
   Timer {
     id: news
     interval: 3000
-    onTriggered: if (root.ready && root.launching === null && !root.exiting) downloadScanner.running = true
+    onTriggered: if (root.managesSteam && root.ready && root.launching === null && !root.exiting) downloadScanner.running = true
   }
   Process {
     id: downloadScanner
@@ -445,7 +457,7 @@ Singleton {
   }
 
   function save() {
-    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, folder: chosenFolder, order: order, hidden: hiddenGames, language: I18n.chosen, recents: recents }, null, 2) + "\n")
+    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, steamManager: steamManager, downloadArt: downloadArt, sounds: sounds, folder: chosenFolder, order: order, hidden: hiddenGames, language: I18n.chosen, recents: recents }, null, 2) + "\n")
   }
 
   function toggleSource(id) {
@@ -479,6 +491,7 @@ Singleton {
       var stored = JSON.parse(config.text())
       sources = Object.assign({}, sources, stored.sources)
       closeStores = stored.closeStores !== false
+      steamManager = stored.steamManager === true
       downloadArt = stored.downloadArt !== false
       sounds = stored.sounds !== false
       recents = stored.recents || {}

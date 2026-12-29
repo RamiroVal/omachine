@@ -126,7 +126,18 @@ live. Menu > Language picks another. For now there are English and Spanish; with
 other language it is in English.
 
 Home shows the 12 games played last, and "See all" when there are more. Installed
-has the ones you can play, and Library adds the Steam games you haven't installed,
+has the ones you can play.
+
+### Managing Steam's games (experimental)
+
+Omachine can also install, update and uninstall Steam's games, and change their
+version of Proton. It is off until you turn on Menu > Manage Steam, because Steam has
+no official way to do it: Omachine reads Steam's own files and gives it commands that
+aren't documented, so a change in Steam can break it at any time. Playing doesn't
+depend on it. Turning it off hides all of this and leaves Steam as it is: what was
+downloading goes on, and what was paused is resumed from Steam.
+
+With it on, Library adds the Steam games you haven't installed,
 dimmed and with a download mark. It shows what they take on disk and to download,
 which is approximate, in red when it doesn't fit. The list comes from Steam's own
 files on your computer, so a refunded game or an expired free weekend may still
@@ -153,7 +164,9 @@ there is one. Automatic leaves it to Steam. Going from Linux to Windows or back 
 download the game again, and each version may keep its saves in a different place,
 so it asks first.
 
-Y opens a menu to search, sort (by name, last played, time played or size), choose the
+### Finding a game
+
+In Installed and Library, Y opens a menu to search, sort (by name, last played, time played or size), choose the
 stores to show, and see the hidden games. To search, write with the letters on screen
 or with a keyboard: accents and punctuation don't matter. A game is hidden from its
 options, only in Omachine, and also leaves Home.

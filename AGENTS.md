@@ -63,6 +63,9 @@ How the pieces talk:
   `--downloads` how Steam's installs and updates are going. Never remove an update:
   `app_uninstall` would delete the game. The launcher repeats the last one
   while there is one, and when Steam writes to `content_log.txt`.
+- **Managing Steam**: installing, updates, uninstalling and compatibility are experimental
+  and off by default. All of it goes behind `Store.managesSteam`: without it neither
+  `--available` nor `--downloads` runs, and playing must never depend on it.
 - **Installing**: `omachine-steam` gives Steam its own console commands and keeps its
   window out of the way. They aren't documented: `app_install` also puts first a game
   that was already in the queue, `app_update_cancel 2` pauses the one downloading,

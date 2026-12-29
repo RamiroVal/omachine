@@ -12,7 +12,7 @@ QtObject {
     "download": "\u{F01DA}",
     "hidden": "\u{F0209}",
     "play": "\u{F040A}", "tune": "\u{F062E}", "cog": "\u{F0493}", "steam": "\u{F04D3}", "folder": "\u{F0770}",
-    "remove": "\u{F01B4}", "show": "\u{F0208}", "tools": "\u{F1064}", "store": "\u{F04DC}", "disk": "\u{F02CA}",
+    "remove": "\u{F01B4}", "show": "\u{F0208}", "experiment": "\u{F0093}", "tools": "\u{F1064}", "store": "\u{F04DC}", "disk": "\u{F02CA}",
     "language": "\u{F05CA}", "sound": "\u{F057E}", "image": "\u{F02E9}", "lock": "\u{F033E}", "suspend": "\u{F0904}",
     "restart": "\u{F0709}", "power": "\u{F0425}", "desktop": "\u{F0379}", "search": "\u{F0349}", "sort": "\u{F04BA}",
     "first": "\u{F005D}", "order": "\u{F04E2}", "close": "\u{F0156}"

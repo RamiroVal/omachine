@@ -263,7 +263,7 @@ Item {
             [I18n.t(root.playable ? "game.disk" : "game.size"), root.playable && Store.isRemoving(root.game) ? I18n.t("uninstall.running") : Store.sizeText(root.game), root.installable && !Store.fits(root.game)]
           ].concat(root.playable ? [
             [I18n.t("game.store"), Store.severalStores ? Store.storeNames[root.game.source] : ""],
-            [I18n.t("compat.version"), root.game.source === "steam" ? Store.versionText(root.game) : ""]
+            [I18n.t("compat.version"), Store.managesSteam && root.game.source === "steam" ? Store.versionText(root.game) : ""]
           ] : root.progress ? [
             [I18n.t("game.download"), Store.percentOf(root.progress) + "%  ·  " + Store.progressText(root.progress)]
           ] : [
