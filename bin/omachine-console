@@ -9,6 +9,7 @@ left="$XDG_RUNTIME_DIR/$unit-left"
 other_shell="$XDG_RUNTIME_DIR/$unit-other-shell"
 players="${OMACHINE_PLAYERS:-quickshell -n -p .*/bin/\.\./shell/shell\.qml$|/omachine-run$|/omachine( --(return|from-pad).*)?$}"
 
+note() { logger -t omachine -- "$*"; }
 active() { systemctl --user is-active --quiet "$unit"; }
 shell_pid() { pgrep -u "$UID" -f "quickshell -n -p $omarchy\$"; }
 # With the screen off the state is unknown, which counts as locked.
@@ -16,8 +17,9 @@ unlocked() { omarchy-hyprland-session-locked; (($? == 1)); }
 tell_launcher() { timeout 2 quickshell ipc -p "$launcher" call launcher "$@" >/dev/null 2>&1; }
 
 hypr() {
-  local here; here="$(dirname "$self")"
-  hyprctl eval "omachine = omachine or {}; omachine.bin = '$here'; dofile('$here/../hypr/console.lua').$1()" >/dev/null 2>&1
+  local here answer; here="$(dirname "$self")"
+  answer="$(hyprctl eval "omachine = omachine or {}; omachine.bin = '$here'; dofile('$here/../hypr/console.lua').$1()" 2>&1)"
+  [[ $answer == ok ]] && note "hyprland: $1" || note "hyprland: $1 failed: $answer"
 }
 
 stop_shell() {
@@ -39,6 +41,7 @@ restore() {
       sleep 0.1
     done
   done
+  note "Omarchy's shell didn't come back"
   return 1
 }
 
@@ -96,7 +99,7 @@ start)
     --property="ExecStopPost=\"$self\" finish" "${environment[@]}" "$self" run
   ;;
 run)
-  stop_shell || exit 1
+  stop_shell || { note "the session is locked, so console mode didn't start"; exit 1; }
   hypr enter
   watch_sleep &
   watch_players
@@ -105,7 +108,9 @@ finish)
   hypr leave
   bring_back
   ;;
-tools) active && hypr tools ;;
+tools)
+  if active; then hypr tools; else note "tools asked for outside console mode"; fi
+  ;;
 exit)
   tell_launcher close || "$self" leave
   ;;
@@ -128,6 +133,7 @@ lock)
     sleep 0.2
   done
   if unlocked; then
+    note "the screen couldn't be locked"
     tell_launcher lockFailed
     active && stop_shell
   else

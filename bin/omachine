@@ -10,6 +10,8 @@ if [[ ${1:-} == --from-pad ]]; then
   (sleep 3; "$here/omachine-steam" release "pad$$") >/dev/null 2>&1 </dev/null &
 elif [[ ${1:-} == --pad-info ]]; then
   exec "$here/../shell/bin/omachine-pad" --info
+elif [[ ${1:-} == --log ]]; then
+  exec "$here/omachine-log"
 elif [[ ${1:-} == --tools ]]; then
   exec "$here/omachine-console" tools
 elif [[ ${1:-} == --status ]]; then

@@ -28,7 +28,12 @@ Singleton {
   readonly property color yellow: pick("yellow", "#e0af68")
   readonly property color blue: pick("blue", "#7aa2f7")
   readonly property color accentEnd: pick("cyan", pick("green", "#7dcfff"))
-  readonly property color accentText: inkOn(accent)
+  // What Omarchy's shell uses for its own buttons, menus and labels.
+  readonly property color controlFill: Qt.alpha(text, 0.04)
+  readonly property color controlLine: Qt.alpha(text, 0.4)
+  readonly property color cursorFill: Qt.alpha(text, 0.08)
+  readonly property color chosenFill: Qt.alpha(accent, 0.12)
+  readonly property int hairline: Math.max(1, px(1))
   readonly property string font: "monospace"
 
   property int rounding: 0

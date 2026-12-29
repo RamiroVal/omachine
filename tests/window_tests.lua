@@ -13,7 +13,7 @@ io.open = function(path, mode)
   return text and { read = function() return text end, close = function() end }
 end
 
-local special, moved, handlers, desktop = nil, nil, {}, {}
+local special, submap, moved, handlers, desktop = nil, "", nil, {}, {}
 local function dispatchers()
   return setmetatable({}, { __index = function(self, key)
     local child = setmetatable({}, { __index = dispatchers(), __call = function(_, argument) return { key, argument } end })
@@ -31,12 +31,15 @@ hl = {
       for i, window in ipairs(desktop) do
         if window == action[2].window then table.remove(desktop, i) break end
       end
+    elseif action[1] == "submap" then
+      submap = action[2] == "reset" and "" or action[2]
     elseif action[1] == "toggle_special" then
       special = not special and { name = "special:scratchpad" } or nil
     end
   end,
   get_windows = function() return desktop end,
-  get_current_submap = function() return "" end,
+  get_current_submap = function() return submap end,
+  exec_cmd = function() end,
   on = function(name, handler) handlers[name] = handler; return {} end,
   define_submap = function() end,
   get_active_special_workspace = function() return special end,
@@ -101,6 +104,16 @@ expect("a class can't forge other windows", omachine.windows(), "0xf\telsewhere\
 desktop = { discord, cliamp }
 omachine.close({ "0xc" })
 expect("only the chosen window closes", #desktop == 1 and desktop[1].address, "0xd")
+
+-- Reloading Hyprland forgets everything but the submap, which is left without keys.
+local function reload() omachine = nil; return dofile(arg[1]) end
+special, desktop = { name = TOOLS }, {}
+omachine.enter()
+reload().tools()
+expect("tools close after a reload", special, nil)
+expect("the keys are back after a reload", omachine.active, true)
+reload().leave()
+expect("the desktop's keys are back after a reload", submap, "")
 
 if not failed then print("all good") end
 os.exit(failed and 1 or 0)

@@ -32,25 +32,31 @@ Item {
   }
 
   property var shownEntries: []
+  // As tall as Omarchy's rows, unless there are too many to leave the bars in sight.
+  readonly property real rowHeight: {
+    var room = height - Theme.px(2 * 64 + 48) - top.height
+    return Math.floor(Math.max(Theme.px(36), Math.min(Theme.px(52), room / Math.max(1, shownEntries.length))))
+  }
+  readonly property bool hasIcons: shownEntries.some(function(entry) { return entry.icon !== undefined })
   onEntriesChanged: if (opened) shownEntries = entries
 
   opacity: opened ? 1 : 0
   visible: opacity > 0
   Behavior on opacity { NumberAnimation { duration: Theme.duration(root.opened ? 180 : 120); easing.type: Easing.OutCubic } }
 
-  Rectangle { anchors.fill: parent; color: Qt.alpha(Theme.light ? "#000000" : Theme.bar, Theme.light ? 0.45 : 0.8) }
+  Rectangle { anchors.fill: parent; color: Qt.alpha(Theme.light ? "#000000" : Theme.background, Theme.light ? 0.3 : 0.65) }
   MouseArea { anchors.fill: parent; enabled: root.opened; onClicked: root.opened = false; onWheel: {} }
 
   Rectangle {
     anchors.centerIn: parent
     scale: root.opened ? 1 : 0.96
     Behavior on scale { NumberAnimation { duration: Theme.duration(180); easing.type: Easing.OutCubic } }
-    width: Theme.px(560)
+    width: Theme.px(600)
     height: list.implicitHeight + Theme.px(48)
     color: Theme.background
     radius: Theme.rounding
     border.width: Theme.px(2)
-    border.color: Theme.accent
+    border.color: Theme.text
     MouseArea { anchors.fill: parent }
 
     Rectangle {
@@ -59,9 +65,9 @@ Item {
       x: list.x
       y: list.y + (target ? target.y : 0)
       width: list.width
-      height: Theme.px(48)
+      height: target ? target.height : 0
       radius: Theme.rounding
-      color: Theme.accent
+      color: Theme.cursorFill
       Behavior on y { enabled: root.visible; NumberAnimation { duration: Theme.duration(160); easing.type: Easing.OutCubic } }
     }
 
@@ -69,11 +75,12 @@ Item {
       id: list
       anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.px(24) }
       Label {
+        id: top
         width: parent.width
         bottomPadding: Theme.px(16)
         text: root.title
-        size: 24
-        font.bold: true
+        size: 20
+        color: root.hasIcons ? Theme.text : Theme.strong
         wrapMode: Text.Wrap
       }
       Repeater {
@@ -85,19 +92,39 @@ Item {
           readonly property var entry: root.shownEntries[index] || ({})
           readonly property bool current: root.index === index
           width: list.width
-          height: Theme.px(48)
+          height: root.rowHeight
           Label {
-            anchors { left: parent.left; leftMargin: Theme.px(16); verticalCenter: parent.verticalCenter }
-            text: row.entry.label || ""
-            font.bold: row.current
-            color: row.current ? Theme.accentText : Theme.strong
+            anchors { horizontalCenter: parent.left; horizontalCenterOffset: Theme.px(30); verticalCenter: parent.verticalCenter }
+            visible: root.hasIcons
+            text: Icons.named(row.entry.icon || "")
+            size: 20
+            color: row.current ? Theme.accent : Theme.text
             Behavior on color { ColorAnimation { duration: Theme.duration(160) } }
           }
           Label {
-            anchors { right: parent.right; rightMargin: Theme.px(16); verticalCenter: parent.verticalCenter }
-            text: row.entry.value || ""
-            color: row.current ? Theme.accentText : Theme.text
+            anchors { left: parent.left; leftMargin: Theme.px(root.hasIcons ? 56 : 16); verticalCenter: parent.verticalCenter }
+            text: row.entry.label || ""
+            color: row.current ? Theme.accent : Theme.strong
             Behavior on color { ColorAnimation { duration: Theme.duration(160) } }
+          }
+          Label {
+            anchors { right: toggle.visible ? toggle.left : more.visible ? more.left : parent.right; rightMargin: Theme.px(more.visible ? 10 : 16); verticalCenter: parent.verticalCenter }
+            text: row.entry.value || ""
+            color: Theme.text
+          }
+          Label {
+            id: more
+            anchors { right: parent.right; rightMargin: Theme.px(16); verticalCenter: parent.verticalCenter }
+            visible: row.entry.more === true
+            text: "›"
+            color: row.current ? Theme.accent : Theme.text
+            opacity: 0.6
+          }
+          Switch {
+            id: toggle
+            anchors { right: parent.right; rightMargin: Theme.px(16); verticalCenter: parent.verticalCenter }
+            visible: row.entry.on !== undefined
+            on: row.entry.on === true
           }
           MouseArea {
             anchors.fill: parent
