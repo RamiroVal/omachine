@@ -83,6 +83,10 @@ omarchy plugin remove ramiroval.omachine
 Your settings stay in `~/.config/omachine`. Disabling the plugin only stops its
 updates.
 
+To change the gamepad service, use `systemctl --user edit omachine-pad`. If its file in
+`~/.config/systemd/user` is edited instead, updating and uninstalling leave it alone:
+updates stop until it is moved away.
+
 Open it from the app launcher or with `omachine`, which also closes it when it
 is already open.
 
