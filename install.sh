@@ -25,10 +25,21 @@ entries=(
   "$service:shell/bin/omachine-pad"
 )
 
-# The unit is a copy, since systemd treats a linked one differently, so it is
-# recognized by the command it runs.
+# Every version of share/omachine-pad.service ever published, by its SHA-256.
+published_units=(
+  6b4485eb10105e960166cafdfe843a9721b6df1f667f36ae8339e29151be09b0
+)
+
+# The unit is a copy, since systemd treats a linked one differently. It only counts as
+# Omachine's while it is exactly as it was installed: an edited one is the user's.
 owns_unit() {
-  [[ -f $unit && ! -L $unit ]] && grep -qxF 'ExecStart=%h/.local/bin/omachine-pad' "$unit"
+  local root sum
+  [[ -f $unit && ! -L $unit ]] || return 1
+  for root in "$project" "$app" "$previous"; do
+    if cmp -s "$unit" "$root/share/omachine-pad.service"; then return 0; fi
+  done
+  sum="$(sha256sum <"$unit")" || return 1
+  [[ " ${published_units[*]} " == *" ${sum%% *} "* ]]
 }
 
 owns_link() {
@@ -58,7 +69,7 @@ check_foreign() {
   local found
   found="$(foreign)"
   [[ -n $found ]] || return 0
-  printf "These files don't belong to Omachine. Move them away and try again:\n%s\n" "$found" >&2
+  printf "These files don't belong to Omachine, or were edited. Move them away and try again:\n%s\n" "$found" >&2
   return 1
 }
 
@@ -109,7 +120,7 @@ remove() {
     if [[ ! -L $path && -f $path/.installed ]]; then rm -rf "${path:?}"; fi
   done
   kept="$(foreign)"
-  [[ -z $kept ]] || printf "Kept, since they don't belong to Omachine:\n%s\n" "$kept"
+  [[ -z $kept ]] || printf "Kept, since they don't belong to Omachine or were edited:\n%s\n" "$kept"
   echo "Omachine uninstalled."
 }
 
