@@ -130,6 +130,7 @@ Singleton {
       var result = JSON.parse(text)
       found = result.games
       if (result.folders) folders = result.folders
+      if (result.tools) versions = result.tools
     } catch (error) { found = null }
     if (!Array.isArray(found)) {
       console.warn("omachine: the scanner returned no library")
@@ -196,13 +197,74 @@ Singleton {
 
   property var removing: ({})
   signal uninstallFailed(var game)
+  readonly property bool busy: Object.keys(removing).length > 0 || Object.keys(changing).length > 0
   function isRemoving(game) { return removing[game.id] !== undefined }
   function uninstall(game) {
-    if (game.source !== "steam" || !game.installed || isRemoving(game)) return
+    if (game.source !== "steam" || !game.installed || isRemoving(game) || isChanging(game)) return
     var next = Object.assign({}, removing)
     next[game.id] = { game: game, since: Date.now() }
     removing = next
     tellSteam(["remove", game.appId])
+  }
+
+  property var versions: []
+  property var changing: ({})
+  signal changeFailed(var game)
+  function isChanging(game) { return changing[game.id] !== undefined }
+  function toolTitle(name) {
+    var tool = versions.find(function(tool) { return tool.name === name })
+    return tool ? tool.title : name
+  }
+  function runsNative(game) { return game.systems.indexOf("linux") >= 0 }
+  function runsOnWindows(game) { return game.systems.length === 0 || game.systems.indexOf("windows") >= 0 }
+  function versionText(game) {
+    if (isChanging(game)) {
+      var change = changing[game.id]
+      return I18n.t("compat.changing") + (change.total > 0 ? "  ·  " + percentOf(change) + "%" : "")
+    }
+    if (game.tool === "native" || (!game.tool && game.system === "linux")) return I18n.t("compat.linux")
+    if (game.tool) return toolTitle(game.tool)
+    return game.system === "windows" ? I18n.t("compat.proton") : ""
+  }
+  // The Linux and the Windows versions are different files, so Steam has to download the other one.
+  function replacesFiles(game, tool) {
+    if (!runsNative(game) || !runsOnWindows(game) || tool === game.tool) return false
+    if (!tool) return game.system !== "linux"
+    return game.system !== (tool === "native" ? "linux" : "windows")
+  }
+  function changeTool(game, tool) {
+    if (!game.installed || game.tool === tool || isChanging(game) || isRemoving(game)) return
+    var next = Object.assign({}, changing)
+    next[game.id] = { game: game, tool: tool, since: Date.now() }
+    changing = next
+    tellSteam(["compat", game.appId, tool])
+  }
+  function followChanges(found, at) {
+    var still = {}, finished = false
+    for (var id in changing) {
+      var change = Object.assign({}, changing[id]), update = found.updating[id]
+      if ((found.tools[id] || "") !== change.tool) {
+        if (at - change.since > 90000) { changeFailed(change.game); continue }
+      } else if (!runsNative(change.game)) {
+        finished = true
+        continue
+      } else {
+        // Steam takes a few seconds to notice that it needs other files, and would download them hours later.
+        if (!change.applied) change.applied = at
+        if (update && !change.queued) {
+          change.queued = true
+          tellSteam(["queue", change.game.appId, update.folder])
+        } else if (!update && (change.queued || at - change.applied > 12000)) {
+          finished = true
+          continue
+        }
+        change.done = update ? update.done : 0
+        change.total = update ? update.total : 0
+      }
+      still[id] = change
+    }
+    changing = still
+    return finished
   }
 
   readonly property var ranks: ({ active: 0, waiting: 1, paused: 2 })
@@ -319,6 +381,7 @@ Singleton {
       else still[id] = removing[id]
     }
     removing = still
+    if (followChanges(found, at)) finished = true
     for (id in requested) {
       if (now[id]) continue
       if (found.installed.indexOf(id) >= 0) finished = true
@@ -332,9 +395,9 @@ Singleton {
   }
 
   Timer {
-    interval: Object.keys(root.removing).length > 0 || root.queue.some(function(download) { return download.state === "active" || download.state === "starting" }) ? 2000 : 6000
+    interval: root.busy || root.queue.some(function(download) { return download.state === "active" || download.state === "starting" }) ? 2000 : 6000
     repeat: true
-    running: (root.queue.length > 0 || Object.keys(root.removing).length > 0) && root.launching === null && !root.exiting
+    running: (root.queue.length > 0 || root.busy) && root.launching === null && !root.exiting
     onTriggered: downloadScanner.running = true
   }
   Process {
@@ -461,7 +524,7 @@ Singleton {
   }
 
   function play(game) {
-    if (launching || !game.installed || isRemoving(game)) return
+    if (launching || !game.installed || isRemoving(game) || isChanging(game)) return
     var next = Object.assign({}, recents)
     next[game.id] = Math.floor(Date.now() / 1000)
     recents = next

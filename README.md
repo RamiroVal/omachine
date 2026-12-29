@@ -140,6 +140,12 @@ Steam's games are uninstalled from their options, after confirming. Steam delete
 the game and its Proton folder, where many Windows games keep their saves: the ones
 that aren't in Steam Cloud are lost.
 
+Compatibility, in the options of a Steam game, chooses the version of Proton that
+runs it among the installed ones, GE-Proton included, or the Linux version when
+there is one. Automatic leaves it to Steam. Going from Linux to Windows or back can
+download the game again, and each version may keep its saves in a different place,
+so it asks first.
+
 Y opens a menu to search, sort (by name, last played, time played or size), choose the
 stores to show, and see the hidden games. To search, write with the letters on screen
 or with a keyboard: accents and punctuation don't matter. A game is hidden from its

@@ -44,6 +44,14 @@ struct Binary {
         return object(id, object("config", config) + other
                               + object("manifests", object("public", text("size", size) + text("download", size + "0"))));
     }
+    QByteArray tools() const
+    {
+        const auto tool = [this](const QByteArray &name, const QByteArray &title, quint32 app, const QByteArray &from, const QByteArray &aliases) {
+            return object(name, integer("appid", app) + text("display_name", title) + text("from_oslist", from) + text("aliases", aliases));
+        };
+        return tool("proton_9", "Proton 9.0", 109, "windows", "proton-9") + tool("proton_11", "Proton 11.0", 111, "windows", "proton-stable,proton-11")
+            + tool("proton_8", "Proton 8.0", 108, "windows", "") + tool("steamlinuxruntime", "Runtime", 101, "linux", "native,scout");
+    }
     QByteArray app(quint32 id, const QByteArray &title, const QByteArray &type, const QByteArray &systems) const
     {
         const QByteArray depots = depot("1", "1073741824", {}) + depot("2", "2147483648", text("oslist", "windows"))
@@ -51,7 +59,8 @@ struct Binary {
             + depot("5", "17179869184", text("language", "french")) + depot("6", "34359738368", {}, text("dlcappid", "9"))
             + depot("7", "68719476736", {}, text("depotfromapp", "9")) + depot("8", "-5", {}) + text("branches", "x");
         return object("appinfo", integer("appid", id) + object("depots", depots)
-                          + object("common", text("name", title) + text("type", type) + text("oslist", systems))) + '\x08';
+                          + object("common", text("name", title) + text("type", type) + text("oslist", systems))
+                          + (id == 891390 ? object("extended", object("compat_tools", tools())) : QByteArray())) + '\x08';
     }
 };
 
@@ -375,6 +384,53 @@ private slots:
               "[x] AppID 2 state changed : Update Required,Update Started, (Suspended)\n");
         QVERIFY(scanDownloads(m_paths).value("stopped"_L1).toBool());
         QCOMPARE(scanDownloads(m_paths).value("installed"_L1).toArray(), QJsonArray{u"steam-1"_s});
+    }
+
+    void steamTellsHowEachGameRuns()
+    {
+        const auto installed = [this](const QByteArray &id, const QByteArray &depot, const QByteArray &flags = "4") {
+            write(kSteam + u"/steamapps/appmanifest_"_s + QString::fromLatin1(id) + u".acf"_s,
+                  "\"AppState\" { \"appid\" \"" + id + "\" \"name\" \"Game " + id + "\" \"installdir\" \"" + id + "\" \"StateFlags\" \"" + flags
+                      + "\" \"BytesToStage\" \"10\" \"BytesStaged\" \"4\" \"InstalledDepots\" { \"" + depot + "\" { \"size\" \"1\" } } }");
+        };
+        installed("1", "3");
+        installed("2", "2", "6");
+        installed("3", "1");
+        installed("4", "1");
+        for (const QByteArray proton : {"109", "111"}) {
+            installed(proton, "1");
+            write(kSteam + u"/steamapps/common/"_s + QString::fromLatin1(proton) + u"/toolmanifest.vdf"_s, "x");
+        }
+        write(kSteam + u"/compatibilitytools.d/GE/compatibilitytool.vdf"_s,
+              "\"compatibilitytools\" { \"compat_tools\" { \"GE-Proton10-1\" { \"display_name\" \"GE-Proton10-1\" \"from_oslist\" \"windows\" } } }");
+        write(kSteam + u"/config/config.vdf"_s,
+              "\"InstallConfigStore\" { \"Software\" { \"Valve\" { \"Steam\" { \"CompatToolMapping\" {"
+              " \"0\" { \"name\" \"proton_9\" } \"1\" { \"name\" \"scout\" } \"2\" { \"name\" \"proton-stable\" }"
+              " \"3\" { \"name\" \"Gone\" } \"4\" { \"name\" \"\" } } } } } }");
+        write(kSteam + u"/appcache/appinfo/appinfo_00.vdf"_s,
+              shard({{1, "One", "game", "windows,linux"}, {2, "Two", "game", "windows,linux"}, {3, "Three"}, {891390, "Tools", "config"}}));
+
+        const QJsonObject library = scanLibrary(m_paths, {u"steam"_s});
+        const QJsonArray found = library.value("games"_L1).toArray();
+        QCOMPARE(found.size(), 4);
+        const auto runs = [&found](int i) {
+            return QStringList{found[i]["tool"_L1].toString(), found[i]["system"_L1].toString()};
+        };
+        QCOMPARE(runs(0), (QStringList{u"native"_s, u"linux"_s}));
+        QCOMPARE(runs(1), (QStringList{u"proton_11"_s, u"windows"_s}));
+        QCOMPARE(runs(2), (QStringList{u"Gone"_s, u"windows"_s}));
+        QCOMPARE(runs(3), (QStringList{QString(), QString()}));
+        QCOMPARE(found[0]["systems"_L1].toArray(), (QJsonArray{u"windows"_s, u"linux"_s}));
+
+        QStringList tools;
+        for (const QJsonValue &tool : library.value("tools"_L1).toArray())
+            tools << tool["title"_L1].toString();
+        QCOMPARE(tools, (QStringList{u"Proton 11.0"_s, u"Proton 9.0"_s, u"GE-Proton10-1"_s}));
+
+        const QJsonObject downloads = scanDownloads(m_paths);
+        QCOMPARE(downloads["updating"_L1].toObject().keys(), QStringList{u"steam-2"_s});
+        QCOMPARE(downloads["updating"_L1]["steam-2"_L1]["done"_L1].toDouble(), 4.0);
+        QCOMPARE(downloads["tools"_L1].toObject().keys(), (QStringList{u"steam-1"_s, u"steam-2"_s, u"steam-3"_s}));
     }
 
     void steamPrefersTheSplitCache()

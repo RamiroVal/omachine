@@ -15,13 +15,18 @@ release() {
     end" >/dev/null
 }
 
-# With Steam already open, any command brings its window forward.
 tell() {
-  local word who="tell-$$"
+  local word
   (($#)) || exit 1
   for word in "$@"; do
     [[ $word =~ ^(\+[a-z_]+|[0-9]+)$ ]] || exit 1
   done
+  send "$@"
+}
+
+# With Steam already open, any command brings its window forward.
+send() {
+  local who="tell-$$"
   "$0" hide "$who"
   setsid uwsm-app -- steam -silent "$@" >/dev/null 2>&1 </dev/null &
   sleep 10
@@ -55,12 +60,17 @@ pause) tell +app_update_cancel 2 0 ;;
 stop) tell +app_download_enable 0 ;;
 resume) tell +app_download_enable 1 ;;
 remove) tell +app_uninstall "${2:?}" ;;
+# Without a tool, Steam chooses. 250 is the priority of what the user chooses in Steam.
+compat)
+  [[ $2 =~ ^[0-9]+$ && ${3:-} =~ ^([A-Za-z0-9_][A-Za-z0-9_.\ -]*)?$ ]] || exit 1
+  send +app_change_compat_tool "$2" "${3:-}" "" 250
+  ;;
 open)
   release
   exec steam "${2:?}"
   ;;
 *)
-  echo "usage: omachine-steam hide <who> | release [who] | queue <app> <folder>... | pause | stop | resume | remove <app> | open <url>" >&2
+  echo "usage: omachine-steam hide <who> | release [who] | queue <app> <folder>... | pause | stop | resume | remove <app> | compat <app> [tool] | open <url>" >&2
   exit 1
   ;;
 esac

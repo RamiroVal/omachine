@@ -26,5 +26,6 @@ QJsonObject scanLibrary(const LibraryPaths &paths, const QStringList &sources);
 // The games of the account that aren't installed, and where they could be. Only Steam's for now.
 QJsonObject scanAvailable(const LibraryPaths &paths);
 
-// What Steam is installing, with its progress, and the identifiers of what it already installed.
+// What Steam is installing or updating, with its progress, what it already installed, and what
+// each game was told to run with.
 QJsonObject scanDownloads(const LibraryPaths &paths);

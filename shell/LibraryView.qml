@@ -20,7 +20,7 @@ Item {
   property string countKey: "library.count"
   readonly property var game: games[grid.currentIndex] || null
   readonly property bool playable: game !== null && game.installed
-  readonly property bool leaving: playable && Store.isRemoving(game)
+  readonly property bool leaving: playable && (Store.isRemoving(game) || Store.isChanging(game))
   readonly property var progress: game && !playable ? Store.progressOf(game) : null
   readonly property bool installable: game !== null && !playable && !progress && Store.folder !== null
   readonly property string gameId: game ? game.id : ""
@@ -261,9 +261,10 @@ Item {
           model: root.game ? [
             [I18n.t("game.activity"), root.playable || root.game.lastPlayed ? Store.lastPlayedText(root.game) : ""],
             [I18n.t("game.time"), Store.playtimeText(root.game)],
-            [I18n.t(root.playable ? "game.disk" : "game.size"), root.leaving ? I18n.t("uninstall.running") : Store.sizeText(root.game), root.installable && !Store.fits(root.game)]
+            [I18n.t(root.playable ? "game.disk" : "game.size"), root.playable && Store.isRemoving(root.game) ? I18n.t("uninstall.running") : Store.sizeText(root.game), root.installable && !Store.fits(root.game)]
           ].concat(root.playable ? [
-            [I18n.t("game.store"), Store.severalStores ? Store.storeNames[root.game.source] : ""]
+            [I18n.t("game.store"), Store.severalStores ? Store.storeNames[root.game.source] : ""],
+            [I18n.t("compat.version"), root.game.source === "steam" ? Store.versionText(root.game) : ""]
           ] : root.progress ? [
             [I18n.t("game.download"), Store.percentOf(root.progress) + "%  ·  " + Store.progressText(root.progress)]
           ] : [

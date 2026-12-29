@@ -127,6 +127,12 @@ reset
 /usr/bin/sleep 0.1
 [[ $(cat "$STATE/log") == "app steam -silent +app_uninstall 7" ]] || { echo "FAIL uninstall: $(cat "$STATE/log")"; failed=1; }
 reset
+"$here/omachine-steam" compat 7 GE-Proton10-1
+/usr/bin/sleep 0.1
+[[ $(cat "$STATE/log") == "app steam -silent +app_change_compat_tool 7 GE-Proton10-1  250" ]] || { echo "FAIL compatibility: $(cat "$STATE/log")"; failed=1; }
+reset
+"$here/omachine-steam" compat 7 '+quit' && { echo "FAIL runs any command"; failed=1; }
+"$here/omachine-steam" compat 'x' proton_11 && { echo "FAIL changes anything"; failed=1; }
 "$here/omachine-steam" remove '7 +quit' && { echo "FAIL uninstalls anything"; failed=1; }
 "$here/omachine-steam" queue '7; true' 1 && { echo "FAIL installs anything"; failed=1; }
 [[ -s $STATE/log ]] && { echo "FAIL ran: $(cat "$STATE/log")"; failed=1; }

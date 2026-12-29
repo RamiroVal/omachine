@@ -117,6 +117,8 @@ FocusScope {
         run: function() { section = 3 } })
       else if (!game.installed && Store.folder) entries.push({ label: I18n.t("game.install"), keepOpen: true, run: function() { storageMenu(game) } })
       if (game.source === "steam") {
+        if (canChangeTool(game)) entries.push({ label: I18n.t("compat.title"), value: Store.versionText(game), keepOpen: true,
+          run: function() { compatMenu(game) } })
         if (game.installed) entries.push({ label: I18n.t("game.properties"),
           run: function() { Store.openInSteam("steam://gameproperties/" + game.appId) } })
         entries.push({ label: I18n.t("game.viewInSteam"),
@@ -124,11 +126,41 @@ FocusScope {
       }
       if (game.installPath && game.source !== "sideload")
         entries.push({ label: I18n.t("game.folder"), run: function() { Store.runAndQuit(["xdg-open", game.installPath]) } })
-      if (game.source === "steam" && game.installed && !Store.isRemoving(game))
+      if (game.source === "steam" && game.installed && !Store.isRemoving(game) && !Store.isChanging(game))
         entries.push({ label: I18n.t("uninstall.action"), keepOpen: true, run: function() { uninstallMenu(game) } })
       entries.push({ label: I18n.t(Store.isHidden(game) ? "game.unhide" : "game.hide"), run: function() { Store.toggleHidden(game) } })
       return entries
     })
+  }
+
+  function toolsFor(game) {
+    return [{ name: "", title: I18n.t("compat.automatic") }]
+      .concat(Store.runsNative(game) ? [{ name: "native", title: I18n.t("compat.native") }] : [])
+      .concat(Store.runsOnWindows(game) ? Store.versions : [])
+  }
+  function canChangeTool(game) {
+    return game.source === "steam" && game.installed && !Store.isRemoving(game) && !Store.isChanging(game) && toolsFor(game).length > 1
+  }
+  function compatMenu(game) {
+    var tools = toolsFor(game)
+    menu.open(() => I18n.t("compat.title"), function() {
+      return tools.map(function(tool) {
+        var replaces = Store.replacesFiles(game, tool.name)
+        return { label: tool.title, value: tool.name === game.tool ? "✓" : "", keepOpen: replaces, run: function() {
+          if (replaces) replaceMenu(game, tool)
+          else Store.changeTool(game, tool.name)
+        } }
+      })
+    }, game.title)
+    menu.index = Math.max(0, tools.findIndex(function(tool) { return tool.name === game.tool }))
+  }
+  function replaceMenu(game, tool) {
+    menu.open(() => I18n.t("compat.question", tool.title), function() {
+      return [
+        { label: I18n.t("common.cancel"), run: function() {} },
+        { label: I18n.t("compat.change"), run: function() { Store.changeTool(game, tool.name) } }
+      ]
+    }, I18n.t("compat.warning"))
   }
 
   function uninstallMenu(game) {
@@ -245,6 +277,7 @@ FocusScope {
     function onTroubled(game, problem) { root.troubleMenu(game, problem) }
     function onInstallFailed(game) { root.steamFailed("install.failed", game, "steam://install/") }
     function onUninstallFailed(game) { root.steamFailed("uninstall.failed", game, "steam://nav/games/details/") }
+    function onChangeFailed(game) { root.steamFailed("compat.failed", game, "steam://gameproperties/") }
     function onLockFailed() {
       Sounds.play("problem")
       menu.open(() => I18n.t("trouble.lock"), function() {
@@ -274,7 +307,8 @@ FocusScope {
       return [
         { label: I18n.t("common.back"), run: function() {} },
         { label: I18n.t("trouble.retry"), run: function() { Store.play(game) } },
-        steam ? { label: I18n.t("game.properties"),
+        steam && canChangeTool(game) ? { label: I18n.t("compat.title"), keepOpen: true, run: function() { compatMenu(game) } }
+          : steam ? { label: I18n.t("game.properties"),
             run: function() { Store.openInSteam("steam://gameproperties/" + game.appId) } }
           : { label: I18n.t("trouble.log"), run: function() { Store.runAndQuit(["xdg-open", Store.logPath]) } }
       ]

@@ -67,6 +67,12 @@ How the pieces talk:
   that was already in the queue, `app_update_cancel 2` pauses the one downloading,
   whichever it is, and `app_download_enable 0` pauses them all. `app_uninstall` asks
   nothing and deletes the Proton prefix too, so always confirm first.
+- **Compatibility**: `app_change_compat_tool <app> <tool> "" 250` does what Steam's own
+  dialog does, and an empty tool means automatic. The tools come from app 891390 of
+  Steam's catalogue and from `compatibilitytools.d`; `native` is Steam's alias for
+  running the Linux version. When the other platform's files are needed Steam notices a
+  few seconds later and would wait hours, so the game is then put first in the queue.
+  `config.vdf` is only read, and only for `CompatToolMapping`.
 - **Launching**: the launcher starts `omachine-run`, which outlives it, waits
   for the game and opens the launcher again. The game travels in the environment
   (`OMACHINE_GAME`), never in the arguments, which other users can read.

@@ -21,6 +21,7 @@ constexpr quint32 kPackages40 = 0x06565528;
 constexpr quint32 kApps40 = 0x07564428;
 constexpr quint32 kApps41 = 0x07564429;
 constexpr quint32 kApps42 = 0x0756442A;
+constexpr quint32 kToolsApp = 891390;
 
 QByteArray readFile(const QString &path)
 {
@@ -125,7 +126,7 @@ bool readNode(Reader &reader, VdfNode &node, const Strings *strings, int depth =
 
 class Games {
 public:
-    explicit Games(const QSet<quint32> &wanted) : m_wanted(wanted) {}
+    Games(const QSet<quint32> &wanted, QList<SteamTool> *tools) : m_wanted(wanted), m_tools(tools) {}
 
     void readSingle(const QByteArray &file)
     {
@@ -180,13 +181,18 @@ public:
 private:
     void add(quint32 id, QByteArrayView entry, quint64 headerSize, const Strings *strings)
     {
-        if (!m_wanted.contains(id))
+        const bool listsTools = m_tools && id == kToolsApp;
+        if (!listsTools && !m_wanted.contains(id))
             return;
         Reader reader(entry);
         reader.take(headerSize);
         VdfNode root;
         if (!readNode(reader, root, strings))
             return;
+        if (listsTools) {
+            readTools(root.at({u"appinfo"_s, u"extended"_s, u"compat_tools"_s}));
+            return;
+        }
         const VdfNode common = root.at({u"appinfo"_s, u"common"_s});
         SteamGame game;
         game.title = common.value(u"name"_s);
@@ -194,7 +200,23 @@ private:
             return;
         measure(game, root.at({u"appinfo"_s, u"depots"_s}),
                 common.value(u"oslist"_s).contains("linux"_L1) ? u"linux"_s : u"windows"_s);
+        game.systems = common.value(u"oslist"_s).split(u',', Qt::SkipEmptyParts);
+        const VdfNode depots = root.at({u"appinfo"_s, u"depots"_s});
+        for (auto it = depots.children.cbegin(); it != depots.children.cend(); ++it) {
+            const QString system = it->at({u"config"_s}).value(u"oslist"_s);
+            if (system == "linux"_L1 || system == "windows"_L1)
+                game.depots.insert(it.key(), system);
+        }
         found.insert(id, game);
+    }
+
+    void readTools(const VdfNode &list)
+    {
+        m_tools->clear();
+        for (auto it = list.children.cbegin(); it != list.children.cend(); ++it)
+            *m_tools << SteamTool{it.key(), it->value(u"display_name"_s), it->value(u"appid"_s),
+                                  it->value(u"from_oslist"_s) == "windows"_L1,
+                                  it->value(u"aliases"_s).toLower().split(u',', Qt::SkipEmptyParts)};
     }
 
     static void measure(SteamGame &game, const VdfNode &depots, const QString &system)
@@ -216,6 +238,7 @@ private:
     }
 
     const QSet<quint32> &m_wanted;
+    QList<SteamTool> *m_tools;
 };
 
 }
@@ -247,9 +270,9 @@ QSet<quint32> steamPackageApps(const QString &steam)
     return apps;
 }
 
-QHash<quint32, SteamGame> steamGames(const QString &steam, const QSet<quint32> &wanted)
+QHash<quint32, SteamGame> steamGames(const QString &steam, const QSet<quint32> &wanted, QList<SteamTool> *tools)
 {
-    Games games(wanted);
+    Games games(wanted, tools);
     games.readSingle(readFile(steam + u"/appcache/appinfo.vdf"_s));
     // Since November 2026 the cache is split; the new files win over an old one left behind.
     const QDir shards(steam + u"/appcache/appinfo"_s);
