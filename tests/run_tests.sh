@@ -11,6 +11,7 @@ failed=0
 stub() { printf '#!/bin/bash\n%s\n' "$2" >"$tmp/bin/$1"; chmod +x "$tmp/bin/$1"; }
 stub pgrep '[[ $1 == -u ]] || exit 1; shift 2; case "$*" in
   "-x steam") [[ -e $STATE/steam ]] ;;
+  *"shell/shell"*) [[ -e $STATE/launcher ]] ;;
   "-xo heroic") cat "$STATE/heroic" 2>/dev/null ;;
   *legendary*) [[ -e $STATE/busy ]] ;;
   *SteamLaunch*) n=$(cat "$STATE/playing" 2>/dev/null || echo 0); ((n > 0)) && echo $((n - 1)) >"$STATE/playing" && echo 999999 ;;
@@ -115,6 +116,45 @@ steam_says 'changed task to SynchronizingCloud with' - 'failed with AppError_1'
 check "returns when Steam fails" "$steam_json" "app steam -applaunch 7
 quickshell status status.cloud
 $home failed"
+
+# Steam logs each request to open its window, which must not count as an answer.
+asks() {
+  stub uwsm-app "shift; echo \"app \$*\" >>\"\$STATE/log\"
+if [[ \$1 == steam ]]; then
+  echo '[x] GameAction [AppID 7, ActionID 1] : LaunchApp waiting for user response to ShowEula \"\"' >>'$logs/console_log.txt'
+  exec /usr/bin/sleep 30
+fi
+echo '[x] ExecuteSteamURL: \"steam://open/main\"' >>'$logs/console_log.txt'
+n=\$(grep -c open/main \"\$STATE/log\"); ((n < 3)) || exit 0
+$1"
+}
+sed 's/read -r -t 2 /read -r -t 0.1 /' "$run" >"$here/.omachine-run-test"
+chmod +x "$here/.omachine-run-test"
+trap 'rm -rf "$tmp" "$here/.omachine-run-test"' EXIT
+slow="$run" run="$here/.omachine-run-test"
+asked="app steam -applaunch 7
+quickshell launcher hide
+app $here/omachine-steam open steam://open/main"
+
+reset; touch "$STATE/steam"
+asks "/usr/bin/sleep 1; echo '[x] GameAction [AppID 7, ActionID 1] : LaunchApp failed with AppError_1' >>'$logs/console_log.txt'"
+check "shows Steam once when it asks" "$steam_json" "$asked
+$home failed"
+
+reset; touch "$STATE/steam"
+asks '/usr/bin/sleep 0.6; touch "$STATE/launcher"'
+check "stops waiting once the launcher is open again" "$steam_json" "$asked"
+
+reset; touch "$STATE/steam"
+asks '/usr/bin/sleep 0.6; touch "$XDG_RUNTIME_DIR/omachine-console-left"'
+check "stops waiting on the desktop" "$steam_json" "$asked"
+rm -f "$XDG_RUNTIME_DIR/omachine-console-left"
+
+reset; touch "$STATE/steam"
+asks '/usr/bin/sleep 0.6; rm "$STATE/steam"'
+check "returns when Steam is closed" "$steam_json" "$asked
+$home failed"
+run="$slow"
 
 ((failed)) || echo "all good"
 exit "$failed"
