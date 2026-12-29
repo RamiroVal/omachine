@@ -78,15 +78,15 @@ FocusScope {
 
   function gameMenu(game) {
     menu.open(game.title, function() {
-      var entries = [{ label: I18n.t("game.play"), run: function() { Store.play(game) } }]
+      var entries = [{ icon: "play", label: I18n.t("game.play"), run: function() { Store.play(game) } }]
       if (game.source === "steam") {
-        entries.push({ label: I18n.t("game.properties"),
+        entries.push({ icon: "cog", label: I18n.t("game.properties"),
           run: function() { Store.openInSteam("steam://gameproperties/" + game.appId) } })
-        entries.push({ label: I18n.t("game.viewInSteam"),
+        entries.push({ icon: "steam", label: I18n.t("game.viewInSteam"),
           run: function() { Store.openInSteam("steam://nav/games/details/" + game.appId) } })
       }
       if (game.installPath && game.source !== "sideload")
-        entries.push({ label: I18n.t("game.folder"), run: function() { Store.runAndQuit(["xdg-open", game.installPath]) } })
+        entries.push({ icon: "folder", label: I18n.t("game.folder"), run: function() { Store.runAndQuit(["xdg-open", game.installPath]) } })
       return entries
     })
   }
@@ -95,20 +95,20 @@ FocusScope {
     I18n.findAvailable()
     menu.open(() => I18n.t("menu.title"), function() {
       return [
-        { label: I18n.t("menu.tools"), value: "Super + S", run: openTools },
-        { label: I18n.t("menu.stores"), value: "›", keepOpen: true, run: storesMenu },
-        { label: I18n.t("menu.language"), value: I18n.chosenName, keepOpen: true, run: languageMenu },
-        { label: I18n.t("menu.closeStores"), value: Store.closeStores ? I18n.t("common.yes") : I18n.t("common.no"), keepOpen: true,
+        { icon: "tools", label: I18n.t("menu.tools"), value: "Super + S", run: openTools },
+        { icon: "store", label: I18n.t("menu.stores"), more: true, keepOpen: true, run: storesMenu },
+        { icon: "language", label: I18n.t("menu.language"), value: I18n.chosenName, more: true, keepOpen: true, run: languageMenu },
+        { icon: "close", label: I18n.t("menu.closeStores"), on: Store.closeStores, keepOpen: true,
           run: Store.toggleCloseStores },
-        { label: I18n.t("menu.sounds"), value: Store.sounds ? I18n.t("common.yes") : I18n.t("common.no"), keepOpen: true, run: Store.toggleSounds },
-        { label: I18n.t("menu.art"), value: Store.downloadArt ? I18n.t("common.yes") : I18n.t("common.no"), keepOpen: true, run: Store.toggleArt },
-        { label: I18n.t("menu.lock"), run: Store.lock },
-        { label: I18n.t("menu.suspend"), run: function() { Quickshell.execDetached(["systemctl", "suspend"]) } },
-        { label: I18n.t("menu.restart"), keepOpen: true,
+        { icon: "sound", label: I18n.t("menu.sounds"), on: Store.sounds, keepOpen: true, run: Store.toggleSounds },
+        { icon: "image", label: I18n.t("menu.art"), on: Store.downloadArt, keepOpen: true, run: Store.toggleArt },
+        { icon: "lock", label: I18n.t("menu.lock"), run: Store.lock },
+        { icon: "suspend", label: I18n.t("menu.suspend"), run: function() { Quickshell.execDetached(["systemctl", "suspend"]) } },
+        { icon: "restart", label: I18n.t("menu.restart"), keepOpen: true,
           run: function() { confirm("menu.restartQuestion", "menu.restart", ["omarchy-system", "reboot"]) } },
-        { label: I18n.t("menu.shutdown"), keepOpen: true,
+        { icon: "power", label: I18n.t("menu.shutdown"), keepOpen: true,
           run: function() { confirm("menu.shutdownQuestion", "menu.shutdown", ["omarchy-system", "shutdown"]) } },
-        { label: I18n.t("menu.desktop"), run: function() { Store.leave() } }
+        { icon: "desktop", label: I18n.t("menu.desktop"), run: function() { Store.leave() } }
       ]
     })
   }
@@ -144,7 +144,7 @@ FocusScope {
   function storesMenu() {
     menu.open(() => I18n.t("menu.stores"), function() {
       return Object.keys(Store.storeNames).map(function(id) {
-        return { label: Store.storeNames[id], value: Store.sources[id] ? I18n.t("store.on") : I18n.t("store.off"),
+        return { label: Store.storeNames[id], on: Store.sources[id] === true,
           keepOpen: true, run: function() { Store.toggleSource(id) } }
       })
     })

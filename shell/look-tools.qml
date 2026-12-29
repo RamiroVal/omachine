@@ -21,8 +21,14 @@ ShellRoot {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.px(156)
         dialog: confirm
+        keyboard: letters
         shown: true
         function survey() {}
+      }
+      ToolsKeyboard {
+        id: letters
+        anchors { left: parent.left; bottom: tools.top; leftMargin: Theme.px(20); bottomMargin: Theme.px(12) }
+        panel: tools
       }
       MenuDialog { id: confirm; anchors.fill: parent }
     }

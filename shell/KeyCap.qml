@@ -6,16 +6,14 @@ Rectangle {
   property string key: ""
   readonly property bool face: Gamepad.connected && ["A", "B", "X", "Y"].indexOf(key) >= 0
   readonly property string tint: Gamepad.colors[key] || ""
-  readonly property bool blended: onAccent && Qt.colorEqual(color, Theme.accent)
-  property bool onAccent: false
 
   opacity: Gamepad.ready ? 1 : 0
   implicitHeight: Theme.px(22)
   implicitWidth: face ? implicitHeight : Math.max(implicitHeight, label.implicitWidth + Theme.px(12))
   radius: face ? height / 2 : Math.min(Theme.rounding, height / 2)
   color: tint !== "" ? Theme.pick(tint, Theme.raised) : Theme.raised
-  border.width: tint !== "" && !blended ? 0 : Math.max(1, Theme.px(1))
-  border.color: blended ? Theme.accentText : Theme.line
+  border.width: tint !== "" ? 0 : Math.max(1, Theme.px(1))
+  border.color: Theme.line
 
   readonly property string text: Gamepad.labels[key] || key
   readonly property color ink: tint !== "" ? Theme.inkOn(color) : Theme.strong

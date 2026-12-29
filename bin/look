@@ -16,9 +16,9 @@ shift
 if [[ $view == look-tools ]]; then
   for action in "$@"; do
     case "$action" in
-    left | right | up | down | discard | back) ;;
+    left | right | up | down | discard | back | search) ;;
     *)
-      echo "With --tools the actions are: left right up down discard back" >&2
+      echo "With --tools the actions are: left right up down discard back search" >&2
       exit 1
       ;;
     esac

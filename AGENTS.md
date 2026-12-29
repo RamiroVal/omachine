@@ -40,7 +40,7 @@ out of scope for now.
 | `shell/shell.qml` | Window, gamepad socket, IPC, Hyprland events |
 | `shell/Launcher.qml` | Input routing, menus, sections |
 | `shell/HomeView.qml`, `LibraryView.qml` | The two sections |
-| `shell/tools.qml`, `Tools.qml`, `Controls.qml` | Tools panel, a separate process |
+| `shell/tools.qml`, `Tools.qml`, `ToolsKeyboard.qml`, `Controls.qml` | Tools panel, a separate process |
 | `shell/osd.qml`, `Osd.qml` | Volume and brightness indicator, a separate process |
 | `shell/Store.qml` | Games, settings, launching. Singleton |
 | `shell/Theme.qml`, `I18n.qml`, `Sounds.qml`, `Machine.qml`, `Gamepad.qml`, `IdleLock.qml` | Theme, language, sounds, sensors, gamepad family, idle lock. Singletons |

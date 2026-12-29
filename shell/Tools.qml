@@ -11,9 +11,16 @@ Rectangle {
   property bool searching: false
   property int index: 0
   property bool onControls: false
+  // The gamepad's way to the search: left of the first app, and then the letters.
+  property bool onField: false
+  property bool typing: false
+  property var keyboard: null
+  property alias query: search.text
+  readonly property bool amongApps: !onControls && !onField
 
   color: Theme.bar
   property bool shown: false
+  onShownChanged: { typing = false; onField = false }
   property real hiddenPart: shown ? 0 : 1
   signal hidden()
   transform: Translate { y: root.hiddenPart * root.height }
@@ -128,6 +135,18 @@ Rectangle {
     opening = slug(app)
     Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-tools"), "open", app.id + ".desktop"])
   }
+  function startTyping() {
+    onControls = false
+    onField = true
+    if (!Gamepad.connected || !keyboard) { searching = true; search.forceActiveFocus(); return }
+    keyboard.start()
+    typing = true
+  }
+  // With something written it goes to what was found.
+  function stopTyping() {
+    typing = false
+    onField = query === ""
+  }
   function closable(app) { return app ? windowsOf(app).filter(window => window.place !== "elsewhere") : [] }
   function confirmClose(app) {
     if (!dialog || closable(app).length === 0) return
@@ -145,13 +164,18 @@ Rectangle {
 
   function input(action) {
     if (!shown) return
-    var state = () => [index, onControls, controls.index, controls.volume, controls.brightness].join()
+    var state = () => [index, onControls, onField, typing, controls.index, controls.volume, controls.brightness].join()
     var before = state()
     if (dialog && dialog.opened && action !== "tools" && action !== "close") {
       var entry = dialog.index
       dialog.input(action)
       if (!dialog.opened && action !== "accept") Sounds.play("back")
       else if (dialog.index !== entry) Sounds.play("move")
+      return
+    }
+    var letter = action.replace(/^\+/, "")
+    if (typing && ["up", "down", "left", "right", "accept", "options", "discard", "menu", "back"].indexOf(letter) >= 0) {
+      keyboard.input(letter)
       return
     }
     act(action)
@@ -164,13 +188,19 @@ Rectangle {
     if (action === "prevLetter" || action === "nextLetter") controls.step("volume", action === "nextLetter" ? 5 : -5)
     else if (action === "prevTab" || action === "nextTab") controls.step("brightness", action === "nextTab" ? 5 : -5)
     else if (action === "options") controls.toggleMute()
-    else if (action === "discard") { if (!onControls) confirmClose(apps[index]) }
+    else if (action === "discard") { if (amongApps) confirmClose(apps[index]) }
     else if (action === "tools" || action === "close") closeRequested()
-    else if (action === "back") { if (controls.adjusting) controls.adjusting = false; else closeRequested() }
-    else if (action === "up") onControls = controls.items.length > 0
+    else if (action === "search") startTyping()
+    else if (action === "back") {
+      if (controls.adjusting) controls.adjusting = false
+      else if (query !== "") query = ""
+      else closeRequested()
+    }
+    else if (action === "up") { onControls = controls.items.length > 0; if (onControls) onField = false }
     else if (action === "down") onControls = false
     else if (onControls) controls.input(action)
-    else if (action === "left") index = Math.max(0, index - 1)
+    else if (onField) { if (action === "accept") startTyping(); else if (action === "right" && apps.length > 0) onField = false }
+    else if (action === "left") { if (index > 0) index--; else onField = true }
     else if (action === "right") index = Math.min(apps.length - 1, index + 1)
     else if (action === "accept") toggle(apps[index])
   }
@@ -189,12 +219,12 @@ Rectangle {
     width: Theme.px(230)
     height: Theme.px(44)
     radius: Theme.rounding
-    color: Theme.background
+    color: root.onField && !root.typing ? Theme.selection : Theme.background
     border.width: Theme.px(2)
-    border.color: root.searching ? Theme.accent : Theme.line
+    border.color: root.searching || root.onField || root.typing ? Theme.accent : Theme.line
     Label {
       anchors { left: parent.left; leftMargin: Theme.px(14); verticalCenter: parent.verticalCenter }
-      visible: search.text === ""
+      visible: search.text === "" && !root.typing
       text: I18n.t("tools.search")
       size: 15
       color: Theme.text
@@ -203,8 +233,9 @@ Rectangle {
       id: search
       anchors { fill: parent; leftMargin: Theme.px(14); rightMargin: Theme.px(14) }
       verticalAlignment: TextInput.AlignVCenter
+      opacity: root.typing ? 0 : 1
       clip: true
-      onTextChanged: root.onControls = false
+      onTextChanged: { root.onControls = false; if (!root.typing) root.onField = false }
       color: Theme.strong
       selectionColor: Theme.selection
       font.family: Theme.font
@@ -217,6 +248,12 @@ Rectangle {
         event.accepted = true
         root.input(action)
       }
+    }
+    Written {
+      anchors.fill: search
+      visible: root.typing
+      text: root.query
+      size: 15
     }
     MouseArea {
       anchors.fill: parent
@@ -263,7 +300,7 @@ Rectangle {
         color: Theme.selection
         border.width: Theme.px(2)
         border.color: Theme.accent
-        opacity: root.onControls ? 0.35 : 1
+        opacity: root.amongApps ? 1 : 0.35
         Behavior on opacity { NumberAnimation { duration: Theme.duration(140) } }
       }
     }
@@ -272,7 +309,7 @@ Rectangle {
       id: tile
       required property var modelData
       required property int index
-      readonly property bool current: root.index === index && !root.onControls
+      readonly property bool current: root.index === index && root.amongApps
       readonly property string place: root.placeOf(modelData)
       readonly property bool opening: place === "" && root.opening === root.slug(modelData)
       width: row.step
@@ -330,7 +367,7 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: function(mouse) {
-          root.onControls = false
+          root.onControls = root.onField = root.typing = false
           root.index = tile.index
           if (mouse.button === Qt.RightButton) root.confirmClose(tile.modelData)
           else root.toggle(tile.modelData)
@@ -349,17 +386,17 @@ Rectangle {
 
   Row {
     id: hint
-    readonly property real space: root.width - controls.contentWidth
-    readonly property bool closing: !root.onControls && root.closable(root.apps[root.index]).length > 0
+    readonly property real space: root.width - controls.contentWidth - (root.query !== "" ? Theme.px(90) : 0)
+    readonly property bool closing: root.amongApps && root.closable(root.apps[root.index]).length > 0
     readonly property bool roomy: Gamepad.connected && space > Theme.px(closing ? 390 : 280)
     anchors { right: parent.right; rightMargin: Theme.px(20); verticalCenter: controls.verticalCenter }
     spacing: Theme.px(8)
-    KeyCap { visible: hint.roomy; key: "X"; anchors.verticalCenter: parent.verticalCenter }
-    Label { visible: hint.roomy; text: I18n.t("hint.mute") + "  "; size: 15; anchors.verticalCenter: parent.verticalCenter }
+    KeyCap { visible: hint.roomy && !root.typing; key: "X"; anchors.verticalCenter: parent.verticalCenter }
+    Label { visible: hint.roomy && !root.typing; text: I18n.t("hint.mute") + "  "; size: 15; anchors.verticalCenter: parent.verticalCenter }
     KeyCap { visible: hint.closing && hint.space > Theme.px(260); key: Gamepad.connected ? "Y" : I18n.t("key.delete"); anchors.verticalCenter: parent.verticalCenter }
     Label { visible: hint.closing && hint.space > Theme.px(260); text: I18n.t("common.close") + "  "; size: 15; anchors.verticalCenter: parent.verticalCenter }
     KeyCap { key: Gamepad.connected ? "B" : "Super + S"; anchors.verticalCenter: parent.verticalCenter }
-    Label { text: I18n.t("common.back"); size: 15; anchors.verticalCenter: parent.verticalCenter }
+    Label { text: I18n.t(root.typing ? "common.cancel" : root.query !== "" ? "hint.clear" : "common.back"); size: 15; anchors.verticalCenter: parent.verticalCenter }
     TapHandler { onTapped: root.closeRequested() }
   }
 }

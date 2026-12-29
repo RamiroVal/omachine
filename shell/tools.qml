@@ -17,7 +17,22 @@ ShellRoot {
     onScreenChanged: if (screen) Theme.unit = Math.min(screen.height / 720, screen.width / 1100)
     Component.onCompleted: if (screen) Theme.unit = Math.min(screen.height / 720, screen.width / 1100)
 
-    Tools { id: tools; anchors.fill: parent; dialog: confirm; Component.onCompleted: shown = true; onHidden: Qt.quit() }
+    Tools { id: tools; anchors.fill: parent; dialog: confirm; keyboard: letters; Component.onCompleted: shown = true; onHidden: Qt.quit() }
+  }
+
+  PanelWindow {
+    anchors { left: true; bottom: true }
+    margins { left: Theme.px(20); bottom: Theme.px(12) }
+    visible: letters.opacity > 0
+    exclusiveZone: 0
+    implicitWidth: letters.implicitWidth
+    implicitHeight: letters.implicitHeight
+    color: "transparent"
+    WlrLayershell.namespace: "omachine-tools-keyboard"
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+    ToolsKeyboard { id: letters; anchors.fill: parent; panel: tools }
   }
 
   PanelWindow {
