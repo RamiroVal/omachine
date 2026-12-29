@@ -8,6 +8,7 @@ field() { jq -r ".$1 // \"\"" <<<"$game"; }
 list() { jq -j "$1 | . + \"\\u0000\"" <<<"$game"; }
 closed=()
 problem=""
+note() { logger -t omachine -- "$*"; }
 mapfile -d '' -t launch < <(list '.launch[]')
 
 steam_game() { pgrep -u "$UID" -of 'SteamLaunch AppId='"${1:-}"; }
@@ -185,6 +186,7 @@ play_heroic() {
   ((status != 0 && SECONDS - started < 60)) && problem=closed
 }
 
+note "opening $(field id)"
 if [[ $(field source) == steam ]]; then
   play_steam
   (sleep 6; "$here/omachine-steam" release "$$") >/dev/null 2>&1 </dev/null &
@@ -194,5 +196,6 @@ else
   reopen_stores
 fi
 
+note "back from $(field id)${problem:+: $problem}"
 [[ -e $XDG_RUNTIME_DIR/omachine-console-left ]] && exit 0
 exec uwsm-app -- "$here/omachine" --return "$(field section):$(field id)" $problem

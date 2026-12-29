@@ -1,0 +1,26 @@
+#!/bin/bash
+
+# What is needed to find out what went wrong, ready to be shared.
+
+here="$(dirname "$(realpath "$0")")"
+unit="${OMACHINE_UNIT:-omachine-console}"
+
+report() {
+  echo "Omachine $(jq -r .version "$here/../manifest.json") $(cut -c1-7 "$here/../.installed" 2>/dev/null || git -C "$here" rev-parse --short HEAD 2>/dev/null)"
+  echo "Omarchy $(omarchy-version 2>/dev/null)"
+  hyprctl version 2>/dev/null | head -1
+  uname -r
+  echo
+  echo "Console mode: $(systemctl --user is-active "$unit")"
+  echo "Gamepad service: $(systemctl --user is-active omachine-pad)"
+  echo "Keys: $(hyprctl submap 2>&1)"
+  hyprctl -j monitors 2>/dev/null | jq -r '.[] | "Screen \(.id): \(.width)x\(.height), scale \(.scale), focused \(.focused), special \(.specialWorkspace.name)"'
+  pgrep -u "$UID" -af 'shell/(shell|tools|osd)\.qml$|/omachine-(run|console|pad)' 2>/dev/null
+  echo
+  journalctl --user --since "-2 days" -n 600 -o short-iso --no-hostname --no-pager \
+    -t omachine -t omachine-console -t omachine-pad 2>/dev/null
+  echo
+  coredumpctl list --since "-2 days" --no-pager quickshell Hyprland 2>/dev/null
+}
+
+report | sed "s|$HOME|~|g; s|\b$USER\b|user|g"

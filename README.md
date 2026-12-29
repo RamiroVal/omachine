@@ -223,6 +223,22 @@ The volume and brightness indicator is `bin/console/omarchy-osd`, which comes
 before Omarchy's in the PATH of these bindings. It opens on a change and closes by
 itself.
 
+## When something goes wrong
+
+Omachine writes what it does to the system's journal, which survives a restart.
+This collects the last two days, with the versions and the screens:
+
+```bash
+omachine --log > omachine.txt
+```
+
+Nothing is sent anywhere. Your user name is removed, but read it before sharing it: it has
+the identifiers of the games you opened. If a game from Heroic doesn't open,
+`~/.cache/omachine/launch.log` has what it printed.
+
+If the screen ever stops answering, press Ctrl + Alt + F3, log in, run
+`systemctl --user stop omachine-console` and go back with Ctrl + Alt + F1.
+
 ## Translating
 
 Copy `shell/i18n/en.json` to the language's code (`fr.json`, or `pt-BR.json` for a

@@ -160,11 +160,16 @@ function M.enter()
   end
 end
 
+local function toggle_tools()
+  hl.dispatch(hl.dsp.workspace.toggle_special("scratchpad"))
+end
+
 function M.leave()
+  -- A reload keeps the submap but forgets everything else, and would leave the keyboard dead.
+  if hl.get_current_submap() == MAP then hl.dispatch(hl.dsp.submap("reset")) end
   if not M.active then return end
   M.active = false
-  if hl.get_current_submap() == MAP then hl.dispatch(hl.dsp.submap("reset")) end
-  if tools_open() then M.tools() end
+  if tools_open() then toggle_tools() end
   for _, window in ipairs(hl.get_windows()) do
     local from = M.moved[window.address]
     local at = window.workspace and window.workspace.name
@@ -180,8 +185,9 @@ function M.leave()
 end
 
 function M.tools()
+  if not M.active then M.enter() end
   local opening = not tools_open()
-  hl.dispatch(hl.dsp.workspace.toggle_special("scratchpad"))
+  toggle_tools()
   if opening then hl.exec_cmd("'" .. M.bin .. "/omachine-tools' bar") end
 end
 

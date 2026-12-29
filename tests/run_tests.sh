@@ -23,6 +23,7 @@ stub waitpid '[[ -e $STATE/game.pid ]] && exec /usr/bin/waitpid "$@"; true'
 stub quickshell 'echo "quickshell ${*: -2}" >>"$STATE/log"'
 export OMACHINE_PROCS=/dev/null
 stub sleep 'true'
+stub logger 'true'
 stub omarchy-notification-send 'echo "notify $*" >>"$STATE/log"'
 stub thegame 'echo "game $*" >>"$STATE/log"; exit ${EXIT:-0}'
 

@@ -73,17 +73,28 @@ ShellRoot {
     if (closing) return
     closing = true
     Sounds.play("back")
-    Quickshell.execDetached(["hyprctl", "eval", "omachine.tools()"])
+    Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-console"), "tools"])
+  }
+  // Without an answer it has to be possible to try again.
+  Timer {
+    interval: 1500
+    running: closing
+    onTriggered: { console.warn("the tools didn't close"); closing = false }
   }
   Connections { target: tools; function onCloseRequested() { close() } }
 
   Connections {
     target: Hyprland
     function onRawEvent(event) {
+      if (event.name === "configreloaded") {
+        console.info("Hyprland reloaded, which drops the keys")
+        Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-console"), "start"])
+      }
       if (event.name !== "activespecial") return
+      console.info("special workspace: " + event.data)
       tools.shown = event.data.startsWith("special:scratchpad")
-      if (tools.shown) closing = false
-      else confirm.opened = false
+      closing = false
+      if (!tools.shown) confirm.opened = false
     }
   }
 
