@@ -102,6 +102,7 @@ is already open.
 | Switch section | LB / RB | Tab |
 | Jump by letter | LT / RT | Page Up / Page Down |
 | Tools | View + Menu (⧉ + ≡) | Super + S |
+| Search in the tools | Left from the first app, then A | Left from the first app, then Enter |
 
 The Xbox (or PS) button opens Omachine from the desktop and closes it when it
 is open. With something full screen it does nothing: in a game, it is Steam's.
@@ -222,6 +223,22 @@ The volume and brightness indicator is `bin/console/omarchy-osd`, which comes
 before Omarchy's in the PATH of these bindings. It opens on a change and closes by
 itself.
 
+## When something goes wrong
+
+Omachine writes what it does to the system's journal, which survives a restart.
+This collects the last two days, with the versions and the screens:
+
+```bash
+omachine --log > omachine.txt
+```
+
+Nothing is sent anywhere. Your user name is removed, but read it before sharing it: it has
+the identifiers of the games you opened. If a game from Heroic doesn't open,
+`~/.cache/omachine/launch.log` has what it printed.
+
+If the screen ever stops answering, press Ctrl + Alt + F3, log in, run
+`systemctl --user stop omachine-console` and go back with Ctrl + Alt + F1.
+
 ## Translating
 
 Copy `shell/i18n/en.json` to the language's code (`fr.json`, or `pt-BR.json` for a
@@ -255,7 +272,7 @@ LOOK_SIZE=1366x768 bin/look --tools /tmp/close.png discard     # its dialog
 The words after the image are the actions to take first: `left`, `right`, `up`,
 `down`, `accept`, `back`, `options`, `menu`, `nextTab`, `prevTab`, `nextLetter`,
 `prevLetter`, and `launching` for the screen shown while a game opens. With `--tools`:
-`left`, `right`, `up`, `down`, `discard` and `back`.
+`left`, `right`, `up`, `down`, `discard`, `back` and `search`.
 
 | Variable | Example | Default |
 |---|---|---|

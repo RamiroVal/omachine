@@ -17,7 +17,22 @@ ShellRoot {
     onScreenChanged: if (screen) Theme.unit = Math.min(screen.height / 720, screen.width / 1100)
     Component.onCompleted: if (screen) Theme.unit = Math.min(screen.height / 720, screen.width / 1100)
 
-    Tools { id: tools; anchors.fill: parent; dialog: confirm; Component.onCompleted: shown = true; onHidden: Qt.quit() }
+    Tools { id: tools; anchors.fill: parent; dialog: confirm; keyboard: letters; Component.onCompleted: shown = true; onHidden: Qt.quit() }
+  }
+
+  PanelWindow {
+    anchors { left: true; bottom: true }
+    margins { left: Theme.px(20); bottom: Theme.px(12) }
+    visible: letters.opacity > 0
+    exclusiveZone: 0
+    implicitWidth: letters.implicitWidth
+    implicitHeight: letters.implicitHeight
+    color: "transparent"
+    WlrLayershell.namespace: "omachine-tools-keyboard"
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+    ToolsKeyboard { id: letters; anchors.fill: parent; panel: tools }
   }
 
   PanelWindow {
@@ -58,17 +73,28 @@ ShellRoot {
     if (closing) return
     closing = true
     Sounds.play("back")
-    Quickshell.execDetached(["hyprctl", "eval", "omachine.tools()"])
+    Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-console"), "tools"])
+  }
+  // Without an answer it has to be possible to try again.
+  Timer {
+    interval: 1500
+    running: closing
+    onTriggered: { console.warn("the tools didn't close"); closing = false }
   }
   Connections { target: tools; function onCloseRequested() { close() } }
 
   Connections {
     target: Hyprland
     function onRawEvent(event) {
+      if (event.name === "configreloaded") {
+        console.info("Hyprland reloaded, which drops the keys")
+        Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-console"), "start"])
+      }
       if (event.name !== "activespecial") return
+      console.info("special workspace: " + event.data)
       tools.shown = event.data.startsWith("special:scratchpad")
-      if (tools.shown) closing = false
-      else confirm.opened = false
+      closing = false
+      if (!tools.shown) confirm.opened = false
     }
   }
 

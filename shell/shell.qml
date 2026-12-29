@@ -83,6 +83,10 @@ ShellRoot {
   Connections {
     target: Hyprland
     function onRawEvent(event) {
+      if (event.name === "configreloaded" && !Store.exiting && !Store.leaving) {
+        console.info("Hyprland reloaded, which drops the keys")
+        Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-console"), "start"])
+      }
       if (event.name !== "activespecial") return
       var open = event.data.startsWith("special:scratchpad")
       if (Store.tools && !open) toolsLeaving.restart()

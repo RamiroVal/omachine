@@ -14,7 +14,8 @@ stub() { printf '#!/bin/bash\n%s\n' "$2" >"$tmp/bin/$1"; chmod +x "$tmp/bin/$1";
 open_shell="systemd-run --user --quiet --collect $tmp/bin/quickshell -n -p $OMARCHY_PATH/shell >/dev/null 2>&1 </dev/null"
 stub hyprctl "case \$1 in
 dispatch) $open_shell ;;
-eval) case \$2 in *'enter()') echo enter ;; *'leave()') echo leave ;; esac >>$tmp/hypr ;;
+eval) case \$2 in *'enter()') echo enter ;; *'leave()') echo leave ;; *'tools()') echo tools >>$tmp/tools ;; esac >>$tmp/hypr
+[[ -e $tmp/broken ]] && echo 'error: broken' || echo ok ;;
 esac
 true"
 stub quickshell "case \$1 in
@@ -25,6 +26,7 @@ esac"
 stub omarchy-shell 'echo true'
 stub omarchy-hyprland-session-locked "[[ -e $tmp/locked ]]"
 stub omarchy-system-lock "touch $tmp/locked"
+stub logger "echo \"\${*:4}\" >>$tmp/log"
 stub dbus-monitor "tail -n 0 -F $tmp/bus 2>/dev/null"
 
 shell_is() {
@@ -63,7 +65,14 @@ echo "   boolean true" >>"$tmp/bus"; shell_is on "before suspend"
 touch "$tmp/locked"; sleep 1.5; shell_is on "suspended"
 rm "$tmp/locked"; shell_is off "after unlock"
 
+"$console" tools
+[[ -e $tmp/tools ]] || { echo "FAIL the tools don't open"; failed=1; }
+touch "$tmp/broken"; "$console" tools; rm "$tmp/broken"
+grep -q "tools failed: error: broken" "$tmp/log" || { echo "FAIL errors aren't logged: $(cat "$tmp/log")"; failed=1; }
+
 "$console" leave; shell_is on "on leave"
+"$console" tools
+grep -q "outside console mode" "$tmp/log" || { echo "FAIL tools outside console mode"; failed=1; }
 "$console" start; shell_is off "on entering again"
 pkill -f "^sleep 9$$\$"; shell_is on "when the launcher dies"
 

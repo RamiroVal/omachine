@@ -40,7 +40,7 @@ out of scope for now.
 | `shell/shell.qml` | Window, gamepad socket, IPC, Hyprland events |
 | `shell/Launcher.qml` | Input routing, menus, sections |
 | `shell/HomeView.qml`, `LibraryView.qml` | The two sections |
-| `shell/tools.qml`, `Tools.qml`, `Controls.qml` | Tools panel, a separate process |
+| `shell/tools.qml`, `Tools.qml`, `ToolsKeyboard.qml`, `Controls.qml` | Tools panel, a separate process |
 | `shell/osd.qml`, `Osd.qml` | Volume and brightness indicator, a separate process |
 | `shell/Store.qml` | Games, settings, launching. Singleton |
 | `shell/Theme.qml`, `I18n.qml`, `Sounds.qml`, `Machine.qml`, `Gamepad.qml`, `IdleLock.qml` | Theme, language, sounds, sensors, gamepad family, idle lock. Singletons |
@@ -64,6 +64,12 @@ How the pieces talk:
   (`OMACHINE_GAME`), never in the arguments, which other users can read.
 - **Console mode**: `omachine-console` runs as a transient systemd unit that
   restores Omarchy's shell even if the launcher fails.
+- **Reloads**: when Hyprland reloads it forgets our keys and Lua state but stays in our
+  submap, so no key works. The launcher and the tools enter again on `configreloaded`,
+  and `console.lua` can't assume that `omachine` still remembers anything.
+- **Log**: scripts use `logger -t omachine` and QML `console.info`, both in the user's
+  journal; `omachine --log` collects them. Log decisions and failures, never window
+  titles or what the user writes.
 - **Settings**: `~/.config/omachine/config.json`, written only by `Store.qml`.
   `tools.json`, beside it, is the order of the tools, written only by `Tools.qml`.
 

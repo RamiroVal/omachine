@@ -116,21 +116,10 @@ Item {
         NumberAnimation { target: info; property: "opacity"; from: 0; to: 1; duration: Theme.duration(240); easing.type: Easing.OutCubic }
       }
 
-      Rectangle {
+      Chip {
         visible: root.game !== null
-        width: badge.implicitWidth + Theme.px(16)
-        height: Theme.px(22)
-        radius: Theme.rounding
-        color: Theme.strong
-        Label {
-          id: badge
-          anchors.centerIn: parent
-          text: root.game ? Store.storeNames[root.game.source].toUpperCase() : ""
-          size: 12
-          font.bold: true
-          font.letterSpacing: Theme.px(0.5)
-          color: Theme.inkOn(Theme.strong)
-        }
+        text: root.game ? Store.storeNames[root.game.source] : ""
+        size: 13
       }
       Label {
         width: parent.width
