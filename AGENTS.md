@@ -96,6 +96,9 @@ What may keep running:
 - Add or update a test for every behavior that can be tested, and README.md when
   what the user sees changes.
 - Add a new helper to both `CMakeLists.txt` and `install.sh`.
+- When `share/omachine-pad.service` changes, add its SHA-256 to `published_units` in
+  `install.sh`, and keep the old ones: it is how an update tells its own unit from an
+  edited one.
 
 ## Don't
 

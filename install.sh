@@ -25,10 +25,21 @@ entries=(
   "$service:shell/bin/omachine-pad"
 )
 
-# The unit is a copy, since systemd treats a linked one differently, so it is
-# recognized by the command it runs.
+# Every version of share/omachine-pad.service ever published, by its SHA-256.
+published_units=(
+  6b4485eb10105e960166cafdfe843a9721b6df1f667f36ae8339e29151be09b0
+)
+
+# The unit is a copy, since systemd treats a linked one differently. It only counts as
+# Omachine's while it is exactly as it was installed: an edited one is the user's.
 owns_unit() {
-  [[ -f $unit && ! -L $unit ]] && grep -qxF 'ExecStart=%h/.local/bin/omachine-pad' "$unit"
+  local root sum
+  [[ -f $unit && ! -L $unit ]] || return 1
+  for root in "$project" "$app" "$previous"; do
+    if cmp -s "$unit" "$root/share/omachine-pad.service"; then return 0; fi
+  done
+  sum="$(sha256sum <"$unit")" || return 1
+  [[ " ${published_units[*]} " == *" ${sum%% *} "* ]]
 }
 
 owns_link() {
@@ -58,12 +69,12 @@ check_foreign() {
   local found
   found="$(foreign)"
   [[ -n $found ]] || return 0
-  printf "These files don't belong to Omachine. Move them away and try again:\n%s\n" "$found" >&2
+  printf "These files don't belong to Omachine, or were edited. Move them away and try again:\n%s\n" "$found" >&2
   return 1
 }
 
 link() {
-  local item path state
+  local item path
   check_foreign || return 1
   mkdir -p "$(dirname "$command")" "$(dirname "$entry")" "$(dirname "$unit")" "$(dirname "$icon")" || return 1
   for item in "${entries[@]}"; do
@@ -74,13 +85,19 @@ link() {
   systemctl --user daemon-reload || return 1
   systemctl --user enable omachine-pad.service || return 1
   systemctl --user restart omachine-pad.service || return 1
-  # Starting succeeds even when the program fails right after.
+  # Starting succeeds even when a condition isn't met or the program fails right after.
   sleep 1
-  state="$(systemctl --user is-active omachine-pad.service || true)"
-  if [[ $state == failed || $state == activating ]]; then
-    echo "omachine-pad.service doesn't start" >&2
-    return 1
-  fi
+  is_running
+}
+
+# Anything but a clear yes is a no.
+is_running() {
+  local state restarts
+  state="$(systemctl --user show --property=ActiveState --value omachine-pad.service)" || state=unknown
+  restarts="$(systemctl --user show --property=NRestarts --value omachine-pad.service)" || restarts=unknown
+  [[ $state == active && $restarts == 0 ]] && return 0
+  echo "omachine-pad.service isn't running (state: ${state:-unknown}, restarts: ${restarts:-unknown})" >&2
+  return 1
 }
 
 unlink_entries() {
@@ -103,7 +120,7 @@ remove() {
     if [[ ! -L $path && -f $path/.installed ]]; then rm -rf "${path:?}"; fi
   done
   kept="$(foreign)"
-  [[ -z $kept ]] || printf "Kept, since they don't belong to Omachine:\n%s\n" "$kept"
+  [[ -z $kept ]] || printf "Kept, since they don't belong to Omachine or were edited:\n%s\n" "$kept"
   echo "Omachine uninstalled."
 }
 
@@ -136,15 +153,23 @@ roll_back() {
   fi
 }
 
+# A new file every time, so that whatever is at that path is replaced and never written to.
+start_log() {
+  local new
+  new="$(mktemp "$log.XXXXXX")" || return 1
+  mv -fT "$new" "$log" || { rm -f "$new"; return 1; }
+}
+
 from_plugin() {
   local version status
   version="$(git -C "$project" rev-parse HEAD)"
   [[ $version != "$(cat "$app/.installed" 2>/dev/null)" ]] || return 0
+  start_log
   if owns_link "$command" bin/omachine && [[ $(readlink "$command") != "$app/"* ]]; then
-    echo "Omachine is already installed from $(readlink "$command")" >"$log"
+    echo "Omachine is already installed from $(readlink "$command")" >>"$log"
     return 0
   fi
-  if ! check_foreign 2>"$log"; then
+  if ! check_foreign 2>>"$log"; then
     omarchy-notification-send -u critical "Omachine wasn't installed" "Some files are in the way. See $log" || true
     return 1
   fi
@@ -152,7 +177,7 @@ from_plugin() {
   omarchy-notification-send "Installing Omachine" "This takes a moment" || true
   # A subshell of its own: "set -e" is ignored in a function tested by "if".
   set +e
-  (set -e; roll_back; install_copy "$version") >"$log" 2>&1 9>&-
+  (set -e; roll_back; install_copy "$version") >>"$log" 2>&1 9>&-
   status=$?
   ((status == 0)) || roll_back >>"$log" 2>&1 9>&-
   set -e
@@ -165,8 +190,11 @@ from_plugin() {
 }
 
 main() {
-  mkdir -p "$(dirname "$log")"
-  exec 9>"$log.lock"
+  local folder
+  folder="$(dirname "$log")"
+  mkdir -p "$folder"
+  # The folder itself is the lock, so there is no file to create or overwrite.
+  exec 9<"$folder"
   flock 9
   case "${1:-}" in
   "")
