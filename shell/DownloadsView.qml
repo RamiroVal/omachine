@@ -143,7 +143,17 @@ Item {
     model: rows
     moveDisplaced: Transition { NumberAnimation { property: "y"; duration: Theme.duration(180); easing.type: Easing.OutCubic } }
     move: Transition { NumberAnimation { property: "y"; duration: Theme.duration(180); easing.type: Easing.OutCubic } }
-    highlightMoveDuration: Theme.duration(150)
+    highlightMoveDuration: Theme.duration(180)
+    highlightResizeDuration: 0
+    // While arranging, each row shows by itself whether it is the current one.
+    highlight: Rectangle {
+      z: 2
+      visible: !root.arranging
+      radius: Theme.rounding
+      color: Theme.cursorFill
+      border.width: Theme.px(2)
+      border.color: Theme.accent
+    }
     delegate: Rectangle {
       id: row
       required property int index
@@ -161,9 +171,10 @@ Item {
       width: ListView.view.width
       height: Theme.px(112)
       radius: Theme.rounding
-      color: current ? Theme.raised : Theme.bar
+      readonly property bool marked: root.arranging && current
+      color: marked ? Theme.raised : Theme.bar
       border.width: Theme.px(2)
-      border.color: current ? Theme.accent : Theme.line
+      border.color: marked ? Theme.accent : Theme.line
 
       Rectangle {
         id: cover

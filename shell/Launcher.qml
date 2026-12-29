@@ -112,23 +112,23 @@ FocusScope {
 
   function gameMenu(game) {
     menu.open(game.title, function() {
-      var entries = game.installed ? [{ label: I18n.t("game.play"), run: function() { Store.play(game) } }] : []
-      if (!game.installed && Store.progressOf(game)) entries.push({ label: I18n.t("download.manage"),
+      var entries = game.installed ? [{ icon: "play", label: I18n.t("game.play"), run: function() { Store.play(game) } }] : []
+      if (!game.installed && Store.progressOf(game)) entries.push({ icon: "download", label: I18n.t("download.manage"),
         run: function() { section = 3 } })
-      else if (!game.installed && Store.folder) entries.push({ label: I18n.t("game.install"), keepOpen: true, run: function() { storageMenu(game) } })
+      else if (!game.installed && Store.folder) entries.push({ icon: "download", label: I18n.t("game.install"), more: true, keepOpen: true, run: function() { storageMenu(game) } })
       if (game.source === "steam") {
-        if (canChangeTool(game)) entries.push({ label: I18n.t("compat.title"), value: Store.versionText(game), keepOpen: true,
+        if (canChangeTool(game)) entries.push({ icon: "tune", label: I18n.t("compat.title"), value: Store.versionText(game), more: true, keepOpen: true,
           run: function() { compatMenu(game) } })
-        if (game.installed) entries.push({ label: I18n.t("game.properties"),
+        if (game.installed) entries.push({ icon: "cog", label: I18n.t("game.properties"),
           run: function() { Store.openInSteam("steam://gameproperties/" + game.appId) } })
-        entries.push({ label: I18n.t("game.viewInSteam"),
+        entries.push({ icon: "steam", label: I18n.t("game.viewInSteam"),
           run: function() { Store.openInSteam("steam://nav/games/details/" + game.appId) } })
       }
       if (game.installPath && game.source !== "sideload")
-        entries.push({ label: I18n.t("game.folder"), run: function() { Store.runAndQuit(["xdg-open", game.installPath]) } })
+        entries.push({ icon: "folder", label: I18n.t("game.folder"), run: function() { Store.runAndQuit(["xdg-open", game.installPath]) } })
       if (game.source === "steam" && game.installed && !Store.isRemoving(game) && !Store.isChanging(game))
-        entries.push({ label: I18n.t("uninstall.action"), keepOpen: true, run: function() { uninstallMenu(game) } })
-      entries.push({ label: I18n.t(Store.isHidden(game) ? "game.unhide" : "game.hide"), run: function() { Store.toggleHidden(game) } })
+        entries.push({ icon: "remove", label: I18n.t("uninstall.action"), keepOpen: true, run: function() { uninstallMenu(game) } })
+      entries.push({ icon: Store.isHidden(game) ? "show" : "hidden", label: I18n.t(Store.isHidden(game) ? "game.unhide" : "game.hide"), run: function() { Store.toggleHidden(game) } })
       return entries
     })
   }
@@ -202,13 +202,13 @@ FocusScope {
       var all = section === 1 ? Store.shownGames : Store.shownEverything, shown = Store.shownStores(all), stores = Store.storesOf(all)
       var hiddenCount = (section === 1 ? Store.games : Store.everything).filter(Store.isHidden).length
       return [
-        { label: I18n.t("search.title"), value: view.query ? "“" + view.query.trim() + "”" : "", run: function() { view.search() } },
-        { label: I18n.t("order.title"), value: I18n.t(Store.orders[Store.order].label), keepOpen: true, run: orderMenu }
+        { icon: "search", label: I18n.t("search.title"), value: view.query ? "“" + view.query.trim() + "”" : "", run: function() { view.search() } },
+        { icon: "sort", label: I18n.t("order.title"), value: I18n.t(Store.orders[Store.order].label), more: true, keepOpen: true, run: orderMenu }
       ].concat(stores.length < 2 ? [] : stores.map(function(id) {
         return { label: Store.storeNames[id], value: String(all.filter(function(game) { return game.source === id }).length),
           on: shown.indexOf(id) >= 0, keepOpen: true, run: function() { Store.toggleShown(id, all) } }
       })).concat(hiddenCount === 0 ? [] : [
-        { label: I18n.t("filter.hidden"), value: String(hiddenCount), on: Store.showHidden, keepOpen: true,
+        { icon: "hidden", label: I18n.t("filter.hidden"), value: String(hiddenCount), on: Store.showHidden, keepOpen: true,
           run: function() { Store.showHidden = !Store.showHidden } }
       ])
     })
@@ -229,11 +229,11 @@ FocusScope {
     var line = Store.inLine(), at = line.findIndex(function(other) { return other.id === download.id })
     menu.open(download.game.title, function() {
       var entries = []
-      if (at > 0) entries.push({ label: I18n.t("download.first"), run: function() { Store.downloadFirst(download) } })
-      if (at >= 0 && line.length > 1) entries.push({ label: I18n.t("download.move"), run: function() { view.arrange() } })
+      if (at > 0) entries.push({ icon: "first", label: I18n.t("download.first"), run: function() { Store.downloadFirst(download) } })
+      if (at >= 0 && line.length > 1) entries.push({ icon: "order", label: I18n.t("download.move"), run: function() { view.arrange() } })
       return entries.concat([
-        { label: I18n.t("download.remove"), keepOpen: true, run: function() { removeMenu(download) } },
-        { label: I18n.t("download.steam"), run: function() { Store.openInSteam("steam://open/downloads") } }
+        { icon: "remove", label: I18n.t("download.remove"), keepOpen: true, run: function() { removeMenu(download) } },
+        { icon: "steam", label: I18n.t("download.steam"), run: function() { Store.openInSteam("steam://open/downloads") } }
       ])
     })
   }
@@ -251,23 +251,23 @@ FocusScope {
     I18n.findAvailable()
     menu.open(() => I18n.t("menu.title"), function() {
       return [
-        { label: I18n.t("menu.tools"), value: "Super + S", run: openTools },
-        { label: I18n.t("menu.stores"), value: "›", keepOpen: true, run: storesMenu },
+        { icon: "tools", label: I18n.t("menu.tools"), value: "Super + S", run: openTools },
+        { icon: "store", label: I18n.t("menu.stores"), more: true, keepOpen: true, run: storesMenu },
       ].concat(Store.folder ? [
-        { label: I18n.t("menu.storage"), value: "›", keepOpen: true, run: function() { storageMenu(null) } }
+        { icon: "disk", label: I18n.t("menu.storage"), more: true, keepOpen: true, run: function() { storageMenu(null) } }
       ] : []).concat([
-        { label: I18n.t("menu.language"), value: I18n.chosenName, keepOpen: true, run: languageMenu },
-        { label: I18n.t("menu.closeStores"), on: Store.closeStores, keepOpen: true,
+        { icon: "language", label: I18n.t("menu.language"), value: I18n.chosenName, more: true, keepOpen: true, run: languageMenu },
+        { icon: "close", label: I18n.t("menu.closeStores"), on: Store.closeStores, keepOpen: true,
           run: Store.toggleCloseStores },
-        { label: I18n.t("menu.sounds"), on: Store.sounds, keepOpen: true, run: Store.toggleSounds },
-        { label: I18n.t("menu.art"), on: Store.downloadArt, keepOpen: true, run: Store.toggleArt },
-        { label: I18n.t("menu.lock"), run: Store.lock },
-        { label: I18n.t("menu.suspend"), run: function() { Quickshell.execDetached(["systemctl", "suspend"]) } },
-        { label: I18n.t("menu.restart"), keepOpen: true,
+        { icon: "sound", label: I18n.t("menu.sounds"), on: Store.sounds, keepOpen: true, run: Store.toggleSounds },
+        { icon: "image", label: I18n.t("menu.art"), on: Store.downloadArt, keepOpen: true, run: Store.toggleArt },
+        { icon: "lock", label: I18n.t("menu.lock"), run: Store.lock },
+        { icon: "suspend", label: I18n.t("menu.suspend"), run: function() { Quickshell.execDetached(["systemctl", "suspend"]) } },
+        { icon: "restart", label: I18n.t("menu.restart"), keepOpen: true,
           run: function() { confirm("menu.restartQuestion", "menu.restart", ["omarchy-system", "reboot"]) } },
-        { label: I18n.t("menu.shutdown"), keepOpen: true,
+        { icon: "power", label: I18n.t("menu.shutdown"), keepOpen: true,
           run: function() { confirm("menu.shutdownQuestion", "menu.shutdown", ["omarchy-system", "shutdown"]) } },
-        { label: I18n.t("menu.desktop"), run: function() { Store.leave() } }
+        { icon: "desktop", label: I18n.t("menu.desktop"), run: function() { Store.leave() } }
       ])
     })
   }

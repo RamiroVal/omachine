@@ -23,7 +23,7 @@ Item {
       visible: art.status !== Image.Ready
       game: root.game
       titled: true
-      footer: Store.severalStores ? Theme.px(18) : 0
+      footer: Store.severalStores ? Theme.px(28) : 0
     }
     Image {
       id: art
@@ -42,45 +42,23 @@ Item {
       Behavior on opacity { NumberAnimation { duration: Theme.duration(200); easing.type: Easing.OutCubic } }
       color: Theme.background
     }
-    Rectangle {
-      anchors { left: parent.left; bottom: bar.top }
+    Chip {
+      anchors { left: parent.left; bottom: bar.top; margins: Theme.px(6) }
       visible: Store.severalStores
-      width: store.implicitWidth + Theme.px(10)
-      height: Theme.px(18)
-      color: Theme.bar
-      Label {
-        id: store
-        anchors.centerIn: parent
-        text: Store.storeNames[root.game.source].toUpperCase()
-        size: 10
-        font.bold: true
-        color: Theme.strong
-      }
+      text: Store.storeNames[root.game.source]
     }
-    Rectangle {
-      anchors { left: parent.left; top: parent.top; margins: Theme.px(8) }
+    Chip {
+      anchors { left: parent.left; top: parent.top; margins: Theme.px(6) }
       visible: Store.isHidden(root.game)
-      width: Theme.px(28)
-      height: width
-      radius: Theme.rounding
-      color: Theme.bar
-      Label { anchors.centerIn: parent; text: Icons.named("hidden"); size: 17; color: Theme.strong }
+      text: Icons.named("hidden")
+      size: 17
     }
-    Rectangle {
-      anchors { right: parent.right; top: parent.top; margins: Theme.px(8) }
+    Chip {
+      anchors { right: parent.right; top: parent.top; margins: Theme.px(6) }
       visible: !root.game.installed
-      width: root.progress ? percent.implicitWidth + Theme.px(12) : Theme.px(28)
-      height: Theme.px(28)
-      radius: Theme.rounding
-      color: Theme.bar
-      Label {
-        id: percent
-        anchors.centerIn: parent
-        text: root.progress ? Store.percentOf(root.progress) + "%" : Icons.named("download")
-        size: root.progress ? 13 : 17
-        font.bold: root.progress !== null
-        color: root.progress && root.progress.state !== "active" ? Theme.text : Theme.accent
-      }
+      text: root.progress ? Store.percentOf(root.progress) + "%" : Icons.named("download")
+      size: root.progress ? 13 : 17
+      ink: root.progress && root.progress.state !== "active" ? Theme.text : Theme.accent
     }
     Rectangle {
       id: bar

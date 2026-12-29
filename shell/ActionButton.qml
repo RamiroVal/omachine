@@ -13,22 +13,22 @@ Rectangle {
   implicitWidth: row.implicitWidth + Theme.px(40)
   implicitHeight: Theme.px(48)
   radius: Theme.rounding
-  color: primary ? Theme.accent : Theme.background
-  border.width: primary ? 0 : Theme.px(2)
-  border.color: Theme.line
+  color: mouse.pressed ? Qt.alpha(ink, 0.22) : primary ? Theme.chosenFill : mouse.containsMouse ? Theme.cursorFill : Theme.controlFill
+  border.width: Theme.hairline
+  border.color: primary ? Theme.accent : Theme.controlLine
+  readonly property color ink: primary ? Theme.accent : Theme.strong
 
   Row {
     id: row
     anchors.centerIn: parent
     spacing: Theme.px(12)
-    KeyCap { key: root.key; onAccent: root.primary; anchors.verticalCenter: parent.verticalCenter }
+    KeyCap { key: root.key; anchors.verticalCenter: parent.verticalCenter }
     Label {
       id: label
       text: root.text
-      font.bold: true
-      color: root.primary ? Theme.accentText : Theme.strong
+      color: root.ink
       anchors.verticalCenter: parent.verticalCenter
     }
   }
-  MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.clicked() }
+  MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.clicked() }
 }

@@ -100,7 +100,9 @@ Item {
     border.width: Math.max(1, Theme.px(1))
     border.color: Theme.accent
     Behavior on x { enabled: root.visible; NumberAnimation { duration: Theme.duration(240); easing.type: Easing.OutCubic } }
+    Behavior on y { enabled: root.visible; NumberAnimation { duration: Theme.duration(240); easing.type: Easing.OutCubic } }
     Behavior on width { NumberAnimation { duration: Theme.duration(240); easing.type: Easing.OutCubic } }
+    Behavior on height { NumberAnimation { duration: Theme.duration(240); easing.type: Easing.OutCubic } }
   }
 
   SystemClock { id: clock; precision: SystemClock.Minutes }
