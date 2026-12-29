@@ -224,7 +224,7 @@ Rectangle {
     border.color: root.searching || root.onField || root.typing ? Theme.accent : Theme.line
     Label {
       anchors { left: parent.left; leftMargin: Theme.px(14); verticalCenter: parent.verticalCenter }
-      visible: search.text === ""
+      visible: search.text === "" && !root.typing
       text: I18n.t("tools.search")
       size: 15
       color: Theme.text
@@ -233,6 +233,7 @@ Rectangle {
       id: search
       anchors { fill: parent; leftMargin: Theme.px(14); rightMargin: Theme.px(14) }
       verticalAlignment: TextInput.AlignVCenter
+      opacity: root.typing ? 0 : 1
       clip: true
       onTextChanged: { root.onControls = false; if (!root.typing) root.onField = false }
       color: Theme.strong
@@ -248,13 +249,11 @@ Rectangle {
         root.input(action)
       }
     }
-    Rectangle {
-      visible: root.typing && !search.cursorVisible
-      x: search.x + Math.min(search.width - width, search.cursorRectangle.x)
-      anchors.verticalCenter: parent.verticalCenter
-      width: Theme.px(2)
-      height: Theme.px(20)
-      color: Theme.accent
+    Written {
+      anchors.fill: search
+      visible: root.typing
+      text: root.query
+      size: 15
     }
     MouseArea {
       anchors.fill: parent

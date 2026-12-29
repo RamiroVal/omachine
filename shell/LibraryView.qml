@@ -27,8 +27,7 @@ Item {
   readonly property var letters: games.map(function(game) { return game.letter })
     .filter(function(letter, i, all) { return all.indexOf(letter) === i })
   readonly property var hints: searching ? [
-    [["A"], I18n.t("hint.write")], [["X"], I18n.t("search.erase")], [["Y"], I18n.t("search.space")],
-    [["Menu"], I18n.t("search.done")], [["B"], I18n.t("common.cancel")]
+    [["A"], I18n.t(Gamepad.connected ? "hint.write" : "search.done")], [["B"], I18n.t("common.cancel")]
   ] : (playable && !leaving ? [[["A"], I18n.t("game.play")]] : installable ? [[["A"], I18n.t("game.install")]] : []).concat(game ? [
     [["X"], I18n.t("game.options")], [["LT", "RT"], I18n.t(byLetter ? "hint.letter" : "hint.page")]
   ] : []).concat([

@@ -24,7 +24,6 @@ Rectangle {
     id: keyboard
     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Theme.px(16) }
     keyHeight: Theme.px(42)
-    capped: true
     query: root.panel ? root.panel.query : ""
     matched: root.panel !== null && root.panel.apps.length > 0
     onEdited: query => root.panel.query = query

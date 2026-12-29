@@ -30,19 +30,9 @@ Rectangle {
       color: Theme.background
       border.width: Theme.px(2)
       border.color: root.matched ? Theme.accent : Theme.alert
-      Label {
-        id: written
-        anchors { left: parent.left; leftMargin: Theme.px(16); verticalCenter: parent.verticalCenter }
-        width: Math.min(implicitWidth, parent.width - Theme.px(40))
-        text: root.query.replace(/ $/, "\u00a0")
-        size: 20
-        elide: Text.ElideLeft
-      }
-      Rectangle {
-        anchors { left: written.right; leftMargin: Theme.px(2); verticalCenter: parent.verticalCenter }
-        width: Theme.px(2)
-        height: Theme.px(24)
-        color: Theme.accent
+      Written {
+        anchors { fill: parent; leftMargin: Theme.px(16); rightMargin: Theme.px(16) }
+        text: root.query
       }
     }
     Keyboard {
