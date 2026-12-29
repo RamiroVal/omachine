@@ -153,15 +153,23 @@ roll_back() {
   fi
 }
 
+# A new file every time, so that whatever is at that path is replaced and never written to.
+start_log() {
+  local new
+  new="$(mktemp "$log.XXXXXX")" || return 1
+  mv -fT "$new" "$log" || { rm -f "$new"; return 1; }
+}
+
 from_plugin() {
   local version status
   version="$(git -C "$project" rev-parse HEAD)"
   [[ $version != "$(cat "$app/.installed" 2>/dev/null)" ]] || return 0
+  start_log
   if owns_link "$command" bin/omachine && [[ $(readlink "$command") != "$app/"* ]]; then
-    echo "Omachine is already installed from $(readlink "$command")" >"$log"
+    echo "Omachine is already installed from $(readlink "$command")" >>"$log"
     return 0
   fi
-  if ! check_foreign 2>"$log"; then
+  if ! check_foreign 2>>"$log"; then
     omarchy-notification-send -u critical "Omachine wasn't installed" "Some files are in the way. See $log" || true
     return 1
   fi
@@ -169,7 +177,7 @@ from_plugin() {
   omarchy-notification-send "Installing Omachine" "This takes a moment" || true
   # A subshell of its own: "set -e" is ignored in a function tested by "if".
   set +e
-  (set -e; roll_back; install_copy "$version") >"$log" 2>&1 9>&-
+  (set -e; roll_back; install_copy "$version") >>"$log" 2>&1 9>&-
   status=$?
   ((status == 0)) || roll_back >>"$log" 2>&1 9>&-
   set -e
@@ -182,8 +190,11 @@ from_plugin() {
 }
 
 main() {
-  mkdir -p "$(dirname "$log")"
-  exec 9>"$log.lock"
+  local folder
+  folder="$(dirname "$log")"
+  mkdir -p "$folder"
+  # The folder itself is the lock, so there is no file to create or overwrite.
+  exec 9<"$folder"
   flock 9
   case "${1:-}" in
   "")
