@@ -11,6 +11,7 @@ failed=0
 stub() { printf '#!/bin/bash\n%s\n' "$2" >"$tmp/bin/$1"; chmod +x "$tmp/bin/$1"; }
 stub pgrep '[[ $1 == -u ]] || exit 1; shift 2; case "$*" in
   "-x steam") [[ -e $STATE/steam ]] ;;
+  *"shell/shell"*) [[ -e $STATE/launcher ]] ;;
   "-xo heroic") cat "$STATE/heroic" 2>/dev/null ;;
   *legendary*) [[ -e $STATE/busy ]] ;;
   *SteamLaunch*) n=$(cat "$STATE/playing" 2>/dev/null || echo 0); ((n > 0)) && echo $((n - 1)) >"$STATE/playing" && echo 999999 ;;
@@ -116,12 +117,88 @@ check "returns when Steam fails" "$steam_json" "app steam -applaunch 7
 quickshell status status.cloud
 $home failed"
 
+# Steam logs each request to open its window, which must not count as an answer.
+asks() {
+  stub uwsm-app "shift; echo \"app \$*\" >>\"\$STATE/log\"
+if [[ \$1 == steam ]]; then
+  echo '[x] GameAction [AppID 7, ActionID 1] : LaunchApp waiting for user response to ShowEula \"\"' >>'$logs/console_log.txt'
+  exec /usr/bin/sleep 30
+fi
+echo '[x] ExecuteSteamURL: \"steam://open/main\"' >>'$logs/console_log.txt'
+n=\$(grep -c open/main \"\$STATE/log\"); ((n < 3)) || exit 0
+$1"
+}
+sed 's/read -r -t 2 /read -r -t 0.1 /' "$run" >"$here/.omachine-run-test"
+chmod +x "$here/.omachine-run-test"
+trap 'rm -rf "$tmp" "$here/.omachine-run-test"' EXIT
+slow="$run" run="$here/.omachine-run-test"
+asked="app steam -applaunch 7
+quickshell launcher hide
+app $here/omachine-steam open steam://open/main"
+
+reset; touch "$STATE/steam"
+asks "/usr/bin/sleep 1; echo '[x] GameAction [AppID 7, ActionID 1] : LaunchApp failed with AppError_1' >>'$logs/console_log.txt'"
+check "shows Steam once when it asks" "$steam_json" "$asked
+$home failed"
+
+reset; touch "$STATE/steam"
+asks '/usr/bin/sleep 0.6; touch "$STATE/launcher"'
+check "stops waiting once the launcher is open again" "$steam_json" "$asked"
+
+reset; touch "$STATE/steam"
+asks '/usr/bin/sleep 0.6; touch "$XDG_RUNTIME_DIR/omachine-console-left"'
+check "stops waiting on the desktop" "$steam_json" "$asked"
+rm -f "$XDG_RUNTIME_DIR/omachine-console-left"
+
+reset; touch "$STATE/steam"
+asks '/usr/bin/sleep 0.6; rm "$STATE/steam"'
+check "returns when Steam is closed" "$steam_json" "$asked
+$home failed"
+run="$slow"
+
 reset
 stub uwsm-app 'shift; echo "app $*" >>"$STATE/log"'
 "$here/omachine-steam" queue 7 1 8 0
 /usr/bin/sleep 0.1
 [[ $(cat "$STATE/log") == "app steam -silent +app_install 7 1 +app_install 8 0" ]] || { echo "FAIL install: $(cat "$STATE/log")"; failed=1; }
 [[ $(tr -d '\n' <"$STATE/hypr") == "set_enabled(true)set_enabled(false)" ]] || { echo "FAIL install window: $(cat "$STATE/hypr")"; failed=1; }
+reset
+marker="$XDG_RUNTIME_DIR/omachine-steam-stopped"
+says() { echo "[x] AppID $1 state changed : $2" >>"$logs/content_log.txt"; }
+is() { [[ $(cat "$STATE/log") == "$2" ]] || { echo "FAIL $1: $(cat "$STATE/log")"; failed=1; }; }
+: >"$logs/content_log.txt"
+touch "$STATE/steam"
+"$here/omachine-steam" stop
+/usr/bin/sleep 0.1
+is "pauses everything" "app steam -silent +app_download_enable 0"
+: >"$STATE/log"
+says 7 "Fully Installed,"
+"$here/omachine-steam" only 7 1 & only=$!
+/usr/bin/sleep 0.4
+says 7 "Update Required,Update Queued,Update Running,"
+"$here/omachine-steam" only 8 0 & other=$!
+/usr/bin/sleep 0.4
+says 8 "Update Required,Update Queued,Update Running,"
+says 7 "Update Required,Update Queued,"
+says 8 "Fully Installed,"
+/usr/bin/sleep 0.4
+[[ $(cat "$marker") == 7 ]] || { echo "FAIL still wants 7: $(cat "$marker")"; failed=1; }
+is "leaves the rest for later" $'app steam -silent +app_install 7 1\napp steam -silent +app_install 8 0'
+says 7 "Fully Installed,"
+timeout 8 tail --pid="$only" --pid="$other" -f /dev/null
+/usr/bin/sleep 0.2
+is "pauses again when they end" $'app steam -silent +app_install 7 1\napp steam -silent +app_install 8 0\napp steam -silent +app_download_enable 0'
+[[ -e $marker ]] || { echo "FAIL forgot that it was paused"; failed=1; }
+
+: >"$STATE/log"
+"$here/omachine-steam" only 7 1 & only=$!
+/usr/bin/sleep 0.4
+"$here/omachine-steam" queue 7 1 9 0
+timeout 8 tail --pid="$only" -f /dev/null
+says 7 "Update Queued,"; says 7 "Fully Installed,"
+/usr/bin/sleep 0.2
+is "resumes everything" $'app steam -silent +app_install 7 1\napp steam -silent +app_install 7 1 +app_install 9 0'
+[[ ! -e $marker ]] || { echo "FAIL still paused"; failed=1; }
 reset
 "$here/omachine-steam" remove 7
 /usr/bin/sleep 0.1

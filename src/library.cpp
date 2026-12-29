@@ -373,6 +373,7 @@ bool isSteamRunning(const LibraryPaths &paths)
 
 struct SteamSchedule {
     QHash<QString, QString> states;
+    QHash<QString, QString> times;
     QHash<QString, int> turns; // The last one put first has the highest.
     bool stopped = false;
 };
@@ -384,19 +385,20 @@ SteamSchedule steamSchedule(const QString &steam)
         return {};
     log.seek(std::max(0LL, log.size() - 512 * 1024));
     static const QRegularExpression line(
-        u"AppID (\\d+) (?:state changed : (.*)|(scheduler update : Priority First)|(update canceled : Disabled))"_s);
+        u"(?:\\[([^\\]]*)\\] )?AppID (\\d+) (?:state changed : (.*)|(scheduler update : Priority First)|(update canceled : Disabled))"_s);
     SteamSchedule schedule;
     auto matches = line.globalMatch(QString::fromUtf8(log.readAll()));
     while (matches.hasNext()) {
         const auto match = matches.next();
-        const QString app = match.captured(1);
-        if (match.hasCaptured(4)) {
+        const QString app = match.captured(2);
+        if (match.hasCaptured(5)) {
             schedule.stopped = true;
-        } else if (match.hasCaptured(3)) {
+        } else if (match.hasCaptured(4)) {
             schedule.turns.insert(app, int(match.capturedStart()));
         } else {
-            schedule.states.insert(app, match.captured(2));
-            if (match.captured(2).contains("Update Running"_L1))
+            schedule.states.insert(app, match.captured(3));
+            schedule.times.insert(app, match.captured(1));
+            if (match.captured(3).contains("Update Running"_L1))
                 schedule.stopped = false;
         }
     }
@@ -825,6 +827,13 @@ QJsonObject scanDownloads(const LibraryPaths &paths)
     const QString steam = paths.steam();
     const bool running = isSteamRunning(paths);
     const SteamSchedule schedule = steamSchedule(steam);
+    const QString opened = QFileInfo(paths.home + u"/.steam/steam.pid"_s).lastModified().toString(u"yyyy-MM-dd hh:mm:ss"_s);
+    // Written by omachine-steam: what the user wants while the rest is paused.
+    const QFileInfo marker(paths.runtime + u"/omachine-steam-stopped"_s);
+    const bool marked = running && marker.exists()
+        && marker.lastModified() >= QFileInfo(paths.home + u"/.steam/steam.pid"_s).lastModified();
+    const bool stopped = marked || schedule.stopped;
+    const QStringList wanted = marked ? QString::fromLatin1(readFile(marker.filePath())).split(u'\n') : QStringList();
     QHash<QString, QJsonObject> folders;
     for (const QJsonValue &folder : steamFolders(steam))
         folders.insert(folder["path"_L1].toString(), folder.toObject());
@@ -838,22 +847,30 @@ QJsonObject scanDownloads(const LibraryPaths &paths)
             const QString app = state.value(u"appid"_s);
             if (app.isEmpty())
                 continue;
-            const double total = state.value(u"BytesToStage"_s).toDouble();
-            const auto done = [&] {
-                return std::min(total, std::max(state.value(u"BytesStaged"_s).toDouble(),
-                                                bytesOnDisk(folder.filePath(u"downloading/"_s + app))));
-            };
+            const bool ready = isInstalled(state);
+            const QString files = folder.filePath(u"downloading/"_s + app);
+            const double staged = state.value(u"BytesStaged"_s).toDouble();
+            double total = state.value(u"BytesToStage"_s).toDouble();
+            // Until an update starts, the manifest keeps the sizes of the previous one.
+            if (ready && staged >= total && !QFileInfo::exists(files))
+                total = 0;
+            const auto done = [&] { return std::min(total, std::max(staged, bytesOnDisk(files))); };
             const int index = folders.value(root).value("index"_L1).toInt();
-            if (state.value(u"StateFlags"_s).toInt() & 2)
+            const QString now = running ? schedule.states.value(app) : QString();
+            const bool outdated = state.value(u"StateFlags"_s).toInt() & 2 || now.contains("Update Required"_L1);
+            if (outdated)
                 updating.insert(u"steam-"_s + app, QJsonObject{{u"folder"_s, index}, {u"done"_s, done()}, {u"total"_s, total}});
-            if (isInstalled(state)) {
+            if (ready)
                 installed << u"steam-"_s + app;
+            // Shaders and the like only wait in the queue of the Steam that is open, not in the manifest.
+            const bool queued = now.contains("Update Queued"_L1) && schedule.times.value(app) >= opened;
+            if (ready && !outdated && !queued)
                 continue;
-            }
-            const bool active = running && schedule.states.value(app).contains("Update Running"_L1);
-            const bool paused = state.value(u"StateFlags"_s).toInt() & 512;
+            const bool active = now.contains("Update Running"_L1);
+            const bool paused = state.value(u"StateFlags"_s).toInt() & 512 || (stopped && !wanted.contains(app));
             downloads << QJsonObject{{u"id"_s, u"steam-"_s + app},
                                      {u"state"_s, active ? u"active"_s : paused ? u"paused"_s : u"waiting"_s},
+                                     {u"update"_s, ready},
                                      {u"turn"_s, schedule.turns.value(app)},
                                      {u"folder"_s, index},
                                      {u"done"_s, done()},
@@ -864,6 +881,6 @@ QJsonObject scanDownloads(const LibraryPaths &paths)
     const auto tools = steamChosenTools(steam);
     for (auto it = tools.cbegin(); it != tools.cend(); ++it)
         chosen.insert(u"steam-"_s + it.key(), it.value());
-    return {{u"downloads"_s, downloads}, {u"installed"_s, installed}, {u"stopped"_s, schedule.stopped},
+    return {{u"downloads"_s, downloads}, {u"installed"_s, installed}, {u"stopped"_s, stopped},
             {u"updating"_s, updating}, {u"tools"_s, chosen}};
 }

@@ -60,12 +60,15 @@ How the pieces talk:
   `back`, `close`, `locked`, `lockFailed`, `input`.
 - **Library**: `omachine-library` prints the installed games as JSON and exits.
   With `--available` it prints the ones that could be installed instead, and with
-  `--downloads` how Steam's installs are going. The launcher repeats the last one
-  only while there is one.
+  `--downloads` how Steam's installs and updates are going. Never remove an update:
+  `app_uninstall` would delete the game. The launcher repeats the last one
+  while there is one, and when Steam writes to `content_log.txt`.
 - **Installing**: `omachine-steam` gives Steam its own console commands and keeps its
   window out of the way. They aren't documented: `app_install` also puts first a game
   that was already in the queue, `app_update_cancel 2` pauses the one downloading,
-  whichever it is, and `app_download_enable 0` pauses them all. `app_uninstall` asks
+  whichever it is, and `app_download_enable 0` pauses them all. Any `app_install`
+  undoes that last one, so `only` waits for its games to end and pauses again;
+  `omachine-steam-stopped`, in the runtime directory, remembers it. `app_uninstall` asks
   nothing and deletes the Proton prefix too, so always confirm first.
 - **Compatibility**: `app_change_compat_tool <app> <tool> "" 250` does what Steam's own
   dialog does, and an empty tool means automatic. The tools come from app 891390 of

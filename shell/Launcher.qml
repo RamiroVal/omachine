@@ -113,7 +113,7 @@ FocusScope {
   function gameMenu(game) {
     menu.open(game.title, function() {
       var entries = game.installed ? [{ icon: "play", label: I18n.t("game.play"), run: function() { Store.play(game) } }] : []
-      if (!game.installed && Store.progressOf(game)) entries.push({ icon: "download", label: I18n.t("download.manage"),
+      if (Store.progressOf(game)) entries.push({ icon: "download", label: I18n.t("download.manage"),
         run: function() { section = 3 } })
       else if (!game.installed && Store.folder) entries.push({ icon: "download", label: I18n.t("game.install"), more: true, keepOpen: true, run: function() { storageMenu(game) } })
       if (game.source === "steam") {
@@ -231,10 +231,9 @@ FocusScope {
       var entries = []
       if (at > 0) entries.push({ icon: "first", label: I18n.t("download.first"), run: function() { Store.downloadFirst(download) } })
       if (at >= 0 && line.length > 1) entries.push({ icon: "order", label: I18n.t("download.move"), run: function() { view.arrange() } })
-      return entries.concat([
-        { icon: "remove", label: I18n.t("download.remove"), keepOpen: true, run: function() { removeMenu(download) } },
-        { icon: "steam", label: I18n.t("download.steam"), run: function() { Store.openInSteam("steam://open/downloads") } }
-      ])
+      if (!download.update) entries.push({ icon: "remove", label: I18n.t("download.remove"), keepOpen: true, run: function() { removeMenu(download) } })
+      entries.push({ icon: "steam", label: I18n.t("download.steam"), run: function() { Store.openInSteam("steam://open/downloads") } })
+      return entries
     })
   }
 

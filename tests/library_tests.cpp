@@ -170,6 +170,7 @@ private slots:
     {
         m_home = std::make_unique<QTemporaryDir>();
         m_paths.home = m_home->path();
+        m_paths.runtime = m_home->path();
         m_paths.heroicBin = m_home->filePath(u"heroic-bin"_s);
     }
 
@@ -384,6 +385,79 @@ private slots:
               "[x] AppID 2 state changed : Update Required,Update Started, (Suspended)\n");
         QVERIFY(scanDownloads(m_paths).value("stopped"_L1).toBool());
         QCOMPARE(scanDownloads(m_paths).value("installed"_L1).toArray(), QJsonArray{u"steam-1"_s});
+    }
+
+    void steamTellsWhichGamesHaveUpdates()
+    {
+        const auto manifest = [this](const QByteArray &id, const QByteArray &flags, const QByteArray &staged) {
+            write(kSteam + u"/steamapps/appmanifest_"_s + QString::fromLatin1(id) + u".acf"_s,
+                  "\"AppState\" { \"appid\" \"" + id + "\" \"name\" \"Game\" \"StateFlags\" \"" + flags
+                      + "\" \"BytesToStage\" \"100\" \"BytesStaged\" \"" + staged + "\" }");
+        };
+        manifest("1", "4", "100");
+        manifest("2", "6", "100");
+        manifest("3", "6", "40");
+        manifest("4", "518", "40");
+        manifest("5", "1026", "40");
+        const QJsonObject found = scanDownloads(m_paths);
+        QMap<QString, QJsonObject> downloads;
+        for (const QJsonValue &download : found["downloads"_L1].toArray())
+            downloads.insert(download["id"_L1].toString(), download.toObject());
+        QCOMPARE(downloads.keys(), (QStringList{u"steam-2"_s, u"steam-3"_s, u"steam-4"_s, u"steam-5"_s}));
+        QCOMPARE(downloads[u"steam-2"_s]["total"_L1].toDouble(), 0.0);
+        QCOMPARE(downloads[u"steam-3"_s]["done"_L1].toDouble(), 40.0);
+        QCOMPARE(downloads[u"steam-4"_s]["state"_L1].toString(), u"paused"_s);
+        QVERIFY(downloads[u"steam-3"_s]["update"_L1].toBool());
+        QVERIFY(!downloads[u"steam-5"_s]["update"_L1].toBool());
+        QCOMPARE(found["installed"_L1].toArray().size(), 4);
+
+        manifest("6", "4", "100");
+        manifest("7", "4", "100");
+        write(kSteam + u"/logs/content_log.txt"_s,
+              "[2001-01-01 00:00:00] AppID 7 state changed : Fully Installed,Update Queued,\n"
+              "[2999-01-01 00:00:00] AppID 1 state changed : Fully Installed,Update Queued,\n"
+              "[2999-01-01 00:00:00] AppID 6 state changed : Fully Installed,Update Queued,\n"
+              "[2999-01-01 00:00:01] AppID 1 state changed : Fully Installed,\n");
+        const auto count = [this] { return scanDownloads(m_paths)["downloads"_L1].toArray().size(); };
+        QCOMPARE(count(), 4);
+        char name[16] = {};
+        prctl(PR_GET_NAME, name);
+        prctl(PR_SET_NAME, "steam");
+        write(u".steam/steam.pid"_s, QByteArray::number(getpid()) + "\n");
+        const auto open = count();
+        prctl(PR_SET_NAME, name);
+        QCOMPARE(open, 5);
+    }
+
+    void pausedGamesStayPausedWhileAnotherDownloads()
+    {
+        for (const QByteArray id : {"1", "2", "3"})
+            write(kSteam + u"/steamapps/appmanifest_"_s + QString::fromLatin1(id) + u".acf"_s,
+                  "\"AppState\" { \"appid\" \"" + id + "\" \"name\" \"Game\" \"StateFlags\" \"1026\" }");
+        write(kSteam + u"/logs/content_log.txt"_s, "[x] AppID 2 state changed : Update Required,Update Queued,Update Running,\n");
+        write(u".steam/steam.pid"_s, QByteArray::number(getpid()) + "\n");
+        const auto states = [this] {
+            char name[16] = {};
+            prctl(PR_GET_NAME, name);
+            prctl(PR_SET_NAME, "steam");
+            const QJsonObject found = scanDownloads(m_paths);
+            prctl(PR_SET_NAME, name);
+            QStringList states{found["stopped"_L1].toBool() ? u"stopped"_s : u"going"_s};
+            for (const QJsonValue &download : found["downloads"_L1].toArray())
+                states << download["state"_L1].toString();
+            return states;
+        };
+        QCOMPARE(states(), (QStringList{u"going"_s, u"waiting"_s, u"active"_s, u"waiting"_s}));
+        write(u"omachine-steam-stopped"_s, "2\n3\n");
+        QCOMPARE(states(), (QStringList{u"stopped"_s, u"paused"_s, u"active"_s, u"waiting"_s}));
+        write(u"omachine-steam-stopped"_s, "");
+        QCOMPARE(states(), (QStringList{u"stopped"_s, u"paused"_s, u"active"_s, u"paused"_s}));
+
+        QFile marker(m_home->filePath(u"omachine-steam-stopped"_s));
+        QVERIFY(marker.open(QIODevice::ReadWrite));
+        QVERIFY(marker.setFileTime(QDateTime::currentDateTime().addDays(-1), QFileDevice::FileModificationTime));
+        marker.close();
+        QCOMPARE(states().first(), u"going"_s);
     }
 
     void steamTellsHowEachGameRuns()

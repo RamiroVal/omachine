@@ -6,6 +6,7 @@
 
 struct LibraryPaths {
     QString home;
+    QString runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
     QString heroicBin = QStringLiteral("/opt/Heroic/resources/app.asar.unpacked/build/bin/x64/linux");
 
     QString steam() const { return home + QStringLiteral("/.local/share/Steam"); }

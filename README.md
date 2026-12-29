@@ -135,9 +135,11 @@ appear.
 Installing a game asks for the disk, among Steam's own folders, and Steam downloads
 it: closing Omachine or playing something else doesn't cancel it, though Steam
 pauses downloads while playing unless told otherwise. New games go to the end of the
-line. While there are any, a Downloads section shows them, with the progress
+line. The updates that Steam finds for installed games are in the same line; Omachine
+doesn't look for them itself, so Steam has to be open. While there are any, a Downloads section shows them, with the progress
 measured from the files on disk: A pauses, resumes or downloads one first, Y pauses
-or resumes everything, and X has the rest, such as cancelling. LT or RT start
+or resumes everything, and X has the rest, such as cancelling. What is paused stays
+paused, even if you download another game meanwhile. LT or RT start
 changing the order: A picks a game up and drops it, and leaving with B gives Steam
 the new order.
 

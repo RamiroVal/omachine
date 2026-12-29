@@ -74,6 +74,7 @@
   "game.store": "Tienda",
   "install.title": "Instalar %1",
   "install.failed": "Steam no empezó a instalar %1",
+  "download.update": "Actualización",
   "download.starting": "Pidiéndolo a Steam",
   "download.paused": "En pausa",
   "download.waiting": "Esperando su turno",

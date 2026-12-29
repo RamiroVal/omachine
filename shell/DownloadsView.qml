@@ -18,7 +18,7 @@ Item {
   readonly property bool running: Store.queue.some(function(download) { return download.state === "active" })
   readonly property string action: !download || download.state === "starting" ? ""
     : download.state === "active" ? I18n.t("download.pause")
-    : download.state === "paused" || Store.stopped ? I18n.t("download.resume") : I18n.t("download.first")
+    : download.state === "paused" ? I18n.t("download.resume") : I18n.t("download.first")
   property bool arranging: false
   property var order: []
   property string lifted: ""
@@ -204,7 +204,7 @@ Item {
       Label {
         id: percent
         anchors { right: parent.right; top: parent.top; margins: Theme.px(16) }
-        text: row.download ? Store.percentOf(row.download) + "%" : ""
+        text: row.download && (row.download.total > 0 || !row.download.update) ? Store.percentOf(row.download) + "%" : ""
         size: 20
         font.bold: true
         color: row.active ? Theme.accent : Theme.text

@@ -253,7 +253,7 @@ Singleton {
         if (!change.applied) change.applied = at
         if (update && !change.queued) {
           change.queued = true
-          tellSteam(["queue", change.game.appId, update.folder])
+          tellSteam([stopped ? "only" : "queue", change.game.appId, update.folder])
         } else if (!update && (change.queued || at - change.applied > 12000)) {
           finished = true
           continue
@@ -270,7 +270,7 @@ Singleton {
   readonly property var ranks: ({ active: 0, waiting: 1, paused: 2 })
   readonly property var queue: {
     var known = {}
-    available.forEach(function(game) { known[game.id] = game })
+    available.concat(games).forEach(function(game) { known[game.id] = game })
     return Object.keys(downloads).filter(function(id) { return known[id] }).map(function(id) {
       return Object.assign({ game: known[id] }, downloads[id])
     }).sort(function(a, b) { return ranks[a.state] - ranks[b.state] || b.turn - a.turn })
@@ -283,8 +283,12 @@ Singleton {
   function progressOf(game) { return queue.find(function(download) { return download.id === game.id }) || null }
   function percentOf(download) { return download.total > 0 ? Math.min(99, Math.floor(download.done * 100 / download.total)) : 0 }
   function progressText(download) {
+    var text = stateText(download)
+    return download.update ? I18n.t("download.update") + "  ·  " + text : text
+  }
+  function stateText(download) {
     if (download.state === "starting") return I18n.t("download.starting")
-    if (download.state === "paused" || stopped) return I18n.t("download.paused")
+    if (download.state === "paused") return I18n.t("download.paused")
     if (download.state === "waiting") return I18n.t("download.waiting")
     if (!download.speed) return I18n.t("download.active")
     var minutes = Math.ceil((download.total - download.done) / download.speed / 60)
@@ -315,8 +319,7 @@ Singleton {
       if (download.state === "active" && !list.some(function(other) { return other.id === download.id })) next[download.id].state = "waiting"
     })
     downloads = next
-    stopped = false
-    tellSteam(["queue"].concat(orders))
+    tellSteam([stopped ? "only" : "queue"].concat(orders))
   }
   function inLine() { return queue.filter(function(download) { return download.state === "active" || download.state === "waiting" }) }
 
@@ -325,7 +328,7 @@ Singleton {
     var next = Object.assign({}, requested)
     next[game.id] = { game: game, since: Date.now() }
     requested = next
-    lineUp(stopped ? [] : inLine(), [game.appId, folder.index])
+    lineUp(inLine(), [game.appId, folder.index])
   }
   function downloadFirst(download) { lineUp([download]) }
   function arrangeDownloads(ids) {
@@ -338,17 +341,21 @@ Singleton {
     var next = inLine()[1]
     changeDownload(download.id, { state: "paused", speed: 0 })
     if (next) changeDownload(next.id, { state: "active" })
-    tellSteam(["pause"])
+    tellSteam([stopped && !next ? "stop" : "pause"])
   }
   function stopDownloads() {
-    if (current) changeDownload(current.id, { state: "waiting", speed: 0, turn: Date.now() })
+    if (current) changeDownload(current.id, { turn: Date.now() })
+    inLine().forEach(function(download) { changeDownload(download.id, { state: "paused", speed: 0 }) })
     stopped = true
     tellSteam(["stop"])
   }
   function resumeDownloads() {
+    stopped = false
     lineUp(queue.filter(function(download) { return download.state !== "starting" }))
   }
   function removeDownload(download) {
+    // Steam would uninstall the game.
+    if (download.update) return
     var last = queue.length === 1
     changeDownload(download.id, null)
     tellSteam(["remove", download.game.appId])
@@ -360,11 +367,11 @@ Singleton {
     if (Date.now() < settled) return
     var found
     try { found = JSON.parse(text) } catch (error) { return }
-    var now = {}, waiting = {}, wanted = {}, finished = false, at = Date.now()
-    available.forEach(function(game) { wanted[game.id] = true })
+    var now = {}, waiting = {}, wanted = {}, finished = false, updated = false, at = Date.now()
+    available.concat(games).forEach(function(game) { wanted[game.id] = !isRemoving(game) && !isChanging(game) })
     found.downloads.forEach(function(download) { if (wanted[download.id]) now[download.id] = download })
     for (var id in downloads) {
-      if (!now[id]) { finished = true; continue }
+      if (!now[id]) { if (downloads[id].update) updated = true; else finished = true; continue }
       var before = downloads[id], download = now[id]
       // While the last files are moved into place there is less to count.
       if (before.total === download.total) download.done = Math.max(download.done, before.done)
@@ -391,7 +398,8 @@ Singleton {
     downloads = now
     requested = waiting
     stopped = found.stopped === true && Object.keys(now).length > 0
-    if (finished) { Sounds.play("accept"); scan() }
+    if (finished) Sounds.play("accept")
+    if (finished || updated) scan()
   }
 
   Timer {
@@ -399,6 +407,19 @@ Singleton {
     repeat: true
     running: (root.queue.length > 0 || root.busy) && root.launching === null && !root.exiting
     onTriggered: downloadScanner.running = true
+  }
+  // Steam writes here when it finds an update, so there is no need to keep asking.
+  FileView {
+    path: root.sources.steam ? Quickshell.env("HOME") + "/.local/share/Steam/logs/content_log.txt" : ""
+    preload: false
+    watchChanges: true
+    printErrors: false
+    onFileChanged: if (!news.running) news.start()
+  }
+  Timer {
+    id: news
+    interval: 3000
+    onTriggered: if (root.ready && root.launching === null && !root.exiting) downloadScanner.running = true
   }
   Process {
     id: downloadScanner
