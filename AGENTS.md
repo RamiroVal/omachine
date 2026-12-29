@@ -40,7 +40,7 @@ Browsing or buying games, and installing from other stores, is out of scope for 
 | `shell/shell.qml` | Window, gamepad socket, IPC, Hyprland events |
 | `shell/Launcher.qml` | Input routing, menus, sections |
 | `shell/HomeView.qml`, `LibraryView.qml`, `SearchPane.qml`, `DownloadsView.qml` | The sections, and the letters to search. Installed and Library share the second |
-| `shell/tools.qml`, `Tools.qml`, `Controls.qml` | Tools panel, a separate process |
+| `shell/tools.qml`, `Tools.qml`, `ToolsKeyboard.qml`, `Controls.qml` | Tools panel, a separate process |
 | `shell/osd.qml`, `Osd.qml` | Volume and brightness indicator, a separate process |
 | `shell/Store.qml` | Games, settings, launching. Singleton |
 | `shell/Theme.qml`, `I18n.qml`, `Sounds.qml`, `Machine.qml`, `Gamepad.qml`, `IdleLock.qml` | Theme, language, sounds, sensors, gamepad family, idle lock. Singletons |

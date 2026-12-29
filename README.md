@@ -106,6 +106,7 @@ is already open.
 | Change the order of the downloads | LT / RT | Page Up / Page Down |
 | Pause or resume all the downloads | Y | F |
 | Tools | View + Menu (⧉ + ≡) | Super + S |
+| Search in the tools | Left from the first app, then A | Left from the first app, then Enter |
 
 The Xbox (or PS) button opens Omachine from the desktop and closes it when it
 is open. With something full screen it does nothing: in a game, it is Steam's.
@@ -288,7 +289,7 @@ LOOK_SIZE=1366x768 bin/look --tools /tmp/close.png discard     # its dialog
 The words after the image are the actions to take first: `left`, `right`, `up`,
 `down`, `accept`, `back`, `options`, `menu`, `nextTab`, `prevTab`, `nextLetter`,
 `prevLetter`, and `launching` for the screen shown while a game opens. With `--tools`:
-`left`, `right`, `up`, `down`, `discard` and `back`.
+`left`, `right`, `up`, `down`, `discard`, `back` and `search`.
 
 | Variable | Example | Default |
 |---|---|---|
