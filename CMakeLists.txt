@@ -53,5 +53,6 @@ add_test(NAME window_tests COMMAND lua ${CMAKE_SOURCE_DIR}/tests/window_tests.lu
 add_test(NAME language_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/language_tests.sh)
 add_test(NAME gamepad_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/gamepad_tests.sh)
 add_test(NAME install_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/install_tests.sh)
+add_test(NAME install_service_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/install_service_tests.sh)
 add_test(NAME run_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/run_tests.sh)
 add_test(NAME console_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/console_tests.sh)

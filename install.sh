@@ -63,7 +63,7 @@ check_foreign() {
 }
 
 link() {
-  local item path state
+  local item path
   check_foreign || return 1
   mkdir -p "$(dirname "$command")" "$(dirname "$entry")" "$(dirname "$unit")" "$(dirname "$icon")" || return 1
   for item in "${entries[@]}"; do
@@ -74,13 +74,19 @@ link() {
   systemctl --user daemon-reload || return 1
   systemctl --user enable omachine-pad.service || return 1
   systemctl --user restart omachine-pad.service || return 1
-  # Starting succeeds even when the program fails right after.
+  # Starting succeeds even when a condition isn't met or the program fails right after.
   sleep 1
-  state="$(systemctl --user is-active omachine-pad.service || true)"
-  if [[ $state == failed || $state == activating ]]; then
-    echo "omachine-pad.service doesn't start" >&2
-    return 1
-  fi
+  is_running
+}
+
+# Anything but a clear yes is a no.
+is_running() {
+  local state restarts
+  state="$(systemctl --user show --property=ActiveState --value omachine-pad.service)" || state=unknown
+  restarts="$(systemctl --user show --property=NRestarts --value omachine-pad.service)" || restarts=unknown
+  [[ $state == active && $restarts == 0 ]] && return 0
+  echo "omachine-pad.service isn't running (state: ${state:-unknown}, restarts: ${restarts:-unknown})" >&2
+  return 1
 }
 
 unlink_entries() {
