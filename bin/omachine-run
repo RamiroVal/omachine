@@ -83,10 +83,12 @@ steam_step() {
   esac
 }
 
+launcher_open() { pgrep -u "$UID" -f 'quickshell -n -p .*/shell/shell\.qml$' >/dev/null; }
+
 # Steam's log is the only reliable signal: its install steps run under the same
 # process name as the game.
 play_steam() {
-  local id logs log size events tail_pid line task="" waiting=0 quiet=0 said="" now launched=0 started pid i
+  local id logs log size events tail_pid line task="" waiting=0 quiet=0 asked=0 away=0 said="" now launched=0 started pid i
   id="$(field appId)"
   logs="$HOME/.local/share/Steam/logs"
   log="$logs/console_log.txt"
@@ -100,23 +102,32 @@ play_steam() {
 
   while ((SECONDS < 3600)); do
     if read -r -t 2 -u "$events" line; then
-      quiet=0
       case "$line" in
       *"[AppID $id,"*"LaunchApp changed task to "*)
-        task="${line##*changed task to }" task="${task%% *}" waiting=0
+        task="${line##*changed task to }" task="${task%% *}" waiting=0 asked=0
         [[ $task == Completed ]] && { launched=1; break; }
         ;;
-      *"[AppID $id,"*"LaunchApp waiting for user response"*) waiting=1 ;;
-      *"[AppID $id,"*"LaunchApp continues"*) waiting=0 ;;
+      *"[AppID $id,"*"LaunchApp waiting for user response"*) waiting=1 quiet=0 ;;
+      *"[AppID $id,"*"LaunchApp continues"*) waiting=0 asked=0 ;;
       *"[AppID $id,"*"LaunchApp failed"*) break ;;
       *) continue ;;
       esac
     else
       # Steam needs an answer from its window. Shader compilation also "waits".
-      ((++quiet == 2 && waiting)) && [[ $task != ProcessingShaderCache ]] && {
+      ((++quiet >= 2 && waiting && !asked)) && [[ $task != ProcessingShaderCache ]] && {
+        asked=1 away=0
         "$here/omachine" --hide
         in_background "$here/omachine-steam" open steam://open/main
       }
+    fi
+    # Back in the launcher or on the desktop, the user has given up on this game.
+    if ((asked)); then
+      if [[ -e $XDG_RUNTIME_DIR/omachine-console-left ]] || { ((away)) && launcher_open; }; then
+        kill "$tail_pid" 2>/dev/null
+        exit 0
+      fi
+      launcher_open || away=1
+      pgrep -u "$UID" -x steam >/dev/null || break
     fi
     now="$(steam_step "$task" "$id")"
     [[ $now != "$said" ]] && "$here/omachine" --status "$now"
