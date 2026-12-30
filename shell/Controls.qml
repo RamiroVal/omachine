@@ -66,7 +66,7 @@ Item {
     onLoaded: {
       if (!fresh) return
       try {
-        var state = JSON.parse(text())
+        const state = JSON.parse(text())
         if (state.icon === "brightness" && state.value !== "") root.brightness = Number(state.value)
       } catch (error) {}
     }
@@ -104,7 +104,7 @@ Item {
 
   function input(action) {
     if (action === "left" || action === "right") {
-      var way = action === "left" ? -1 : 1
+      const way = action === "left" ? -1 : 1
       if (adjusting) step(current, way * 5)
       else index = Math.max(0, Math.min(items.length - 1, index + way))
     } else if (action === "accept") run(current)
@@ -113,7 +113,7 @@ Item {
   Rectangle {
     readonly property Item target: {
       var all = row.children
-      for (var i = 0; i < all.length; i++) if (all[i].name === root.current) return all[i]
+      for (let i = 0; i < all.length; i++) if (all[i].name === root.current) return all[i]
       return null
     }
     x: row.x + (target ? target.x : 0)

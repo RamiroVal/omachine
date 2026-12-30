@@ -6,6 +6,8 @@
 
 **Your PC, turned into a console: a full-screen game launcher for [Omarchy](https://omarchy.org).**
 
+[![Tests](https://github.com/RamiroVal/omachine/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/RamiroVal/omachine/actions/workflows/tests.yml)
+
 [Install](#install) · [Controls](#controls) · [Console mode](#console-mode) · [Translating](#translating) · [Development](#development)
 
 </div>
@@ -27,7 +29,7 @@ starts, leaving all its memory to the game.
 
 ## A look around
 
-<p align="center"><img src="docs/images/intro.gif" width="760" alt="The logo is assembled out of pixels and gives way to the home screen"></p>
+<p align="center"><img src="preview.gif" width="760" alt="The logo is assembled out of pixels and gives way to the home screen"></p>
 
 <table>
   <tr>
@@ -72,6 +74,8 @@ To update it:
 ```bash
 omarchy plugin update ramiroval.omachine
 ```
+
+[Releases](https://github.com/RamiroVal/omachine/releases) says what each version changes.
 
 To uninstall it, in this order:
 
@@ -254,7 +258,11 @@ interface apply when reopening the launcher. `install.sh --remove` undoes it.
 ```bash
 ./install.sh
 cmake -B build && cmake --build build && ctest --test-dir build
+bin/check
 ```
+
+`bin/check` looks for mistakes in the scripts, with ShellCheck, and in the interface, with
+qmllint. `shellcheck` is the only tool it needs that Omarchy may not have.
 
 ### Seeing the interface
 

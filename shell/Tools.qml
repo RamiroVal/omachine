@@ -103,7 +103,7 @@ Rectangle {
     var at = used.indexOf(app.id)
     if (at >= 0) return at - 100
     var kinds = ["WebBrowser", "InstantMessaging", "Chat", "Music", "Player", "TerminalEmulator", "FileManager"]
-    for (var i = 0; i < kinds.length; i++) if (app.categories.indexOf(kinds[i]) >= 0) return i
+    for (let i = 0; i < kinds.length; i++) if (app.categories.indexOf(kinds[i]) >= 0) return i
     return 100
   }
   function plain(text) { return String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() }
@@ -167,7 +167,7 @@ Rectangle {
     var state = () => [index, onControls, onField, typing, controls.index, controls.volume, controls.brightness].join()
     var before = state()
     if (dialog && dialog.opened && action !== "tools" && action !== "close") {
-      var entry = dialog.index
+      const entry = dialog.index
       dialog.input(action)
       if (!dialog.opened && action !== "accept") Sounds.play("back")
       else if (dialog.index !== entry) Sounds.play("move")

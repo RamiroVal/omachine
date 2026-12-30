@@ -18,7 +18,7 @@ Item {
   Component.onCompleted: grid.currentIndex = Store.returnIndex(Store.games)
 
   function toLetter(letter) {
-    for (var i = 0; i < Store.games.length; i++) {
+    for (let i = 0; i < Store.games.length; i++) {
       if (Store.games[i].letter === letter) { grid.currentIndex = i; return }
     }
   }
@@ -31,7 +31,7 @@ Item {
     }
     else if (action === "up") { if (grid.currentIndex >= grid.columns) grid.currentIndex -= grid.columns }
     else if (action === "down") {
-      var lastRow = Math.floor((grid.count - 1) / grid.columns)
+      const lastRow = Math.floor((grid.count - 1) / grid.columns)
       if (Math.floor(grid.currentIndex / grid.columns) < lastRow)
         grid.currentIndex = Math.min(grid.count - 1, grid.currentIndex + grid.columns)
     }
@@ -126,7 +126,11 @@ Item {
         growth: 1.06
         selected: grid.currentIndex === cell.index
         onOptionsPressed: { grid.currentIndex = cell.index; root.optionsRequested(game) }
-        onPressed: selected ? root.playRequested(game) : (grid.currentIndex = cell.index, Sounds.play("move"))
+        onPressed: {
+          if (selected) return root.playRequested(game)
+          grid.currentIndex = cell.index
+          Sounds.play("move")
+        }
       }
     }
   }

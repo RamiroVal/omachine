@@ -28,7 +28,7 @@ Item {
   function mark(nextRow, nextColumn) {
     row = nextRow
     column = nextColumn
-    marked = lines.itemAt(row).cells.itemAt(Math.floor(column / step))
+    marked = lines.itemAt(row).cells.itemAt(Math.floor(column / step)) // qmllint disable missing-property
   }
 
   function start() { gliding = false; mark(0, 0) }

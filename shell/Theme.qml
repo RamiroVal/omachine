@@ -54,8 +54,8 @@ Singleton {
   function parse(text) {
     var found = {}
     var lines = String(text).split("\n")
-    for (var i = 0; i < lines.length; i++) {
-      var match = lines[i].match(/^\s*([A-Za-z0-9_]+)\s*=\s*["']?(#[0-9A-Fa-f]{6,8}|light|dark)\b/)
+    for (let i = 0; i < lines.length; i++) {
+      const match = lines[i].match(/^\s*([A-Za-z0-9_]+)\s*=\s*["']?(#[0-9A-Fa-f]{6,8}|light|dark)\b/)
       if (match) found[match[1]] = match[2]
     }
     return found

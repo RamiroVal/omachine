@@ -27,6 +27,9 @@ jobs:
             sleep 1
           done
 
+      - name: Check
+        run: sudo podman exec --user tester --workdir /home/tester/omachine arch bin/check
+
       - name: Build
         run: |
           sudo podman exec --user tester --workdir /home/tester/omachine arch \

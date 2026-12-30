@@ -42,7 +42,7 @@ ShellRoot {
         tools.searching = false
         tools.windows = ["open", "minimized"].map((place, i) => ({ address: "0x" + i, place: place, name: "", app: tools.slug(tools.apps[i]) }))
         var actions = (Quickshell.env("LOOK_INPUT") || "").split(" ").filter(a => a !== "")
-        for (var i = 0; i < actions.length; i++) tools.input(actions[i])
+        for (let i = 0; i < actions.length; i++) tools.input(actions[i])
         shot.start()
       }
     }
