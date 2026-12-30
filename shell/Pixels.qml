@@ -9,8 +9,8 @@ Item {
   readonly property var runs: {
     var list = []
     rows.forEach(function(row, y) {
-      for (var x = 0; x < row.length; x++) {
-        var start = x
+      for (let x = 0; x < row.length; x++) {
+        const start = x
         while (row[x] === "#") x++
         if (x > start) list.push([start, y, x - start])
       }

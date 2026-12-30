@@ -8,7 +8,7 @@ Singleton {
   readonly property int seconds: {
     if (stayAwake.loaded) return 0
     try {
-      var value = JSON.parse(omarchyConfig.text()).idle.lock
+      const value = JSON.parse(omarchyConfig.text()).idle.lock
       return value === undefined ? 300 : Math.max(0, Number(value) || 0)
     } catch (error) { return 300 }
   }

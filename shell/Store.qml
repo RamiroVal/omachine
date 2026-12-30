@@ -27,7 +27,7 @@ Singleton {
   }
 
   readonly property bool severalStores: {
-    for (var i = 1; i < games.length; i++) if (games[i].source !== games[0].source) return true
+    for (let i = 1; i < games.length; i++) if (games[i].source !== games[0].source) return true
     return false
   }
 
@@ -49,8 +49,8 @@ Singleton {
       console.warn("omachine: the scanner returned no library")
       found = []
     }
-    for (var i = 0; i < found.length; i++) {
-      var game = found[i]
+    for (let i = 0; i < found.length; i++) {
+      const game = found[i]
       game.sortTitle = sortTitle(game.title)
       game.letter = letterOf(game.sortTitle)
       game.lastPlayed = Math.max(game.lastPlayed, recents[game.id] || 0)
@@ -136,7 +136,7 @@ Singleton {
 
   Component.onCompleted: {
     try {
-      var stored = JSON.parse(config.text())
+      const stored = JSON.parse(config.text())
       sources = Object.assign({}, sources, stored.sources)
       closeStores = stored.closeStores !== false
       downloadArt = stored.downloadArt !== false

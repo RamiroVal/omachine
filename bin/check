@@ -1,0 +1,44 @@
+#!/bin/bash
+
+# Looks for mistakes in the scripts and the interface without running them.
+set -euo pipefail
+
+cd "$(dirname "$(realpath "$0")")/.."
+qmllint="${QMLLINT:-/usr/lib/qt6/bin/qmllint}"
+missing=()
+for tool in shellcheck jq "$qmllint"; do command -v "$tool" >/dev/null || missing+=("$tool"); done
+[[ -d /usr/lib/qt6/qml/Quickshell ]] || missing+=(quickshell)
+((${#missing[@]} == 0)) || { echo "bin/check needs: ${missing[*]}" >&2; exit 2; }
+
+failed=0
+mapfile -t scripts < <(grep -rlE '^#!.*\bbash' bin install.sh)
+mapfile -t tests < <(grep -rlE '^#!.*\bbash' tests)
+shellcheck --external-sources --severity=info "${scripts[@]}" || failed=1
+# The tests share variables through the files they source, and write code for their stubs.
+shellcheck --external-sources --severity=warning --exclude=SC2034,SC2154 "${tests[@]}" || failed=1
+
+# Quickshell finds the singletons by itself, but qmllint needs them listed. Bound lets
+# it follow the ids that delegates read, and so tell them from names that don't exist.
+copy="$(mktemp -d)"
+trap 'rm -rf "${copy:?}"' EXIT
+for file in shell/*.qml; do
+  name="$(basename "$file")"
+  sed '1s/^/pragma ComponentBehavior: Bound; /' "$file" >"$copy/$name"
+  [[ $name == [A-Z]* ]] || continue
+  kind=""
+  grep -q '^pragma Singleton' "$file" && kind="singleton "
+  echo "$kind${name%.qml} 1.0 $name"
+done >"$copy/qmldir"
+
+# What Quickshell's description of its own types gets wrong.
+known='(pragma Singleton$|^Type PanelWindow is not creatable|^Type margins is used|scope margins\.$)'
+report="$("$qmllint" --json - "$copy"/*.qml || true)"
+jq -e '.files | length > 0' <<<"$report" >/dev/null || { echo "qmllint didn't check anything" >&2; exit 2; }
+problems="$(jq -r --arg known "$known" '
+  .files[] | (.filename | split("/") | last) as $file | .warnings[]
+  | select(.message | test($known) | not)
+  | "shell/\($file):\(.line): \(.message | rtrimstr("\n")) [\(.id)]"' <<<"$report")"
+[[ -z $problems ]] || { echo "$problems"; failed=1; }
+
+((failed)) || echo "No mistakes found"
+exit "$failed"

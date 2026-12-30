@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 
 ShellRoot {
+  id: root
   PanelWindow {
     id: window
     anchors { left: true; right: true; bottom: true }
@@ -78,10 +79,10 @@ ShellRoot {
   // Without an answer it has to be possible to try again.
   Timer {
     interval: 1500
-    running: closing
-    onTriggered: { console.warn("the tools didn't close"); closing = false }
+    running: root.closing
+    onTriggered: { console.warn("the tools didn't close"); root.closing = false }
   }
-  Connections { target: tools; function onCloseRequested() { close() } }
+  Connections { target: tools; function onCloseRequested() { root.close() } }
 
   Connections {
     target: Hyprland
@@ -93,7 +94,7 @@ ShellRoot {
       if (event.name !== "activespecial") return
       console.info("special workspace: " + event.data)
       tools.shown = event.data.startsWith("special:scratchpad")
-      closing = false
+      root.closing = false
       if (!tools.shown) confirm.opened = false
     }
   }

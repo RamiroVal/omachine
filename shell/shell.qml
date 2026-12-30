@@ -22,7 +22,7 @@ ShellRoot {
       Behavior on opacity {
         NumberAnimation { duration: Theme.duration(Store.leaving ? 130 : 200); easing.type: Easing.OutCubic }
       }
-      onIntroSkipped: if (intro.item) intro.item.leave()
+      onIntroSkipped: if (intro.item) (intro.item as Intro).leave()
     }
 
     Loader {
@@ -38,7 +38,7 @@ ShellRoot {
 
     Loader {
       id: outro
-      readonly property bool covered: item !== null && item.covered
+      readonly property bool covered: item !== null && (item as Outro).covered
       anchors.fill: parent
       active: Store.exiting && Theme.animated
       opacity: Store.leaving ? 0 : 1
