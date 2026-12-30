@@ -261,6 +261,9 @@ cmake -B build && cmake --build build && ctest --test-dir build
 bin/check
 ```
 
+`tests/screens.sh <folder>` draws the main screens with invented games, in several sizes and
+themes. Every pull request has those images in its test results.
+
 `bin/check` looks for mistakes in the scripts, with ShellCheck, and in the interface, with
 qmllint. `shellcheck` is the only tool it needs that Omarchy may not have.
 

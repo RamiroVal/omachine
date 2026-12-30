@@ -2,6 +2,9 @@
 
 source "$(dirname "$0")/install_setup.sh"
 
+# The program is missing here, and systemd would say so.
+sed 's|^ExecStart=.*|ExecStart=/usr/bin/true|' "$source_dir/share/omachine-pad.service" >"$tmp/omachine-pad.service"
+check "systemd understands the unit" '[[ -z $(systemd-analyze --user verify "$tmp/omachine-pad.service" 2>&1) ]]'
 check "the unit is listed as published" 'grep -qF "$(sha256sum <"$source_dir/share/omachine-pad.service" | cut -d" " -f1)" "$source_dir/install.sh"'
 
 run --plugin; old="$(version)"

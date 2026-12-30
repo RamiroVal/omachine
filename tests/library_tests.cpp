@@ -249,6 +249,36 @@ private slots:
         QCOMPARE(setup[2].toArray(), QJsonArray({u"/w/proton"_s, u"waitforexitandrun"_s, u"msiexec"_s, u"/i"_s, redist + u"XNA/x.msi"_s, u"/qn"_s}));
     }
 
+    void damagedHeroicFilesNeverStopTheRest()
+    {
+        write(u"heroic-bin/legendary"_s, "x");
+        write(u"heroic-bin/gogdl"_s, "x");
+        write(u".config/heroic/gog_store/auth.json"_s, "{}");
+        steamApp(kSteam, "10", "Game", "Game");
+        const QStringList files{u"legendaryConfig/legendary/installed.json"_s, u"gog_store/installed.json"_s,
+                                u"store_cache/gog_library.json"_s, u"store/timestamp.json"_s,
+                                u"GamesConfig/Sunflower.json"_s, u"GamesConfig/2000000001.json"_s};
+        QHash<QString, QByteArray> whole;
+        for (const QString &file : files) {
+            QFile sample(QFINDTESTDATA(u"heroic/"_s + file));
+            QVERIFY(sample.open(QIODevice::ReadOnly));
+            whole[file] = sample.readAll();
+            write(u".config/heroic/"_s + file, whole[file]);
+        }
+        QCOMPARE(games(allSources()).size(), 4);
+        for (const QString &file : files) {
+            QList<QByteArray> damaged{"", "null", "[]", "{}", "[null, 1, \"a\", [], {}]", "{\"installed\": 3, \"games\": {}, \"Sunflower\": []}"};
+            for (qsizetype length = 1; length < whole[file].size(); length += 97)
+                damaged << whole[file].first(length);
+            for (const QByteArray &text : std::as_const(damaged)) {
+                write(u".config/heroic/"_s + file, text);
+                const QJsonArray found = games(allSources());
+                QVERIFY2(std::any_of(found.begin(), found.end(), [](const auto &game) { return game["id"_L1] == "steam-10"_L1; }), text);
+            }
+            write(u".config/heroic/"_s + file, whole[file]);
+        }
+    }
+
     void sideloadKeepsSpacesInThePath()
     {
         write(u".config/heroic/sideload_apps/x.json"_s,

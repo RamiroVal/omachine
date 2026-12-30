@@ -29,6 +29,7 @@ FocusScope {
   onHeightChanged: rescale()
   function rescale() { if (width > 0 && height > 0) Theme.unit = Math.min(height / 720, width / 1100) }
 
+  property alias dialog: menu
   signal introSkipped()
 
   function openTools() { Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-console"), "tools"]) }
