@@ -1,0 +1,19 @@
+#!/bin/bash
+
+source "$(dirname "$0")/shell_sandbox.sh"
+failed=0
+printf '#!/bin/bash\necho "uwsm-app $*" >>"$STATE/log"\njq -r '\''"played " + .id + " " + (.closeStores | tostring)'\'' <<<"${OMACHINE_GAME:-}" >>"$STATE/log"\n' >"$tmp/stubs/uwsm-app"
+
+cp "$root/tests/shell_tests.qml" "$tmp/shell/"
+timeout 40 quickshell -p "$tmp/shell/shell_tests.qml" >"$tmp/output" 2>&1
+grep -E 'FAIL|[A-Za-z]+Error:|\.qml:[0-9]+.*(rror|annot|not defined)' "$tmp/output" && failed=1
+grep -q 'finished' "$tmp/output" || { echo "FAIL it didn't finish"; tail -20 "$tmp/output"; failed=1; }
+
+check() { [[ $2 == "$3" ]] || { echo "FAIL $1: $2"; failed=1; }; }
+check "plays the chosen game" "$(grep '^played' "$STATE/log")" "played steam-1001 true"
+check "keeps the settings" "$(jq -c '[.closeStores, .downloadArt, .language, .sources.steam]' "$HOME/.config/omachine/config.json")" '[false,false,"es",false]'
+check "remembers the last app" "$(jq -c . "$HOME/.config/omachine/tools.json")" '["parrot"]'
+check "opens it" "$(grep 'omachine-tools' "$STATE/log")" "omachine-tools open parrot.desktop"
+
+((failed)) || echo "all good"
+exit "$failed"

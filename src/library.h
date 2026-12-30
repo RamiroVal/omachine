@@ -6,7 +6,8 @@
 
 struct LibraryPaths {
     QString home;
-    QString heroicBin = QStringLiteral("/opt/Heroic/resources/app.asar.unpacked/build/bin/x64/linux");
+    QString heroicBin = qEnvironmentVariable(
+        "OMACHINE_HEROIC_BIN", QStringLiteral("/opt/Heroic/resources/app.asar.unpacked/build/bin/x64/linux"));
 
     QString steam() const { return home + QStringLiteral("/.local/share/Steam"); }
     QString heroic() const { return home + QStringLiteral("/.config/heroic"); }

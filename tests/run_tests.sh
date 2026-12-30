@@ -129,10 +129,10 @@ echo '[x] ExecuteSteamURL: \"steam://open/main\"' >>'$logs/console_log.txt'
 n=\$(grep -c open/main \"\$STATE/log\"); ((n < 3)) || exit 0
 $1"
 }
-sed 's/read -r -t 2 /read -r -t 0.1 /' "$run" >"$here/.omachine-run-test"
-chmod +x "$here/.omachine-run-test"
-trap 'rm -rf "$tmp" "$here/.omachine-run-test"' EXIT
-slow="$run" run="$here/.omachine-run-test"
+cp -R "$here" "$tmp/quick"
+here="$tmp/quick"
+sed 's/read -r -t 2 /read -r -t 0.1 /' "$run" >"$here/omachine-run"
+run="$here/omachine-run" home="app $here/omachine --return 0:steam-7"
 asked="app steam -applaunch 7
 quickshell launcher hide
 app $here/omachine-steam open steam://open/main"
@@ -155,7 +155,6 @@ reset; touch "$STATE/steam"
 asks '/usr/bin/sleep 0.6; rm "$STATE/steam"'
 check "returns when Steam is closed" "$steam_json" "$asked
 $home failed"
-run="$slow"
 
 ((failed)) || echo "all good"
 exit "$failed"

@@ -19,10 +19,11 @@ done < <(busctl --user list --no-legend 2>/dev/null | awk '$1 ~ /^org\.mpris\.Me
 busctl --user call "$chosen" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player "$method" >/dev/null
 
 sleep 0.3
-property() { busctl --user --json=short get-property "$chosen" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player "$1" 2>/dev/null; }
+property() { busctl --user --json=short get-property "$chosen" /org/mpris/MediaPlayer2 "org.mpris.MediaPlayer2$1" "$2" 2>/dev/null; }
 case "$1" in
 next) icon=media-next ;;
 previous) icon=media-previous ;;
-*) [[ $(property PlaybackStatus) == *Playing* ]] && icon=media-play || icon=media-pause ;;
+*) [[ $(property .Player PlaybackStatus) == *Playing* ]] && icon=media-play || icon=media-pause ;;
 esac
-omarchy-osd -i "$icon" -m "$(property Metadata | jq -r '.data["xesam:title"].data // "Musica" | .[:200]')"
+title="$(property .Player Metadata | jq -r '.data["xesam:title"].data // "" | .[:200]')"
+omarchy-osd -i "$icon" -m "${title:-$(property "" Identity | jq -r '.data | .[:200]')}"

@@ -164,6 +164,10 @@ bin/look --tools /tmp/tools.png             # draws the tools panel
 omarchy plugin validate .
 ```
 
+`tests/shell_tests.qml` checks what the interface does, and `tests/screens.sh <folder>` draws
+the main screens. Both use the invented games of `tests/demo_home.sh`, in a copy where
+nothing can act on the real session. GitHub attaches those images to every pull request.
+
 Fix what `bin/check` finds rather than silencing it. It can't see clipped texts or a bad
 layout: that is what `bin/look` is for.
 
@@ -268,5 +272,6 @@ and "Should work, not tested" otherwise. Mention the issue in the pull request.
 - All tests and `bin/check` pass, and new texts are in `en.json`.
 - Every version has its notes in GitHub's releases: what is new, what is fixed and what is
   known to fail. There is no separate changelog.
+- `version` in `manifest.json` goes up before merging into `main`; the tests check it.
 - Only contribute code you have the right to share, and name its source if it is
   adapted from another project.

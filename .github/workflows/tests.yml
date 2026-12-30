@@ -28,15 +28,46 @@ jobs:
           done
 
       - name: Check
-        run: sudo podman exec --user tester --workdir /home/tester/omachine arch bin/check
+        run: |
+          sudo podman exec --user tester --workdir /home/tester/omachine arch bin/check
+          sudo podman exec --user tester --workdir /home/tester/omachine arch omarchy-plugin-validate .
+
+      # A version is published once: the marketplace and the releases point to its commit.
+      - name: Check the version
+        if: github.base_ref == 'main'
+        run: |
+          version="$(jq -r .version manifest.json)"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version"; then
+            echo "::error file=manifest.json::Version $version is already published"
+            exit 1
+          fi
+
+      - name: Look for memory errors
+        run: |
+          sudo podman exec --user tester --workdir /home/tester/omachine arch bash -c '
+            cmake -B build-debug -DCMAKE_BUILD_TYPE=Debug -DCMAKE_COMPILE_WARNING_AS_ERROR=ON \
+              -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=undefined" &&
+            cmake --build build-debug --parallel --target library_tests art_tests pad_tests sound_tests &&
+            ctest --test-dir build-debug --output-on-failure -R "^(library|art|pad|sound)_tests$"'
 
       - name: Build
         run: |
           sudo podman exec --user tester --workdir /home/tester/omachine arch \
-            bash -c 'cmake -B build && cmake --build build --parallel'
+            bash -c 'cmake -B build -DCMAKE_COMPILE_WARNING_AS_ERROR=ON && cmake --build build --parallel'
 
       - name: Test
         run: |
           sudo podman exec --user tester --workdir /home/tester/omachine \
             --env XDG_RUNTIME_DIR=/run/user/1500 --env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1500/bus \
             arch ctest --test-dir build --output-on-failure
+
+      - name: Draw the screens
+        run: |
+          sudo podman exec --user tester --workdir /home/tester/omachine arch tests/screens.sh /home/tester/screens
+          sudo podman cp arch:/home/tester/screens screens
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screens
+          path: screens
+          retention-days: 14

@@ -1,0 +1,56 @@
+#!/bin/bash
+
+# omachine-media and omachine-tools, with everything they call replaced.
+set -uo pipefail
+bin="$(realpath "$(dirname "$0")/../bin")"
+tmp="$(mktemp -d)"
+trap 'rm -rf "${tmp:?}"' EXIT
+export STATE="$tmp" PATH="$tmp/bin:$PATH"
+mkdir -p "$tmp/bin"
+failed=0
+
+stub() { printf '#!/bin/bash\n%s\n' "$2" >"$tmp/bin/$1"; chmod +x "$tmp/bin/$1"; }
+check() { [[ $(cat "$STATE/log" 2>/dev/null) == "$2" ]] || { echo "FAIL $1: $(cat "$STATE/log" 2>/dev/null)"; failed=1; }; : >"$STATE/log"; }
+
+# Two players: "idle" is stopped and has no title, "song" plays while $STATE/playing exists.
+stub busctl 'case "$*" in
+*" list "*) [[ -e $STATE/silent ]] || printf "%s\n" "org.freedesktop.Notifications 1" "org.mpris.MediaPlayer2.idle 2" "org.mpris.MediaPlayer2.song 3" ;;
+*.song*PlaybackStatus) if [[ -e $STATE/playing ]]; then echo "{\"data\":\"Playing\"}"; else echo "{\"data\":\"Paused\"}"; fi ;;
+*PlaybackStatus) echo "{\"data\":\"Stopped\"}" ;;
+*.song*Metadata) echo "{\"data\":{\"xesam:title\":{\"type\":\"s\",\"data\":\"A Song\"}}}" ;;
+*Metadata) echo "{\"data\":{}}" ;;
+*Identity) echo "{\"data\":\"Idle Player\"}" ;;
+*" call "*) echo "call ${3##*.} ${*: -1}" >>"$STATE/log" ;;
+esac'
+stub omarchy-osd 'echo "osd $*" >>"$STATE/log"'
+stub sleep true
+
+touch "$STATE/playing"
+"$bin/omachine-media" next
+check "it controls the player that is playing" $'call song Next\nosd -i media-next -m A Song'
+"$bin/omachine-media" playPause
+check "it shows what it is doing" $'call song PlayPause\nosd -i media-play -m A Song'
+rm "$STATE/playing"
+"$bin/omachine-media" previous
+check "without a title it shows the player" $'call idle Previous\nosd -i media-previous -m Idle Player'
+touch "$STATE/silent"
+"$bin/omachine-media" next
+check "without players it does nothing" ""
+"$bin/omachine-media" explode && { echo "FAIL it accepts any word"; failed=1; }
+check "nothing for an unknown word" ""
+
+stub hyprctl 'echo "hyprctl $*" >>"$STATE/log"'
+stub uwsm-app 'echo "uwsm-app $*" >>"$STATE/log"'
+stub systemd-cat 'echo "$*" >>"$STATE/log"'
+"$bin/omachine-tools" open "org.example.Notes.desktop"
+check "it opens an app and expects its window" "hyprctl eval omachine.expect('org.example.Notes')
+uwsm-app -a omachine-tool-org.example.Notes -- org.example.Notes.desktop"
+"$bin/omachine-tools" open "a'); os.execute('x.desktop"
+check "names can't become code" "hyprctl eval omachine.expect('a____os.execute__x')
+uwsm-app -a omachine-tool-a____os.execute__x -- a'); os.execute('x.desktop"
+"$bin/omachine-tools" bar
+check "it keeps what the panel prints" "-t omachine quickshell -n -p $bin/../shell/tools.qml"
+"$bin/omachine-tools" 2>/dev/null && { echo "FAIL it needs an action"; failed=1; }
+
+((failed)) || echo "all good"
+exit "$failed"
