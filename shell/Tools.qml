@@ -95,6 +95,7 @@ Rectangle {
       var stored = I18n.parse(text())
       Sounds.enabled = stored.sounds !== false
       I18n.chosen = stored.language || ""
+      Theme.size = Theme.sizeFrom(stored)
     }
   }
   Component.onCompleted: { try { used = JSON.parse(history.text()) } catch (error) { used = [] } }

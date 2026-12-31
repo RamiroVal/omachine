@@ -14,8 +14,8 @@ ShellRoot {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: !tools.shown || confirm.opened ? WlrKeyboardFocus.None
       : tools.searching ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
-    onScreenChanged: if (screen) Theme.unit = Math.min(screen.height / 720, screen.width / 1100)
-    Component.onCompleted: if (screen) Theme.unit = Math.min(screen.height / 720, screen.width / 1100)
+    onScreenChanged: if (screen) Theme.fit(screen.width, screen.height)
+    Component.onCompleted: if (screen) Theme.fit(screen.width, screen.height)
 
     Tools { id: tools; anchors.fill: parent; dialog: confirm; keyboard: letters; Component.onCompleted: shown = true; onHidden: Qt.quit() }
   }

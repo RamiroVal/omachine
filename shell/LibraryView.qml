@@ -79,8 +79,11 @@ Item {
       text: I18n.tn("library.count", root.games.length)
       size: 24
       font.bold: true
+      transformOrigin: Item.Left
+      scale: root.byLetter ? 1 : Math.min(1, (toolbar.width - sorting.width - Theme.px(20)) / Math.max(1, width))
     }
     Label {
+      id: sorting
       anchors { right: parent.right; verticalCenter: parent.verticalCenter }
       visible: !root.byLetter
       text: I18n.t(Store.orders[Store.order].label) + "  ↓"
@@ -184,7 +187,7 @@ Item {
     FadeImage {
       id: banner
       anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.px(2) }
-      height: Theme.px(210)
+      height: Math.min(Theme.px(210), detail.height - Theme.px(350))
       sourceSize: Qt.size(0, height)
       source: root.game && root.game.hero ? "file://" + root.game.hero : ""
     }

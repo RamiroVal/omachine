@@ -145,6 +145,7 @@ Item {
       icon: Icons.volume(root.volume, root.muted)
       value: root.volume
       dimmed: root.muted
+      narrow: root.narrow
       keys: Gamepad.connected ? ["LT", "RT"] : []
       onPicked: percent => { root.index = root.items.indexOf("volume"); root.setVolume(percent) }
       onIconPressed: root.toggleMute()
@@ -154,6 +155,7 @@ Item {
       visible: root.brightness >= 0
       icon: Icons.named("brightness")
       value: Math.max(0, root.brightness)
+      narrow: root.narrow
       keys: Gamepad.connected ? ["LB", "RB"] : []
       onPicked: percent => { root.index = root.items.indexOf("brightness"); root.setBrightness(percent) }
     }

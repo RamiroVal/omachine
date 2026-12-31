@@ -25,9 +25,8 @@ FocusScope {
   readonly property bool empty: Store.ready && Store.games.length === 0
 
   focus: true
-  onWidthChanged: rescale()
-  onHeightChanged: rescale()
-  function rescale() { if (width > 0 && height > 0) Theme.unit = Math.min(height / 720, width / 1100) }
+  onWidthChanged: Theme.fit(width, height)
+  onHeightChanged: Theme.fit(width, height)
 
   property alias dialog: menu
   signal introSkipped()
@@ -207,6 +206,7 @@ FocusScope {
         { icon: "store", label: I18n.t("menu.stores"), more: true, keepOpen: true, run: storesMenu },
         { icon: "language", label: I18n.t("menu.language"), value: I18n.chosenName, more: true, keepOpen: true, run: languageMenu },
         { icon: "clock", label: I18n.t("menu.clock"), value: Clock.nameOf(Clock.chosen), more: true, keepOpen: true, run: clockMenu },
+        { icon: "size", label: I18n.t("menu.size"), value: I18n.t(sizeNames[Theme.size]), more: true, keepOpen: true, run: sizeMenu },
         { icon: "close", label: I18n.t("menu.closeStores"), on: Store.closeStores, keepOpen: true,
           run: Store.toggleCloseStores },
         { icon: "sound", label: I18n.t("menu.sounds"), on: Store.sounds, keepOpen: true, run: Store.toggleSounds },
@@ -276,6 +276,16 @@ FocusScope {
           keepOpen: true, run: function() { Store.setClock(choice) } }
       })
     })
+  }
+
+  readonly property var sizeNames: ({ small: "size.small", normal: "size.normal", large: "size.large" })
+  function sizeMenu() {
+    const names = Object.keys(sizeNames)
+    menu.open(() => I18n.t("menu.size"), function() {
+      return names.map(name => ({ label: I18n.t(sizeNames[name]), value: name === Theme.size ? "✓" : "",
+        keepOpen: true, run: () => Store.setSize(name) }))
+    })
+    menu.index = names.indexOf(Theme.size)
   }
 
   function confirm(question, label, command) {

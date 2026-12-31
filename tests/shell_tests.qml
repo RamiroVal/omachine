@@ -16,7 +16,7 @@ ShellRoot {
   property int waited: 0
   // What has to happen before a step, for those that need it.
   readonly property var steps: [[order], [home], [library],
-    [sorting], [playedFirst, () => launcher.view.game.id === root.chosen], [favorites], [favoriteChosen, () => launcher.view.game === launcher.view.games[0]], [duplicates], [versionPlayed], [hiding], [unhidden, () => launcher.section === 0], [severalGames], [playing], [comingBack], [menus], [languages], [gamepads], [time],
+    [sorting], [playedFirst, () => launcher.view.game.id === root.chosen], [favorites], [favoriteChosen, () => launcher.view.game === launcher.view.games[0]], [duplicates], [versionPlayed], [hiding], [unhidden, () => launcher.section === 0], [severalGames], [playing], [comingBack], [menus], [languages], [gamepads], [time], [sizes],
     [hintsChange], [hintsGoBack], [hintsSettled, () => !hints.changing], [toolsPanel],
     [padAnswers, () => Gamepad.connected], [padReturns, () => !Gamepad.connected], [padIsBack, () => Gamepad.connected],
     [stores], [onlyHeroic, () => !Store.games.some(game => game.source === "steam")]]
@@ -267,9 +267,9 @@ ShellRoot {
   function menus() {
     press(launcher, "options")
     check("a game's options", launcher.dialog.entries.length, 6)
-    press(launcher, "back menu down down down down accept")
+    press(launcher, "back menu down down down down down accept")
     check("a switch keeps the menu open", [Store.closeStores, launcher.dialog.opened], [false, true])
-    press(launcher, "up up up accept")
+    press(launcher, "up up up up accept")
     check("a menu inside another", launcher.dialog.previous.length, 1)
     press(launcher, "down back")
     check("back returns to the same entry", [launcher.dialog.opened, launcher.dialog.previous.length, launcher.dialog.index], [true, 0, 1])
@@ -315,6 +315,17 @@ ShellRoot {
     check("12 hours", /^\d{1,2}:\d\d [AP]M$/.test(Clock.text), true)
     Store.setClock("24")
     check("24 hours", /^\d\d:\d\d$/.test(Clock.text), true)
+  }
+
+  function sizes() {
+    const normal = Theme.unit
+    check("a size that doesn't exist", [{ size: "huge" }, { size: "toString" }, {}, null].map(Theme.sizeFrom), ["normal", "normal", "normal", "normal"])
+    launcher.sizeMenu()
+    check("the size in use is chosen", launcher.dialog.index, 1)
+    press(launcher, "down accept")
+    check("a larger interface", [Theme.size, Math.round(Theme.unit / normal * 100)], ["large", 120])
+    check("and the menu stays open", launcher.dialog.opened, true)
+    launcher.dialog.opened = false
   }
 
   function hintsChange() {

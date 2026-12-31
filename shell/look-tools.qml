@@ -7,7 +7,7 @@ ShellRoot {
     implicitWidth: Number(size[0])
     implicitHeight: Number(size[1])
     Component.onCompleted: {
-      Theme.unit = Math.min(size[1] / 720, size[0] / 1100)
+      Theme.fit(size[0], size[1])
       Gamepad.chosen = Quickshell.env("LOOK_PAD") || ""
     }
 
