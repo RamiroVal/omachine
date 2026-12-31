@@ -190,7 +190,7 @@ Singleton {
   }
 
   function save() {
-    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, language: I18n.chosen, clock: Clock.chosen, order: order, favorites: favorites, hidden: hiddenGames, versions: versions, separated: separated, recents: recents, screenshots: screenshots }, null, 2) + "\n")
+    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, language: I18n.chosen, clock: Clock.chosen, size: Theme.size, order: order, favorites: favorites, hidden: hiddenGames, versions: versions, separated: separated, recents: recents, screenshots: screenshots }, null, 2) + "\n")
   }
 
   function toggleSource(id) {
@@ -213,6 +213,7 @@ Singleton {
   function setLanguage(code) { I18n.chosen = code; save() }
 
   function setClock(choice) { Clock.chosen = choice; save() }
+  function setSize(name) { Theme.size = name; save() }
 
   function toggleArt() {
     downloadArt = !downloadArt
@@ -238,6 +239,7 @@ Singleton {
       separated = Array.isArray(stored.separated) ? stored.separated : []
       I18n.chosen = stored.language || ""
       Clock.chosen = Clock.choices.includes(stored.clock) ? stored.clock : ""
+      Theme.size = Theme.sizeFrom(stored)
     } catch (error) {
       // The next change writes a new file over it.
       if (config.text().trim() !== "") {

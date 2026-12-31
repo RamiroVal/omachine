@@ -10,7 +10,12 @@ Singleton {
   readonly property string current: Quickshell.env("OMACHINE_THEME")
     || Quickshell.env("HOME") + "/.local/state/omarchy/current/theme"
 
-  property real unit: 2
+  readonly property var sizes: ({ small: 0.85, normal: 1, large: 1.2 })
+  property string size: "normal"
+  function sizeFrom(config) { return config && Object.keys(sizes).includes(config.size) ? config.size : "normal" }
+  property real fitted: 2
+  function fit(width, height) { if (width > 0 && height > 0) fitted = Math.min(height / 720, width / 1100) }
+  readonly property real unit: fitted * sizes[size]
   function px(value) { return Math.round(value * unit) }
 
   property var colors: ({})

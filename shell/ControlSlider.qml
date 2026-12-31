@@ -6,6 +6,7 @@ Item {
   property string icon: ""
   property int value: 0
   property bool dimmed: false
+  property bool narrow: false
   property var keys: []
   signal picked(int percent)
   signal iconPressed()
@@ -29,7 +30,7 @@ Item {
       MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.iconPressed() }
     }
     Item {
-      width: Theme.px(100)
+      width: Theme.px(root.narrow ? 64 : 100)
       height: parent.height
       Meter { anchors.verticalCenter: parent.verticalCenter; width: parent.width; value: root.value; dimmed: root.dimmed }
       MouseArea {

@@ -17,9 +17,8 @@ ShellRoot {
     WlrLayershell.namespace: "omachine-osd"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-    onScreenChanged: rescale()
-    Component.onCompleted: rescale()
-    function rescale() { if (screen) Theme.unit = Math.min(screen.height / 720, screen.width / 1100) }
+    onScreenChanged: if (screen) Theme.fit(screen.width, screen.height)
+    Component.onCompleted: if (screen) Theme.fit(screen.width, screen.height)
 
     Osd { id: osd; anchors.centerIn: parent }
   }
@@ -28,7 +27,11 @@ ShellRoot {
     path: Quickshell.env("HOME") + "/.config/omachine/config.json"
     blockLoading: true
     printErrors: false
-    Component.onCompleted: I18n.chosen = I18n.parse(text()).language || ""
+    Component.onCompleted: {
+      const stored = I18n.parse(text())
+      I18n.chosen = stored.language || ""
+      Theme.size = Theme.sizeFrom(stored)
+    }
   }
   FileView {
     id: state
