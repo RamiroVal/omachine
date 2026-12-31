@@ -59,6 +59,7 @@ add_test(NAME install_lock_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/install_lock_
 add_test(NAME run_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/run_tests.sh)
 add_test(NAME console_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/console_tests.sh)
 add_test(NAME helper_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/helper_tests.sh)
+add_test(NAME release_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/release_tests.sh)
 add_test(NAME log_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/log_tests.sh)
 add_test(NAME flow_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/flow_tests.sh)
 add_test(NAME shell_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/shell_tests.sh)

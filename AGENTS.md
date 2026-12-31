@@ -275,5 +275,9 @@ and "Should work, not tested" otherwise. Mention the issue in the pull request.
 - Every version has its notes in GitHub's releases: what is new, what is fixed and what is
   known to fail. There is no separate changelog.
 - `version` in `manifest.json` goes up before merging into `main`; the tests check it.
+- Merging into `main` publishes that version by itself once the tests pass. Its notes are the
+  pull request's description, without the `Testing` and `Other changes` sections. Asking the
+  marketplace to update is still done by hand.
+- The tests also run every Monday on `dev`, to notice changes in Arch and Omarchy.
 - Only contribute code you have the right to share, and name its source if it is
   adapted from another project.

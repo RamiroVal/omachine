@@ -11,7 +11,7 @@ for tool in shellcheck jq "$qmllint"; do command -v "$tool" >/dev/null || missin
 ((${#missing[@]} == 0)) || { echo "bin/check needs: ${missing[*]}" >&2; exit 2; }
 
 failed=0
-mapfile -t scripts < <(grep -rlE '^#!.*\bbash' bin install.sh)
+mapfile -t scripts < <(grep -rlE '^#!.*\bbash' bin install.sh .github)
 mapfile -t tests < <(grep -rlE '^#!.*\bbash' tests)
 shellcheck --external-sources --severity=info "${scripts[@]}" || failed=1
 # The tests share variables through the files they source, and write code for their stubs.
