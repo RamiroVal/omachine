@@ -50,7 +50,8 @@ starts, leaving all its memory to the game.
   </tr>
 </table>
 
-The tools open over the game: volume, brightness, microphone, music and your apps.
+The tools open over the game with **View + Menu** (⧉ + ≡), or **Super + S** on the keyboard:
+volume, brightness, microphone, music, screenshots and your apps.
 
 ![The tools panel](docs/images/tools.webp)
 
@@ -108,6 +109,7 @@ is already open.
 | Jump by letter | LT / RT | Page Up / Page Down |
 | Sort the library | Y | F |
 | Tools | View + Menu (⧉ + ≡) | Super + S |
+| Screenshot | View + RB (⧉ + RB) | Print |
 | Search in the tools | Left from the first app, then A | Left from the first app, then Enter |
 
 The Xbox (or PS) button opens Omachine from the desktop and closes it when it
