@@ -1,0 +1,12 @@
+{
+  "Sunflower": {
+    "firstPlayed": "2026-01-01T10:00:00.000Z",
+    "lastPlayed": "2026-01-04T10:00:00.000Z",
+    "totalPlayed": 125
+  },
+  "2000000001": {
+    "firstPlayed": "2026-01-02T10:00:00.000Z",
+    "lastPlayed": "2026-01-03T10:00:00.000Z",
+    "totalPlayed": 14
+  }
+}

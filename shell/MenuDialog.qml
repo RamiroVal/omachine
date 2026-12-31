@@ -34,7 +34,7 @@ Item {
   property var shownEntries: []
   // As tall as Omarchy's rows, unless there are too many to leave the bars in sight.
   readonly property real rowHeight: {
-    var room = height - Theme.px(2 * 64 + 48) - top.height
+    var room = height - Theme.px(2 * 64 + 48) - caption.height
     return Math.floor(Math.max(Theme.px(36), Math.min(Theme.px(52), room / Math.max(1, shownEntries.length))))
   }
   readonly property bool hasIcons: shownEntries.some(function(entry) { return entry.icon !== undefined })
@@ -75,7 +75,7 @@ Item {
       id: list
       anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.px(24) }
       Label {
-        id: top
+        id: caption
         width: parent.width
         bottomPadding: Theme.px(16)
         text: root.title

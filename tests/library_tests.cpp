@@ -40,6 +40,19 @@ class LibraryTests : public QObject {
         return scanLibrary(m_paths, sources).value("games"_L1).toArray();
     }
 
+    QHash<QString, QByteArray> copySamples(const QStringList &files)
+    {
+        QHash<QString, QByteArray> whole;
+        for (const QString &file : files) {
+            QFile sample(QFINDTESTDATA(u"heroic/"_s + file));
+            if (!sample.open(QIODevice::ReadOnly))
+                qFatal("missing sample %s", qPrintable(file));
+            whole[file] = sample.readAll();
+            write(u".config/heroic/"_s + file, whole[file]);
+        }
+        return whole;
+    }
+
     const QString kSteam = u".local/share/Steam"_s;
 
 private slots:
@@ -249,12 +262,47 @@ private slots:
         QCOMPARE(setup[2].toArray(), QJsonArray({u"/w/proton"_s, u"waitforexitandrun"_s, u"msiexec"_s, u"/i"_s, redist + u"XNA/x.msi"_s, u"/qn"_s}));
     }
 
-    void sideloadKeepsSpacesInThePath()
+    void damagedHeroicFilesNeverStopTheRest()
     {
-        write(u".config/heroic/sideload_apps/x.json"_s,
-              "{\"title\":\"Mine\",\"executable\":\"/games/my game/run\",\"args\":\"--name \\\"a b\\\"\"}");
-        QCOMPARE(games({u"sideload"_s})[0]["launch"_L1].toArray(),
-                 QJsonArray({u"/games/my game/run"_s, u"--name"_s, u"a b"_s}));
+        write(u"heroic-bin/legendary"_s, "x");
+        write(u"heroic-bin/gogdl"_s, "x");
+        write(u"heroic-bin/nile"_s, "x");
+        write(u".config/heroic/gog_store/auth.json"_s, "{}");
+        steamApp(kSteam, "10", "Game", "Game");
+        const QStringList files{u"legendaryConfig/legendary/installed.json"_s, u"gog_store/installed.json"_s,
+                                u"store_cache/gog_library.json"_s, u"store/timestamp.json"_s,
+                                u"GamesConfig/Sunflower.json"_s, u"GamesConfig/2000000001.json"_s,
+                                u"nile_config/nile/installed.json"_s, u"store_cache/nile_library.json"_s};
+        const QHash<QString, QByteArray> whole = copySamples(files);
+        QCOMPARE(games(allSources()).size(), 6);
+        for (const QString &file : files) {
+            QList<QByteArray> damaged{"", "null", "[]", "{}", "[null, 1, \"a\", [], {}]", "{\"installed\": 3, \"games\": {}, \"Sunflower\": []}"};
+            for (qsizetype length = 1; length < whole[file].size(); length += 97)
+                damaged << whole[file].first(length);
+            for (const QByteArray &text : std::as_const(damaged)) {
+                write(u".config/heroic/"_s + file, text);
+                const QJsonArray found = games(allSources());
+                QVERIFY2(std::any_of(found.begin(), found.end(), [](const auto &game) { return game["id"_L1] == "steam-10"_L1; }), text);
+            }
+            write(u".config/heroic/"_s + file, whole[file]);
+        }
+    }
+
+    void readsAmazonGames()
+    {
+        const QString id = u"amzn1.adg.product.00000000-0000-4000-8000-000000000001"_s;
+        write(u"heroic-bin/nile"_s, "x");
+        copySamples({u"nile_config/nile/installed.json"_s, u"store_cache/nile_library.json"_s, u"GamesConfig/"_s + id + u".json"_s});
+        const QByteArray image = QCryptographicHash::hash("https://images.example/E-square.jpg", QCryptographicHash::Sha256).toHex();
+        write(u".config/heroic/images-cache/"_s + QString::fromLatin1(image), "x");
+        const QJsonArray found = games({u"amazon"_s});
+        QCOMPARE(found.size(), 2);
+        QCOMPARE(found[0]["id"_L1].toString(), u"amazon-"_s + id);
+        QCOMPARE(found[0]["title"_L1].toString(), u"Ember Valley"_s);
+        QCOMPARE(found[0]["sizeGb"_L1].toDouble(), 0.1);
+        QVERIFY(found[0]["cover"_L1].toString().endsWith(QString::fromLatin1(image)));
+        QVERIFY(found[0]["env"_L1].toArray().contains(u"NILE_CONFIG_PATH="_s + m_home->filePath(u".config/heroic/nile_config"_s)));
+        QCOMPARE(found[1]["title"_L1].toString(), u"Iron Lagoon"_s);
     }
 
     void settingsTurnSourcesOff()

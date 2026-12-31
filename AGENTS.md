@@ -37,7 +37,8 @@ out of scope for now.
 
 | Path | Responsibility |
 |---|---|
-| `shell/shell.qml` | Window, gamepad socket, IPC, Hyprland events |
+| `shell/shell.qml` | Window, IPC, Hyprland events |
+| `shell/PadSocket.qml` | What the gamepad service sends, for the launcher and the tools |
 | `shell/Launcher.qml` | Input routing, menus, sections |
 | `shell/HomeView.qml`, `LibraryView.qml` | The two sections |
 | `shell/tools.qml`, `Tools.qml`, `ToolsKeyboard.qml`, `Controls.qml` | Tools panel, a separate process |
@@ -158,12 +159,21 @@ What may keep running:
 ```bash
 cmake -B build && cmake --build build
 ctest --test-dir build --output-on-failure
+bin/check                                   # looks for mistakes in Bash and QML
 bin/look /tmp/library.png nextTab right     # draws the launcher into an image
 bin/look --tools /tmp/tools.png             # draws the tools panel
 omarchy plugin validate .
 ```
 
-`bin/look` reads the real settings, so don't use it with inputs that change them.
+`tests/shell_tests.qml` checks what the interface does, and `tests/screens.sh <folder>` draws
+the main screens. Both use the invented games of `tests/demo_home.sh`, in a copy where
+nothing can act on the real session. GitHub attaches those images to every pull request.
+
+Fix what `bin/check` finds rather than silencing it. It can't see clipped texts or a bad
+layout: that is what `bin/look` is for.
+
+`bin/look` reads the real settings and games. It refuses the actions that could open a game,
+change a setting or shut down; `--allow-side-effects` is only for a copy like the tests'.
 It doesn't draw the windows inside the tools, the intro or some shadows.
 
 For interface changes, look at the result in a light and a dark theme, and leave
@@ -261,6 +271,13 @@ and "Should work, not tested" otherwise. Mention the issue in the pull request.
 - One topic per commit, with a short imperative subject: `Add French`.
 - A pull request says what changes for the user, how it was tested, and includes
   an image when the interface changes.
-- All tests pass, and new texts are in `en.json`.
+- All tests and `bin/check` pass, and new texts are in `en.json`.
+- Every version has its notes in GitHub's releases: what is new, what is fixed and what is
+  known to fail. There is no separate changelog.
+- `version` in `manifest.json` goes up before merging into `main`; the tests check it.
+- Merging into `main` publishes that version by itself once the tests pass. Its notes are the
+  pull request's description, without the `Testing` and `Other changes` sections. Asking the
+  marketplace to update is still done by hand.
+- The tests also run every Monday on `dev`, to notice changes in Arch and Omarchy.
 - Only contribute code you have the right to share, and name its source if it is
   adapted from another project.

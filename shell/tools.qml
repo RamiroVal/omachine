@@ -1,10 +1,10 @@
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Io
 import Quickshell.Wayland
 
 ShellRoot {
+  id: root
   PanelWindow {
     id: window
     anchors { left: true; right: true; bottom: true }
@@ -78,10 +78,10 @@ ShellRoot {
   // Without an answer it has to be possible to try again.
   Timer {
     interval: 1500
-    running: closing
-    onTriggered: { console.warn("the tools didn't close"); closing = false }
+    running: root.closing
+    onTriggered: { console.warn("the tools didn't close"); root.closing = false }
   }
-  Connections { target: tools; function onCloseRequested() { close() } }
+  Connections { target: tools; function onCloseRequested() { root.close() } }
 
   Connections {
     target: Hyprland
@@ -93,19 +93,10 @@ ShellRoot {
       if (event.name !== "activespecial") return
       console.info("special workspace: " + event.data)
       tools.shown = event.data.startsWith("special:scratchpad")
-      closing = false
+      root.closing = false
       if (!tools.shown) confirm.opened = false
     }
   }
 
-  Socket {
-    path: Quickshell.env("XDG_RUNTIME_DIR") + "/omachine-pad.sock"
-    connected: true
-    parser: SplitParser { 
-      onRead: function(line) {
-        if (line.startsWith("do ")) { padQuiet.restart(); tools.input(line.slice(3)) }
-        else Gamepad.read(line)
-      }
-    }
-  }
+  PadSocket { onPressed: action => { padQuiet.restart(); tools.input(action) } }
 }

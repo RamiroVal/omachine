@@ -1,6 +1,7 @@
 import QtQuick
 
 Rectangle {
+  id: root
   property var hints: []
 
   height: Theme.px(40)
@@ -12,7 +13,7 @@ Rectangle {
     spacing: Theme.px(32)
     visible: Gamepad.ready
     Repeater {
-      model: hints
+      model: root.hints
       Row {
         id: hint
         required property var modelData

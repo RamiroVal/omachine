@@ -6,6 +6,8 @@
 
 **Your PC, turned into a console: a full-screen game launcher for [Omarchy](https://omarchy.org).**
 
+[![Tests](https://github.com/RamiroVal/omachine/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/RamiroVal/omachine/actions/workflows/tests.yml)
+
 [Install](#install) · [Controls](#controls) · [Console mode](#console-mode) · [Translating](#translating) · [Development](#development)
 
 </div>
@@ -18,7 +20,7 @@ starts, leaving all its memory to the game.
 ![The home screen, with the games played last](docs/images/home.webp)
 
 - **Every store together.** Steam's games and, through [Heroic](https://heroicgameslauncher.com),
-  Epic's, GOG's, Amazon's and your own.
+  Epic's, GOG's and Amazon's.
 - **Made for the gamepad.** Browse, play and switch apps from the couch. The keyboard works too.
 - **Always in your theme.** Dark or light, it changes when Omarchy does.
 - **Apps over the game.** Chat, music or a browser, with the volume and brightness at hand.
@@ -27,7 +29,7 @@ starts, leaving all its memory to the game.
 
 ## A look around
 
-<p align="center"><img src="docs/images/intro.gif" width="760" alt="The logo is assembled out of pixels and gives way to the home screen"></p>
+<p align="center"><img src="preview.gif" width="760" alt="The logo is assembled out of pixels and gives way to the home screen"></p>
 
 <table>
   <tr>
@@ -72,6 +74,8 @@ To update it:
 ```bash
 omarchy plugin update ramiroval.omachine
 ```
+
+[Releases](https://github.com/RamiroVal/omachine/releases) says what each version changes.
 
 To uninstall it, in this order:
 
@@ -175,8 +179,8 @@ hypr/         console.lua, what Hyprland does in console mode
 plugin/       What Omarchy loads as a plugin: it only runs install.sh
 ```
 
-Games come from Steam and, through Heroic, from Epic, GOG, Amazon and sideloaded
-ones. Stores are switched under Menu > Stores and saved in
+Games come from Steam and, through Heroic, from Epic, GOG and Amazon.
+Stores are switched under Menu > Stores and saved in
 `~/.config/omachine/config.json`.
 
 Epic, GOG and Amazon rarely provide a logo or large backgrounds. For those games
@@ -187,6 +191,9 @@ identifier is sent. Turn it off under Menu > Download artwork.
 Windows games use the Wine or Proton picked in Heroic, without opening Heroic.
 Proton runs inside the Steam runtime it asks for, if installed. When a game
 doesn't open, its log is in `~/.cache/omachine/launch.log`.
+
+Omachine doesn't sync the cloud saves of Epic and GOG. If you also play on another
+computer, open those games from Heroic. Steam syncs its own.
 
 Steam and Heroic read the gamepad even in the background, so they are closed when
 a non-Steam game starts, unless they are downloading or have another game open.
@@ -232,9 +239,16 @@ This collects the last two days, with the versions and the screens:
 omachine --log > omachine.txt
 ```
 
-Nothing is sent anywhere. Your user name is removed, but read it before sharing it: it has
-the identifiers of the games you opened. If a game from Heroic doesn't open,
-`~/.cache/omachine/launch.log` has what it printed.
+If a game from Epic, GOG or Amazon doesn't open, this has what the last one printed:
+
+```bash
+omachine --log game > game.txt
+```
+
+Nothing is sent anywhere. Your user name, account keys, emails, addresses and disk names are
+removed, but read both files before sharing them: no filter knows everything a game may print,
+and they have the identifiers of the games you opened. Share these rather than
+`~/.cache/omachine/launch.log`, which isn't cleaned.
 
 If the screen ever stops answering, press Ctrl + Alt + F3, log in, run
 `systemctl --user stop omachine-console` and go back with Ctrl + Alt + F1.
@@ -254,7 +268,14 @@ interface apply when reopening the launcher. `install.sh --remove` undoes it.
 ```bash
 ./install.sh
 cmake -B build && cmake --build build && ctest --test-dir build
+bin/check
 ```
+
+`tests/screens.sh <folder>` draws the main screens with invented games, in several sizes and
+themes. Every pull request has those images in its test results.
+
+`bin/check` looks for mistakes in the scripts, with ShellCheck, and in the interface, with
+qmllint. `shellcheck` is the only tool it needs that Omarchy may not have.
 
 ### Seeing the interface
 

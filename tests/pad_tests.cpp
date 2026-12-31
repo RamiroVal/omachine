@@ -1,3 +1,4 @@
+#include "lock_gate.h"
 #include "pad_device.h"
 #include "session.h"
 
@@ -145,6 +146,52 @@ private slots:
         feed(pad, {{EV_KEY, BTN_SELECT, 1}, {EV_KEY, BTN_START, 1}});
         pad.reset();
         QCOMPARE(feed(pad, {{EV_KEY, BTN_START, 0}, {EV_KEY, BTN_SELECT, 0}}), Actions());
+    }
+
+    void nothingGetsPastTheLockScreen()
+    {
+        LockGate gate([] { return false; });
+        for (const bool listening : {true, false})
+            QCOMPARE(gate.allowed({"guide", "tools", "up", "accept", "+nextTab"}, listening, 1000), Actions());
+    }
+
+    void movingAsksAboutTheLockOnceInAWhile()
+    {
+        int asked = 0;
+        bool unlocked = true;
+        LockGate gate([&] { ++asked; return unlocked; });
+        QCOMPARE(gate.allowed({"up", "down", "+nextTab"}, true, 1000), Actions({"up", "down", "+nextTab"}));
+        QCOMPARE(asked, 1);
+        gate.allowed({"up"}, true, 1249);
+        QCOMPARE(asked, 1);
+        unlocked = false;
+        QCOMPARE(gate.allowed({"up"}, true, 1250), Actions());
+        QCOMPARE(gate.allowed({"up"}, true, 1251), Actions());
+        QCOMPARE(asked, 3);
+    }
+
+    void everythingElseAlwaysAsks()
+    {
+        bool unlocked = true;
+        LockGate gate([&] { return unlocked; });
+        QCOMPARE(gate.allowed({"up"}, true, 1000), Actions({"up"}));
+        unlocked = false;
+        for (const char *action : {"accept", "back", "menu", "options", "discard", "guide", "tools"}) {
+            unlocked = true;
+            gate.allowed({"up"}, true, 1000);
+            unlocked = false;
+            QCOMPARE(gate.allowed({action}, true, 1001), Actions());
+            QCOMPARE(gate.allowed({"up"}, true, 1002), Actions());
+        }
+    }
+
+    void withNoWindowOnlyWhatOpensOneCounts()
+    {
+        int asked = 0;
+        LockGate gate([&] { ++asked; return true; });
+        QCOMPARE(gate.allowed({"up", "accept"}, false, 1000), Actions());
+        QCOMPARE(asked, 0);
+        QCOMPARE(gate.allowed({"up", "guide", "tools"}, false, 1000), Actions({"guide", "tools"}));
     }
 
     void onlyAnUnlockedSessionCounts()

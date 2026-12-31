@@ -1,0 +1,33 @@
+{
+  "Sunflower": {
+    "autoInstallDxvk": true,
+    "autoInstallDxvkNvapi": true,
+    "autoInstallVkd3d": true,
+    "preferSystemLibs": false,
+    "enableEsync": true,
+    "enableMsync": false,
+    "enableFsync": false,
+    "enableWineWayland": false,
+    "enableHDR": false,
+    "enableWoW64": false,
+    "nvidiaPrime": false,
+    "enviromentOptions": [{ "key": "DEMO", "value": "two words" }],
+    "wrapperOptions": [],
+    "showFps": false,
+    "useGameMode": false,
+    "battlEyeRuntime": true,
+    "eacRuntime": true,
+    "language": "",
+    "beforeLaunchScriptPath": "",
+    "afterLaunchScriptPath": "",
+    "verboseLogs": false,
+    "advertiseAvxForRosetta": false,
+    "enableQuickSavesMenu": false,
+    "steamRuntime": false,
+    "wineVersion": { "bin": "@HOME@/Proton/proton", "name": "Proton/proton", "type": "proton" },
+    "winePrefix": "@HOME@/Prefixes/Sunflower",
+    "wineCrossoverBottle": "Heroic"
+  },
+  "version": "v0",
+  "explicit": true
+}

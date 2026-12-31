@@ -9,12 +9,12 @@ Singleton {
 
   readonly property string configPath: Quickshell.env("HOME") + "/.config/omachine/config.json"
   readonly property string logPath: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/omachine/launch.log"
-  readonly property var storeNames: ({ steam: "Steam", epic: "Epic", gog: "GOG", amazon: "Amazon", sideload: I18n.t("store.other") })
+  readonly property var storeNames: ({ steam: "Steam", epic: "Epic", gog: "GOG", amazon: "Amazon" })
 
   property bool ready: false
   property bool introducing: false
   property var games: []
-  property var sources: ({ steam: true, epic: true, gog: true, amazon: true, sideload: true })
+  property var sources: ({ steam: true, epic: true, gog: true, amazon: true })
   property bool closeStores: true
   property bool downloadArt: true
   property bool sounds: true
@@ -27,7 +27,7 @@ Singleton {
   }
 
   readonly property bool severalStores: {
-    for (var i = 1; i < games.length; i++) if (games[i].source !== games[0].source) return true
+    for (let i = 1; i < games.length; i++) if (games[i].source !== games[0].source) return true
     return false
   }
 
@@ -49,8 +49,8 @@ Singleton {
       console.warn("omachine: the scanner returned no library")
       found = []
     }
-    for (var i = 0; i < found.length; i++) {
-      var game = found[i]
+    for (let i = 0; i < found.length; i++) {
+      const game = found[i]
       game.sortTitle = sortTitle(game.title)
       game.letter = letterOf(game.sortTitle)
       game.lastPlayed = Math.max(game.lastPlayed, recents[game.id] || 0)
@@ -104,6 +104,14 @@ Singleton {
     printErrors: false
   }
 
+  FileView {
+    id: damaged
+    path: root.configPath + ".damaged"
+    preload: false
+    blockWrites: true
+    printErrors: false
+  }
+
   function save() {
     config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, language: I18n.chosen, recents: recents }, null, 2) + "\n")
   }
@@ -136,7 +144,8 @@ Singleton {
 
   Component.onCompleted: {
     try {
-      var stored = JSON.parse(config.text())
+      const stored = JSON.parse(config.text())
+      if (stored === null || typeof stored !== "object" || Array.isArray(stored)) throw new Error("not an object")
       sources = Object.assign({}, sources, stored.sources)
       closeStores = stored.closeStores !== false
       downloadArt = stored.downloadArt !== false
@@ -144,6 +153,11 @@ Singleton {
       recents = stored.recents || {}
       I18n.chosen = stored.language || ""
     } catch (error) {
+      // The next change writes a new file over it.
+      if (config.text().trim() !== "") {
+        console.warn("omachine: config.json is damaged, so a copy is kept in " + damaged.path)
+        damaged.setText(config.text())
+      }
     }
     Sounds.enabled = sounds
     scan()

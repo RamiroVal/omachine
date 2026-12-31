@@ -1,0 +1,64 @@
+name: Bug
+description: Something in Omachine fails or doesn't do what it should. For gamepads, use the other form.
+title: "Bug: "
+labels: [bug]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens
+      description: What you did, step by step, what happened and what you expected. An image or a video also helps.
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often
+      options: [Always, Sometimes, It happened once]
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where
+      options:
+        - Installing or updating
+        - Opening Omachine or going back to the desktop
+        - Opening a game or coming back from it
+        - The home screen, the library or the menus
+        - The tools
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game and store
+      description: If it happens with a game.
+      placeholder: Balatro, from Steam
+  - type: textarea
+    id: log
+    attributes:
+      label: Output of omachine --log
+      description: >
+        Run `omachine --log` in a terminal soon after the problem and paste everything here. It
+        includes the version. Your user name and folder are already replaced, but read it before
+        sending it: this page is public. If Omachine isn't installed or is older than 1.0.1, write
+        its version instead.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: game-log
+    attributes:
+      label: Output of omachine --log game
+      description: >
+        Only if a game from Epic, GOG or Amazon doesn't open or closes by itself. Run it right after
+        that game. Your account and folders are hidden, but games can print anything: read it before
+        sending it.
+      render: text
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Your theme if it isn't one of Omarchy's, how many screens you have, or what you had changed recently.

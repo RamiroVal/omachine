@@ -1,0 +1,15 @@
+{
+  "games": [
+    {
+      "app_name": "2000000001",
+      "runner": "gog",
+      "title": "Night Orchard",
+      "canRunOffline": true,
+      "install": { "is_dlc": false },
+      "is_installed": true,
+      "art_cover": "https://example.invalid/orchard.jpg",
+      "art_square": "https://example.invalid/orchard_square.jpg"
+    }
+  ],
+  "__timestamp": { "games": "Mon Jan 05 2026 10:00:00 GMT+0000" }
+}

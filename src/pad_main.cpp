@@ -1,3 +1,4 @@
+#include "lock_gate.h"
 #include "pad_device.h"
 #include "pad_info.h"
 #include "session.h"
@@ -186,12 +187,7 @@ private:
 
     void perform(const PadMapper::Actions &actions)
     {
-        for (const std::string &action : actions) {
-            if (!active() && action != "guide" && action != "tools")
-                continue;
-            // Pads are read directly, so the lock screen doesn't stop them.
-            if (!sessionUnlocked())
-                return;
+        for (const std::string &action : m_gate.allowed(actions, active(), nowMs())) {
             if (active()) {
                 for (const int client : m_clients)
                     send(client, "do " + (action == "guide" ? "close" : action) + "\n");
@@ -337,6 +333,7 @@ private:
         }
     }
 
+    LockGate m_gate{sessionUnlocked};
     int m_listener = -1;
     int m_inotify = -1;
     int64_t m_quietUntil = 0;

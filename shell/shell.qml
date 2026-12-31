@@ -22,7 +22,7 @@ ShellRoot {
       Behavior on opacity {
         NumberAnimation { duration: Theme.duration(Store.leaving ? 130 : 200); easing.type: Easing.OutCubic }
       }
-      onIntroSkipped: if (intro.item) intro.item.leave()
+      onIntroSkipped: if (intro.item) (intro.item as Intro).leave()
     }
 
     Loader {
@@ -38,7 +38,7 @@ ShellRoot {
 
     Loader {
       id: outro
-      readonly property bool covered: item !== null && item.covered
+      readonly property bool covered: item !== null && (item as Outro).covered
       anchors.fill: parent
       active: Store.exiting && Theme.animated
       opacity: Store.leaving ? 0 : 1
@@ -61,24 +61,7 @@ ShellRoot {
       "local at = hl.get_cursor_pos(); if at then hl.dispatch(hl.dsp.cursor.move({ x = at.x + 1, y = at.y })) end"])
   }
 
-  Socket {
-    id: pads
-    path: Quickshell.env("XDG_RUNTIME_DIR") + "/omachine-pad.sock"
-    connected: true
-    onConnectedChanged: if (!connected) Gamepad.disconnect()
-    parser: SplitParser {
-      onRead: function(line) {
-        if (line.startsWith("do ")) launcher.input(line.slice(3))
-        else Gamepad.read(line)
-      }
-    }
-  }
-  Timer {
-    interval: 2000
-    repeat: true
-    running: !pads.connected
-    onTriggered: pads.connected = true
-  }
+  PadSocket { onPressed: action => launcher.input(action) }
 
   Connections {
     target: Hyprland

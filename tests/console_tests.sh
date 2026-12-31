@@ -1,6 +1,7 @@
 #!/bin/bash
 
 set -uo pipefail
+systemctl --user show-environment >/dev/null 2>&1 || { echo "FAIL it needs systemd's user session"; exit 1; }
 console="$(realpath "$(dirname "$0")/../bin/omachine-console")"
 tmp="$(mktemp -d)"
 export OMACHINE_UNIT="omachine-console-test-$$" OMARCHY_PATH="$tmp/omarchy" OMACHINE_PLAYERS="^sleep 9$$\$"

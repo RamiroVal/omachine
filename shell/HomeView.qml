@@ -179,7 +179,11 @@ Item {
         width: Theme.px(108)
         height: Theme.px(162)
         selected: root.position === index
-        onPressed: selected ? root.playRequested(game) : (root.index = index, Sounds.play("move"))
+        onPressed: {
+          if (selected) return root.playRequested(game)
+          root.index = index
+          Sounds.play("move")
+        }
         onOptionsPressed: { root.index = index; root.optionsRequested(game) }
       }
     }
@@ -209,7 +213,11 @@ Item {
       MouseArea {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.onAll ? root.allRequested() : (root.index = root.last, Sounds.play("move"))
+        onClicked: {
+          if (root.onAll) return root.allRequested()
+          root.index = root.last
+          Sounds.play("move")
+        }
       }
     }
   }
