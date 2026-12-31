@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
 ShellRoot {
   id: root
@@ -12,15 +13,25 @@ ShellRoot {
 
   property int closed: 0
   property int step: 0
-  readonly property var steps: [order, home, library, playing, comingBack, menus, languages, gamepads, toolsPanel, stores, onlyHeroic]
+  property int waited: 0
+  // What has to happen before a step, for those that need it.
+  readonly property var steps: [[order], [home], [library], [playing], [comingBack], [menus], [languages], [gamepads], [toolsPanel],
+    [padAnswers, () => Gamepad.connected], [padReturns, () => !Gamepad.connected], [padIsBack, () => Gamepad.connected],
+    [stores], [onlyHeroic, () => !Store.games.some(game => game.source === "steam")]]
 
   Timer {
-    interval: 900
+    interval: 50
     running: Store.ready
     repeat: true
     onTriggered: {
+      if (Quickshell.env("SAVE_ONLY")) { Store.toggleCloseStores(); Qt.quit(); return }
       if (root.step === root.steps.length) { console.info("finished"); Qt.quit(); return }
-      root.steps[root.step++]()
+      const [run, ready] = root.steps[root.step]
+      if (ready && !ready() && ++root.waited < 200) return
+      if (root.waited >= 200) console.warn("FAIL waited too long for step " + root.step)
+      root.waited = 0
+      root.step++
+      run()
     }
   }
 
@@ -129,6 +140,26 @@ ShellRoot {
     press(tools, "left")
     check("left of the first is the search", tools.onField, true)
   }
+
+  property int presses: 0
+  function padAnswers() { service.active = false; root.guest.connected = false }
+  function padReturns() { service.active = true }
+  function padIsBack() { check("the pad's buttons arrive again", root.presses, 2) }
+  property Socket guest: null
+
+  SocketServer {
+    id: service
+    active: true
+    path: Quickshell.env("XDG_RUNTIME_DIR") + "/omachine-pad.sock"
+    handler: Socket {
+      onConnectedChanged: if (connected) {
+        root.guest = this
+        write("do up\npad 045e:0b12 xpad Pad\n")
+        flush()
+      }
+    }
+  }
+  PadSocket { onPressed: root.presses++ }
 
   function stores() { Store.toggleSource("steam") }
   function onlyHeroic() {

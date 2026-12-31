@@ -104,6 +104,14 @@ Singleton {
     printErrors: false
   }
 
+  FileView {
+    id: damaged
+    path: root.configPath + ".damaged"
+    preload: false
+    blockWrites: true
+    printErrors: false
+  }
+
   function save() {
     config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, language: I18n.chosen, recents: recents }, null, 2) + "\n")
   }
@@ -137,6 +145,7 @@ Singleton {
   Component.onCompleted: {
     try {
       const stored = JSON.parse(config.text())
+      if (stored === null || typeof stored !== "object" || Array.isArray(stored)) throw new Error("not an object")
       sources = Object.assign({}, sources, stored.sources)
       closeStores = stored.closeStores !== false
       downloadArt = stored.downloadArt !== false
@@ -144,6 +153,11 @@ Singleton {
       recents = stored.recents || {}
       I18n.chosen = stored.language || ""
     } catch (error) {
+      // The next change writes a new file over it.
+      if (config.text().trim() !== "") {
+        console.warn("omachine: config.json is damaged, so a copy is kept in " + damaged.path)
+        damaged.setText(config.text())
+      }
     }
     Sounds.enabled = sounds
     scan()

@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Io
 import Quickshell.Wayland
 
 ShellRoot {
@@ -99,14 +98,5 @@ ShellRoot {
     }
   }
 
-  Socket {
-    path: Quickshell.env("XDG_RUNTIME_DIR") + "/omachine-pad.sock"
-    connected: true
-    parser: SplitParser { 
-      onRead: function(line) {
-        if (line.startsWith("do ")) { padQuiet.restart(); tools.input(line.slice(3)) }
-        else Gamepad.read(line)
-      }
-    }
-  }
+  PadSocket { onPressed: action => { padQuiet.restart(); tools.input(action) } }
 }

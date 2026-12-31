@@ -37,7 +37,8 @@ out of scope for now.
 
 | Path | Responsibility |
 |---|---|
-| `shell/shell.qml` | Window, gamepad socket, IPC, Hyprland events |
+| `shell/shell.qml` | Window, IPC, Hyprland events |
+| `shell/PadSocket.qml` | What the gamepad service sends, for the launcher and the tools |
 | `shell/Launcher.qml` | Input routing, menus, sections |
 | `shell/HomeView.qml`, `LibraryView.qml` | The two sections |
 | `shell/tools.qml`, `Tools.qml`, `ToolsKeyboard.qml`, `Controls.qml` | Tools panel, a separate process |
