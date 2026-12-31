@@ -40,6 +40,8 @@
   "game.properties": "Properties and Proton, in Steam",
   "game.viewInSteam": "View in Steam",
   "game.folder": "Open folder",
+  "game.favorite": "Add to favorites",
+  "game.unfavorite": "Remove from favorites",
   "game.hide": "Hide this game",
   "game.unhide": "Stop hiding this game",
   "game.continue": "CONTINUE PLAYING",

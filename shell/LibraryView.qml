@@ -11,7 +11,8 @@ Item {
   readonly property bool byLetter: Store.order === "name"
   readonly property var game: games[grid.currentIndex] || null
   readonly property string gameId: game ? game.id : ""
-  readonly property var letters: games.map(function(game) { return game.letter })
+  function letterOf(game) { return Store.isFavorite(game) ? Icons.named("favorite") : game.letter }
+  readonly property var letters: games.map(letterOf)
     .filter(function(letter, i, all) { return all.indexOf(letter) === i })
   readonly property var hints: (game ? [
     [["A"], I18n.t("game.play")], [["X"], I18n.t("game.options")], [["LT", "RT"], I18n.t(byLetter ? "hint.letter" : "hint.page")]
@@ -41,12 +42,12 @@ Item {
 
   function toLetter(letter) {
     for (let i = 0; i < games.length; i++) {
-      if (games[i].letter === letter) { hold(i); return }
+      if (letterOf(games[i]) === letter) { hold(i); return }
     }
   }
 
   function input(action) {
-    var at = game ? letters.indexOf(game.letter) : 0
+    var at = game ? letters.indexOf(letterOf(game)) : 0
     if (action === "left") { if (grid.currentIndex % grid.columns > 0) hold(grid.currentIndex - 1) }
     else if (action === "right") {
       if (grid.currentIndex % grid.columns < grid.columns - 1 && grid.currentIndex < grid.count - 1) hold(grid.currentIndex + 1)
@@ -99,7 +100,7 @@ Item {
         clip: true
         interactive: false
         model: root.letters
-        currentIndex: root.game ? root.letters.indexOf(root.game.letter) : -1
+        currentIndex: root.game ? root.letters.indexOf(root.letterOf(root.game)) : -1
         highlightMoveDuration: Theme.duration(150)
         preferredHighlightBegin: width / 2 - Theme.px(22)
         preferredHighlightEnd: width / 2 + Theme.px(22)

@@ -41,6 +41,13 @@ Singleton {
   function unhidden(list) { return list.filter(function(game) { return !isHidden(game) }) }
   readonly property var shownGames: showHidden ? games : unhidden(games)
 
+  property var favorites: []
+  function isFavorite(game) { return favorites.indexOf(game.id) >= 0 }
+  function toggleFavorite(game) {
+    favorites = isFavorite(game) ? favorites.filter(function(id) { return id !== game.id }) : favorites.concat([game.id])
+    save()
+  }
+
   readonly property var orders: ({
     name: { label: "order.name", field: "" },
     played: { label: "order.played", field: "lastPlayed" },
@@ -51,7 +58,8 @@ Singleton {
   function setOrder(id) { order = id; save() }
   function sorted(list) {
     const field = orders[order].field
-    return field === "" ? list : list.slice().sort((a, b) => (b[field] || 0) - (a[field] || 0) || a.sortTitle.localeCompare(b.sortTitle))
+    const all = field === "" ? list : list.slice().sort((a, b) => (b[field] || 0) - (a[field] || 0) || a.sortTitle.localeCompare(b.sortTitle))
+    return all.filter(isFavorite).concat(all.filter(game => !isFavorite(game)))
   }
 
   readonly property var recentGames: unhidden(games).sort(function(a, b) {
@@ -136,7 +144,7 @@ Singleton {
   }
 
   function save() {
-    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, language: I18n.chosen, clock: Clock.chosen, order: order, hidden: hiddenGames, recents: recents }, null, 2) + "\n")
+    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, language: I18n.chosen, clock: Clock.chosen, order: order, favorites: favorites, hidden: hiddenGames, recents: recents }, null, 2) + "\n")
   }
 
   function toggleSource(id) {
@@ -177,6 +185,7 @@ Singleton {
       sounds = stored.sounds !== false
       recents = stored.recents || {}
       order = Object.keys(orders).includes(stored.order) ? stored.order : "name"
+      favorites = Array.isArray(stored.favorites) ? stored.favorites : []
       hiddenGames = Array.isArray(stored.hidden) ? stored.hidden : []
       I18n.chosen = stored.language || ""
       Clock.chosen = Clock.choices.includes(stored.clock) ? stored.clock : ""

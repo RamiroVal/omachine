@@ -44,6 +44,13 @@ Item {
       text: Icons.named("hidden")
       size: 17
     }
+    Chip {
+      anchors { right: parent.right; top: parent.top; margins: Theme.px(6) }
+      visible: Store.isFavorite(root.game)
+      text: Icons.named("favorite")
+      size: 17
+      ink: Theme.accent
+    }
   }
   Rectangle {
     anchors { fill: parent; margins: -Theme.px(2) }
