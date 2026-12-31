@@ -1,11 +1,12 @@
 FROM docker.io/library/archlinux:latest
-RUN pacman -Syu --noconfirm --needed base-devel cmake git jq libpulse lua procps-ng qt6-base qt6-declarative shellcheck ttf-jetbrains-mono-nerd
-# Omarchy's Quickshell, which describes its types better than Arch's, and its plugin validator.
+# The packages that Omarchy's stable channel has today, in its order: its own go first,
+# and Arch's are older than the latest.
 RUN pacman-key --init && pacman-key --keyserver hkps://keyserver.ubuntu.com --recv-keys 40DFB630FF42BCFFB047046CF0134EE680CAC571 && \
     pacman-key --lsign-key 40DFB630FF42BCFFB047046CF0134EE680CAC571 && \
-    printf '\n[omarchy]\nServer = https://pkgs.omarchy.org/stable/$arch\n' >>/etc/pacman.conf && \
-    pacman -Sy --noconfirm omarchy/quickshell && \
-    pacman -Swdd --noconfirm --cachedir /tmp omarchy/omarchy && \
+    sed -i 's|^\[core\]|[omarchy]\nServer = https://pkgs.omarchy.org/stable/$arch\n\n&|' /etc/pacman.conf && \
+    echo 'Server = https://stable-mirror.omarchy.org/$repo/os/$arch' >/etc/pacman.d/mirrorlist && \
+    pacman -Syyuu --noconfirm --needed base-devel cmake git jq libpulse lua procps-ng qt6-base qt6-declarative quickshell shellcheck ttf-jetbrains-mono-nerd
+RUN pacman -Swdd --noconfirm --cachedir /tmp omarchy/omarchy && \
     bsdtar -xOf /tmp/omarchy-[0-9]*.pkg.tar.zst usr/bin/omarchy-plugin-validate >/usr/local/bin/omarchy-plugin-validate && \
     chmod +x /usr/local/bin/omarchy-plugin-validate
 # D-Bus needs an identifier, which the image lacks.
