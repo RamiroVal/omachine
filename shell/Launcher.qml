@@ -40,7 +40,7 @@ FocusScope {
     if (menu.opened !== opened) { if (action !== "accept" || menu.opened) Sounds.play(menu.opened ? "open" : "back") }
     else if (opened && action === "back") Sounds.play("back")
     else if (menu.index !== entry && action !== "accept") Sounds.play("move")
-    else if (view.game !== game && root.section === section) Sounds.play("move")
+    else if (view.game !== game && action !== "accept" && root.section === section) Sounds.play("move")
     else if (action === "back" && !exiting && (Store.leaving || Store.exiting)) Sounds.play("back")
   }
 
@@ -59,7 +59,7 @@ FocusScope {
     else if (action === "prevTab" || action === "nextTab") section = 1 - section
     else if (action === "back") { section = 0 }
     else if (empty) return
-    else if (action === "accept") { if (view.game) Store.play(view.game); else section = 1 }
+    else if (action === "accept") { if (view.game) play(view.game); else section = 1 }
     else if (action === "options") { if (view.game) gameMenu(view.game) }
     else if (action === "discard") { if (section === 1) sortMenu() }
     else view.input(action)
@@ -79,11 +79,42 @@ FocusScope {
     if (!event.isAutoRepeat || ["left", "right", "up", "down"].indexOf(action) >= 0) input(action)
   }
 
-  function gameMenu(game) {
-    menu.open(game.title, function() {
-      var entries = [{ icon: "play", label: I18n.t("game.play"), run: function() { Store.play(game) } },
+  function play(game) {
+    if (game.versions && !game.chosen) versionMenu(game, true)
+    else Store.play(game)
+  }
+
+  function versionMenu(game, playing) {
+    menu.open(() => I18n.t("version.title", game.title), function() {
+      const current = Store.withId(game.id) || game
+      return (current.versions || []).map(version => ({
+        label: Store.storeNames[version.source],
+        value: [Store.playtimeText(version), Store.sizeText(version), current.chosen && version.id === current.id ? "✓" : ""]
+          .filter(part => part !== "").join("  ·  "),
+        keepOpen: !playing,
+        run: function() {
+          Store.choose(version)
+          if (playing) Store.play(Store.withId(version.id))
+          else menu.back()
+        }
+      }))
+    })
+    menu.index = Math.max(0, game.versions.findIndex(version => version.id === game.id))
+  }
+
+  function gameMenu(asked) {
+    menu.open(asked.title, function() {
+      const game = Store.withId(asked.id) || asked
+      var entries = [{ icon: "play", label: I18n.t("game.play"), run: function() { play(game) } },
         { icon: Store.isFavorite(game) ? "unfavorite" : "favorite", label: I18n.t(Store.isFavorite(game) ? "game.unfavorite" : "game.favorite"),
           run: function() { Store.toggleFavorite(game) } }]
+      if (game.versions) {
+        entries.push({ icon: "store", label: I18n.t("version.choose"), value: game.chosen ? Store.storeNames[game.source] : "", more: true, keepOpen: true,
+          run: function() { versionMenu(game, false) } })
+        entries.push({ icon: "separate", label: I18n.t("version.separate"), run: function() { Store.toggleSeparated(game) } })
+      } else if (Store.canJoin(game)) {
+        entries.push({ icon: "join", label: I18n.t("version.join"), run: function() { Store.toggleSeparated(game) } })
+      }
       if (game.source === "steam") {
         entries.push({ icon: "cog", label: I18n.t("game.properties"),
           run: function() { Store.openInSteam("steam://gameproperties/" + game.appId) } })
@@ -209,7 +240,7 @@ FocusScope {
     opacity: 1 - root.progress
     visible: opacity > 0 && !root.empty
     onAllRequested: root.section = 1
-    onPlayRequested: game => Store.play(game)
+    onPlayRequested: game => root.play(game)
     onOptionsRequested: game => root.gameMenu(game)
   }
 
@@ -225,7 +256,7 @@ FocusScope {
     opacity: root.progress
     visible: opacity > 0 && !root.empty
     sourceComponent: LibraryView {
-      onPlayRequested: game => Store.play(game)
+      onPlayRequested: game => root.play(game)
       onOptionsRequested: game => root.gameMenu(game)
       onSortRequested: root.sortMenu()
     }

@@ -16,7 +16,7 @@ ShellRoot {
   property int waited: 0
   // What has to happen before a step, for those that need it.
   readonly property var steps: [[order], [home], [library],
-    [sorting], [playedFirst, () => launcher.view.game.id === root.chosen], [favorites], [favoriteChosen, () => launcher.view.game === launcher.view.games[0]], [hiding], [unhidden, () => launcher.section === 0], [playing], [comingBack], [menus], [languages], [gamepads], [time],
+    [sorting], [playedFirst, () => launcher.view.game.id === root.chosen], [favorites], [favoriteChosen, () => launcher.view.game === launcher.view.games[0]], [duplicates], [versionPlayed], [hiding], [unhidden, () => launcher.section === 0], [playing], [comingBack], [menus], [languages], [gamepads], [time],
     [hintsChange], [hintsGoBack], [hintsSettled, () => !hints.changing], [toolsPanel],
     [padAnswers, () => Gamepad.connected], [padReturns, () => !Gamepad.connected], [padIsBack, () => Gamepad.connected],
     [stores], [onlyHeroic, () => !Store.games.some(game => game.source === "steam")]]
@@ -120,6 +120,66 @@ ShellRoot {
   function favoriteChosen() {
     check("the game stays chosen", launcher.view.game.title, "Quiet Peaks")
     Store.toggleFavorite(launcher.view.game)
+  }
+
+  property var original: []
+  function duplicates() {
+    check("titles that are the same", [["LEGO® Batman™", "lego  batman"], ["Ábaco: Remastered", "Abaco — Remastered"], ["Quest II", "Quest III"], ["Quest", "Quest 2"], ["***", "+++"]]
+      .map(pair => Store.titleKey(pair[0]) === Store.titleKey(pair[1])), [true, true, false, false, false])
+    original = Store.found
+    const total = Store.games.length
+    const copy = (title, change) => Object.assign({}, original.find(game => game.title === title), change)
+    Store.accept(JSON.stringify({ games: original.concat([
+      copy("The Paper Fox", { id: "gog-1", source: "gog", title: "THE PAPER FOX™", appId: "1", playtimeMinutes: 5, lastPlayed: 0, sizeGb: 9 }),
+      copy("Moth & Moon", { id: "steam-2", appId: "2" })]) }))
+    const fox = () => Store.withId("gog-1")
+    check("one game with two versions", [Store.games.length, Store.idsOf(fox()).sort()], [total + 2 - 1, ["gog-1", "steam-1001"]])
+    check("in the same store they stay apart", Store.withId("steam-2").versions, undefined)
+    check("the time of both", [fox().playtimeMinutes, fox().id, Store.storeText(fox())], [615, "steam-1001", "2 stores"])
+    Store.toggleHidden({ id: "gog-1" })
+    check("hiding only one version hides nothing", Store.isHidden(fox()), false)
+    Store.toggleHidden(fox())
+    check("hiding the game hides both", [Store.hiddenGames.length, Store.isHidden(fox())], [2, true])
+    Store.toggleHidden(fox())
+    Store.toggleFavorite(fox())
+
+    launcher.view.hold(launcher.view.games.indexOf(fox()))
+    press(launcher, "options down down accept")
+    check("its versions", launcher.dialog.entries.map(entry => entry.label).sort(), ["GOG", "Steam"])
+    check("the last one played is proposed", launcher.dialog.entries[launcher.dialog.index].label, "Steam")
+    press(launcher, "back down accept")
+    check("separated", [Store.games.length, fox().versions, Store.isFavorite(fox())], [total + 2, undefined, true])
+    launcher.gameMenu(fox())
+    press(launcher, "down down accept")
+    check("and joined again", [Store.games.length, fox().versions.length], [total + 1, 2])
+    Store.toggleFavorite(fox())
+    check("nothing stays marked", [Store.favorites, Store.hiddenGames, Store.separated], [[], [], []])
+
+    launcher.play(fox())
+    check("it asks before playing", [Store.launching, launcher.dialog.opened], [null, true])
+    press(launcher, "back")
+    check("and can be left", [Store.launching, fox().chosen], [null, false])
+    launcher.play(fox())
+    launcher.dialog.index = launcher.dialog.entries.findIndex(entry => entry.label === "GOG")
+    press(launcher, "accept")
+    check("it opens the chosen one", [Store.launching.id, Store.launching.appId, launcher.dialog.opened], ["gog-1", "1", false])
+    Store.launching = null
+    launcher.play(fox())
+    check("without asking again", Store.launching.id, "gog-1")
+    Store.launching = null
+    launcher.gameMenu(fox())
+    press(launcher, "down down accept")
+    launcher.dialog.index = launcher.dialog.entries.findIndex(entry => entry.label === "Steam")
+    press(launcher, "accept")
+    check("the options change it", [fox().id, launcher.dialog.opened, launcher.dialog.entries[2].value], ["steam-1001", true, "Steam"])
+    press(launcher, "back")
+    Store.tell("gog-1", "failed")
+    check("a problem of any version is told", launcher.dialog.opened, true)
+    press(launcher, "back")
+    Store.found = original
+  }
+  function versionPlayed() {
+    check("with one version there is nothing to choose", Store.withId("steam-1001").versions, undefined)
   }
 
   function hiding() {

@@ -36,7 +36,7 @@ Item {
     Chip {
       anchors { left: parent.left; bottom: parent.bottom; margins: Theme.px(6) }
       visible: Store.severalStores
-      text: Store.storeNames[root.game.source]
+      text: Store.storeText(root.game)
     }
     Chip {
       anchors { left: parent.left; top: parent.top; margins: Theme.px(6) }

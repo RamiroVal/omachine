@@ -29,7 +29,7 @@ Item {
     held = gameId
   }
   function restore() {
-    const found = games.findIndex(game => game.id === held)
+    const found = games.findIndex(game => Store.isAny(game, held))
     grid.currentIndex = found >= 0 ? found : Math.max(0, Math.min(place, games.length - 1))
   }
   onGamesChanged: Qt.callLater(restore)
@@ -213,7 +213,7 @@ Item {
             [I18n.t("game.activity"), Store.lastPlayedText(root.game)],
             [I18n.t("game.time"), Store.playtimeText(root.game)],
             [I18n.t("game.disk"), Store.sizeText(root.game)],
-            [I18n.t("game.store"), Store.severalStores ? Store.storeNames[root.game.source] : ""]
+            [I18n.t("game.store"), Store.severalStores ? (root.game.versions || [root.game]).map(game => Store.storeNames[game.source]).join(", ") : ""]
           ].filter(function(row) { return row[1] !== "" }) : []
           Row {
             id: fact

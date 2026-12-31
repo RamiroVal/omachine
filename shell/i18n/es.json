@@ -51,6 +51,14 @@
   "game.time": "Tiempo",
   "game.disk": "En disco",
   "game.store": "Tienda",
+  "game.stores": {
+    "one": "%1 tienda",
+    "other": "%1 tiendas"
+  },
+  "version.title": "¿Qué versión de %1?",
+  "version.choose": "Versión para jugar",
+  "version.separate": "Separar versiones",
+  "version.join": "Unir versiones",
   "played.never": "Sin jugar todavía",
   "played.today": "Jugado hoy",
   "played.yesterday": "Jugado ayer",
