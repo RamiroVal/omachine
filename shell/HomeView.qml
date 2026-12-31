@@ -37,7 +37,7 @@ Item {
     function onLaunchingChanged() { if (Store.launching) root.kept = Store.launching.id }
     function onGamesChanged() {
       if (root.kept === "") return
-      var at = root.shown.findIndex(function(game) { return game.id === root.kept })
+      var at = root.shown.findIndex(function(game) { return Store.isAny(game, root.kept) })
       if (at >= 0) root.index = at
       root.kept = ""
     }
@@ -118,7 +118,7 @@ Item {
 
       Chip {
         visible: root.game !== null
-        text: root.game ? Store.storeNames[root.game.source] : ""
+        text: root.game ? Store.storeText(root.game) : ""
         size: 13
       }
       Label {
