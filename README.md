@@ -239,9 +239,16 @@ This collects the last two days, with the versions and the screens:
 omachine --log > omachine.txt
 ```
 
-Nothing is sent anywhere. Your user name is removed, but read it before sharing it: it has
-the identifiers of the games you opened. If a game from Heroic doesn't open,
-`~/.cache/omachine/launch.log` has what it printed.
+If a game from Epic, GOG or Amazon doesn't open, this has what the last one printed:
+
+```bash
+omachine --log game > game.txt
+```
+
+Nothing is sent anywhere. Your user name, account keys, emails, addresses and disk names are
+removed, but read both files before sharing them: no filter knows everything a game may print,
+and they have the identifiers of the games you opened. Share these rather than
+`~/.cache/omachine/launch.log`, which isn't cleaned.
 
 If the screen ever stops answering, press Ctrl + Alt + F3, log in, run
 `systemctl --user stop omachine-console` and go back with Ctrl + Alt + F1.

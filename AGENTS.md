@@ -172,7 +172,8 @@ nothing can act on the real session. GitHub attaches those images to every pull 
 Fix what `bin/check` finds rather than silencing it. It can't see clipped texts or a bad
 layout: that is what `bin/look` is for.
 
-`bin/look` reads the real settings, so don't use it with inputs that change them.
+`bin/look` reads the real settings and games. It refuses the actions that could open a game,
+change a setting or shut down; `--allow-side-effects` is only for a copy like the tests'.
 It doesn't draw the windows inside the tools, the intro or some shadows.
 
 For interface changes, look at the result in a light and a dark theme, and leave
