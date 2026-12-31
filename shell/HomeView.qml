@@ -17,9 +17,9 @@ Item {
   readonly property var game: shown[position] || null
   readonly property string gameId: game ? game.id : ""
   readonly property var hints: onAll ? [
-    [["A"], I18n.t("home.all")], [["LB", "RB"], I18n.t("hint.section")], [["Menu"], I18n.t("menu.title")], [["Tools"], I18n.t("menu.tools")], [["B"], I18n.t("common.exit")]
+    [["A"], I18n.t("home.all")], [["LB", "RB"], I18n.t("hint.section")], [["Menu"], I18n.t("menu.title")], [["Tools"], I18n.t("menu.tools")]
   ] : [
-    [["A"], I18n.t("game.play")], [["X"], I18n.t("game.options")], [["LB", "RB"], I18n.t("hint.section")], [["Menu"], I18n.t("menu.title")], [["Tools"], I18n.t("menu.tools")], [["B"], I18n.t("common.exit")]
+    [["A"], I18n.t("game.play")], [["X"], I18n.t("game.options")], [["LB", "RB"], I18n.t("hint.section")], [["Menu"], I18n.t("menu.title")], [["Tools"], I18n.t("menu.tools")]
   ]
 
   function input(action) {

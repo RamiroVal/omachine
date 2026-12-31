@@ -15,7 +15,8 @@ ShellRoot {
   property int step: 0
   property int waited: 0
   // What has to happen before a step, for those that need it.
-  readonly property var steps: [[order], [home], [library], [playing], [comingBack], [menus], [languages], [gamepads], [toolsPanel],
+  readonly property var steps: [[order], [home], [library], [playing], [comingBack], [menus], [languages], [gamepads],
+    [hintsChange], [hintsGoBack], [hintsSettled, () => !bar.changing], [toolsPanel],
     [padAnswers, () => Gamepad.connected], [padReturns, () => !Gamepad.connected], [padIsBack, () => Gamepad.connected],
     [stores], [onlyHeroic, () => !Store.games.some(game => game.source === "steam")]]
 
@@ -66,6 +67,8 @@ ShellRoot {
     check("down stops at the last row", Store.games.indexOf(view.game) >= Store.games.length - 6, true)
     press(launcher, "back")
     check("back goes home", launcher.section, 0)
+    press(launcher, "back back")
+    check("and never leaves Omachine", [launcher.section, Store.exiting, Store.leaving], [0, false, false])
   }
 
   function playing() {
@@ -89,8 +92,20 @@ ShellRoot {
     check("a game's options", launcher.dialog.entries.length, 4)
     press(launcher, "back menu down down down accept")
     check("a switch keeps the menu open", [Store.closeStores, launcher.dialog.opened], [false, true])
-    press(launcher, "up")
+    press(launcher, "up up accept")
+    check("a menu inside another", launcher.dialog.previous.length, 1)
+    press(launcher, "down back")
+    check("back returns to the same entry", [launcher.dialog.opened, launcher.dialog.previous.length, launcher.dialog.index], [true, 0, 1])
+    press(launcher, "accept menu")
+    check("the menu button closes them all", launcher.dialog.opened, false)
+    press(launcher, "menu")
+    check("and it starts again", [launcher.dialog.previous.length, launcher.dialog.index], [0, 0])
+    const restart = launcher.dialog.entries.findIndex(entry => entry.icon === "restart")
+    for (let i = 0; i < restart; i++) launcher.input("down")
+    press(launcher, "accept accept")
+    check("cancelling returns too", [launcher.dialog.opened, launcher.dialog.index], [true, restart])
     press(launcher, "back")
+    check("back closes the first one", launcher.dialog.opened, false)
   }
 
   function languages() {
@@ -113,6 +128,16 @@ ShellRoot {
     Gamepad.read("nopad")
     check("without it", Gamepad.connected, false)
   }
+
+  function hintsChange() {
+    check("the first hints are there at once", [bar.shown, bar.changing], [[[["A"], "Play"]], false])
+    bar.hints = [[["A"], "Play"]]
+    check("the same ones don't blink", bar.changing, false)
+    bar.hints = [[["B"], "Back"]]
+    check("others wait for the old ones to fade", [bar.shown[0][1], bar.changing], ["Play", true])
+  }
+  function hintsGoBack() { bar.hints = [[["B"], "Close"]] }
+  function hintsSettled() { check("the last ones stay", bar.shown[0][1], "Close") }
 
   function toolsPanel() {
     check("the apps' order", tools.apps.map(app => app.name), ["Fern", "Parrot", "Canción", "Ledger"])
@@ -171,6 +196,7 @@ ShellRoot {
     implicitHeight: 800
     Launcher { id: launcher; anchors.fill: parent }
     MenuDialog { id: confirm; anchors.fill: parent }
+    Hints { id: bar; hints: [[["A"], "Play"]] }
     Tools {
       id: tools
       anchors { left: parent.left; right: parent.right; bottom: parent.bottom }

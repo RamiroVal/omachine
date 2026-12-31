@@ -100,7 +100,8 @@ is already open.
 |---|---|---|
 | Move | D-pad or stick | Arrows |
 | Play / select | A | Enter, Space |
-| Back / exit | B | Esc |
+| Back | B | Esc |
+| Exit to the desktop | Xbox or PS button | Super + Esc |
 | Game options | X | X |
 | Menu | Menu (≡) | M |
 | Switch section | LB / RB | Tab |
