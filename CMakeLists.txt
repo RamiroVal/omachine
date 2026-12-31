@@ -17,7 +17,7 @@ add_library(library STATIC src/library.cpp src/vdf.cpp src/art.cpp)
 target_include_directories(library PUBLIC src)
 target_link_libraries(library PUBLIC Qt6::Core)
 
-add_library(pad STATIC src/pad_mapper.cpp src/pad_device.cpp src/pad_info.cpp src/session.cpp)
+add_library(pad STATIC src/lock_gate.cpp src/pad_mapper.cpp src/pad_device.cpp src/pad_info.cpp src/session.cpp)
 target_include_directories(pad PUBLIC src)
 add_executable(omachine-pad src/pad_main.cpp)
 target_link_libraries(omachine-pad PRIVATE pad)

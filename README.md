@@ -192,6 +192,9 @@ Windows games use the Wine or Proton picked in Heroic, without opening Heroic.
 Proton runs inside the Steam runtime it asks for, if installed. When a game
 doesn't open, its log is in `~/.cache/omachine/launch.log`.
 
+Omachine doesn't sync the cloud saves of Epic and GOG. If you also play on another
+computer, open those games from Heroic. Steam syncs its own.
+
 Steam and Heroic read the gamepad even in the background, so they are closed when
 a non-Steam game starts, unless they are downloading or have another game open.
 Turn it off under Menu > Close Steam and Heroic while playing.
