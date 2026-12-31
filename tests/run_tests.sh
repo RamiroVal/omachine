@@ -156,5 +156,7 @@ asks '/usr/bin/sleep 0.6; rm "$STATE/steam"'
 check "returns when Steam is closed" "$steam_json" "$asked
 $home failed"
 
+[[ $(stat -c %a "$(find "$tmp" -name launch.log | head -1)") == 600 ]] || { echo "FAIL other users can read launch.log"; failed=1; }
+
 ((failed)) || echo "all good"
 exit "$failed"
