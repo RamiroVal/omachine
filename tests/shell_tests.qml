@@ -16,7 +16,7 @@ ShellRoot {
   property int waited: 0
   // What has to happen before a step, for those that need it.
   readonly property var steps: [[order], [home], [library],
-    [sorting], [playedFirst, () => launcher.view.game.id === root.chosen], [hiding], [unhidden, () => launcher.section === 0], [playing], [comingBack], [menus], [languages], [gamepads], [time],
+    [sorting], [playedFirst, () => launcher.view.game.id === root.chosen], [favorites], [favoriteChosen, () => launcher.view.game === launcher.view.games[0]], [hiding], [unhidden, () => launcher.section === 0], [playing], [comingBack], [menus], [languages], [gamepads], [time],
     [hintsChange], [hintsGoBack], [hintsSettled, () => !hints.changing], [toolsPanel],
     [padAnswers, () => Gamepad.connected], [padReturns, () => !Gamepad.connected], [padIsBack, () => Gamepad.connected],
     [stores], [onlyHeroic, () => !Store.games.some(game => game.source === "steam")]]
@@ -94,6 +94,34 @@ ShellRoot {
     Store.setOrder("name")
   }
 
+  function favorites() {
+    const view = launcher.view, title = () => view.game.title
+    const total = view.games.length
+    Store.toggleFavorite(Store.games.find(game => game.title === "Winter Post"))
+    Store.toggleFavorite(Store.games.find(game => game.title === "Cloud Bakery"))
+    check("favorites go first, also in order", titles(view.games).slice(0, 3), ["Cloud Bakery", "Winter Post", "7 Lanterns"])
+    check("and only once", view.games.length, total)
+    Store.setOrder("time")
+    check("whatever the order", titles(view.games).slice(0, 3), ["Winter Post", "Cloud Bakery", "The Paper Fox"])
+    Store.setOrder("name")
+    check("they don't change home", Store.recentGames[0].title, "The Paper Fox")
+    view.hold(0)
+    press(launcher, "nextLetter")
+    check("the next letter leaves them", title(), "7 Lanterns")
+    press(launcher, "prevLetter")
+    check("the previous one returns to the first", title(), "Cloud Bakery")
+    Store.toggleFavorite(view.games[1])
+    press(launcher, "options down accept")
+    check("the options remove it", Store.favorites, [])
+    view.hold(view.games.findIndex(game => game.title === "Quiet Peaks"))
+    press(launcher, "options down accept")
+    check("and add it", titles(Store.games.filter(Store.isFavorite)), ["Quiet Peaks"])
+  }
+  function favoriteChosen() {
+    check("the game stays chosen", launcher.view.game.title, "Quiet Peaks")
+    Store.toggleFavorite(launcher.view.game)
+  }
+
   function hiding() {
     const fox = Store.games.find(game => game.title === "The Paper Fox")
     Store.toggleHidden(fox)
@@ -128,7 +156,7 @@ ShellRoot {
 
   function menus() {
     press(launcher, "options")
-    check("a game's options", launcher.dialog.entries.length, 5)
+    check("a game's options", launcher.dialog.entries.length, 6)
     press(launcher, "back menu down down down down accept")
     check("a switch keeps the menu open", [Store.closeStores, launcher.dialog.opened], [false, true])
     press(launcher, "up up up accept")

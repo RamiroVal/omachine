@@ -81,7 +81,9 @@ FocusScope {
 
   function gameMenu(game) {
     menu.open(game.title, function() {
-      var entries = [{ icon: "play", label: I18n.t("game.play"), run: function() { Store.play(game) } }]
+      var entries = [{ icon: "play", label: I18n.t("game.play"), run: function() { Store.play(game) } },
+        { icon: Store.isFavorite(game) ? "unfavorite" : "favorite", label: I18n.t(Store.isFavorite(game) ? "game.unfavorite" : "game.favorite"),
+          run: function() { Store.toggleFavorite(game) } }]
       if (game.source === "steam") {
         entries.push({ icon: "cog", label: I18n.t("game.properties"),
           run: function() { Store.openInSteam("steam://gameproperties/" + game.appId) } })
