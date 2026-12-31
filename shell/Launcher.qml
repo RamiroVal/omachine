@@ -86,7 +86,7 @@ FocusScope {
         entries.push({ icon: "steam", label: I18n.t("game.viewInSteam"),
           run: function() { Store.openInSteam("steam://nav/games/details/" + game.appId) } })
       }
-      if (game.installPath && game.source !== "sideload")
+      if (game.installPath)
         entries.push({ icon: "folder", label: I18n.t("game.folder"), run: function() { Store.runAndQuit(["xdg-open", game.installPath]) } })
       return entries
     })

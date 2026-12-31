@@ -1,0 +1,60 @@
+{
+  "library": [
+    {
+      "app_name": "amzn1.adg.product.00000000-0000-4000-8000-000000000001",
+      "art_cover": "https://images.example/E-cover.jpg",
+      "art_logo": "https://images.example/E-logo.png",
+      "art_background": "https://images.example/E-background.jpg",
+      "art_square": "https://images.example/E-square.jpg",
+      "canRunOffline": true,
+      "install": {
+        "install_path": "@HOME@/Games/Ember Valley",
+        "install_size": "103.2 MiB",
+        "version": "00000000-0000-4000-8000-00000000000a",
+        "platform": "Windows"
+      },
+      "folder_name": "Ember Valley",
+      "is_installed": true,
+      "runner": "nile",
+      "title": "Ember Valley",
+      "description": "An invented game",
+      "developer": "Nobody",
+      "extra": {
+        "reqs": [],
+        "genres": [
+          "Arcade"
+        ],
+        "releaseDate": "2020-01-01T00:00:00Z"
+      },
+      "is_linux_native": false,
+      "is_mac_native": false
+    },
+    {
+      "app_name": "amzn1.adg.product.00000000-0000-4000-8000-000000000003",
+      "art_cover": "https://images.example/N-cover.jpg",
+      "art_logo": "https://images.example/N-logo.png",
+      "art_background": "https://images.example/N-background.jpg",
+      "art_square": "https://images.example/N-square.jpg",
+      "canRunOffline": true,
+      "install": {},
+      "folder_name": "Not Installed",
+      "is_installed": false,
+      "runner": "nile",
+      "title": "Not Installed",
+      "description": "An invented game",
+      "developer": "Nobody",
+      "extra": {
+        "reqs": [],
+        "genres": [
+          "Arcade"
+        ],
+        "releaseDate": "2020-01-01T00:00:00Z"
+      },
+      "is_linux_native": false,
+      "is_mac_native": false
+    }
+  ],
+  "__timestamp": {
+    "library": "2026-01-01T10:00:00.000Z"
+  }
+}

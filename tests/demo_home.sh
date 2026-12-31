@@ -44,9 +44,13 @@ echo '{}' >"$heroic/gog_store/auth.json"
 mkdir -p "$home/Games/HarborLights" "$home/Games/Night Orchard" "$home/Games/Tin Soldiers"
 # Epic's list says HarborLights.exe.
 touch "$home/Games/HarborLights/harborlights.exe"
-for tool in legendary gogdl; do
-  printf '#!/bin/bash\n[[ -z ${STATE:-} ]] || printf "%%s\\n" "%s $*" "DEMO=$DEMO" >>"$STATE/log"\n' "$tool" >"$home/heroic-bin/$tool"
-  chmod +x "$home/heroic-bin/$tool"
+mkdir -p "$home/Games/Ember Valley/setup" "$home/Games/Iron Lagoon" "$home/Proton"
+printf '%s\n' '{ "SchemaVersion": "2", "PostInstall": [{ "Command": "setup\\parts.exe", "Args": ["/q", "/norestart"] }],' \
+  '"Main": { "Command": "ember.exe", "Args": [] } }' >"$home/Games/Ember Valley/fuel.json"
+touch "$home/Games/Ember Valley/setup/parts.exe"
+for tool in heroic-bin/legendary heroic-bin/gogdl heroic-bin/nile Proton/proton; do
+  printf '#!/bin/bash\n[[ -z ${STATE:-} ]] || printf "%%s\\n" "%s $*" "DEMO=$DEMO" >>"$STATE/log"\n' "${tool##*/}" >"$home/$tool"
+  chmod +x "$home/$tool"
 done
 
 echo '{ "downloadArt": false, "sounds": false, "language": "en" }' >"$home/.config/omachine/config.json"

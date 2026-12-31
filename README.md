@@ -20,7 +20,7 @@ starts, leaving all its memory to the game.
 ![The home screen, with the games played last](docs/images/home.webp)
 
 - **Every store together.** Steam's games and, through [Heroic](https://heroicgameslauncher.com),
-  Epic's, GOG's, Amazon's and your own.
+  Epic's, GOG's and Amazon's.
 - **Made for the gamepad.** Browse, play and switch apps from the couch. The keyboard works too.
 - **Always in your theme.** Dark or light, it changes when Omarchy does.
 - **Apps over the game.** Chat, music or a browser, with the volume and brightness at hand.
@@ -179,8 +179,8 @@ hypr/         console.lua, what Hyprland does in console mode
 plugin/       What Omarchy loads as a plugin: it only runs install.sh
 ```
 
-Games come from Steam and, through Heroic, from Epic, GOG, Amazon and sideloaded
-ones. Stores are switched under Menu > Stores and saved in
+Games come from Steam and, through Heroic, from Epic, GOG and Amazon.
+Stores are switched under Menu > Stores and saved in
 `~/.config/omachine/config.json`.
 
 Epic, GOG and Amazon rarely provide a logo or large backgrounds. For those games

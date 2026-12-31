@@ -20,20 +20,21 @@ mkdir -p "$HOME/.config/heroic"
 games="$(library)"
 got="$(jq -r '.games[].title' <<<"$games" | sort | paste -sd'|')"
 want="$(printf '%s\n' "The Paper Fox" "Ábaco" "7 Lanterns" "Cloud Bakery" "Copper Tide" "Glass Harvest" "Moth & Moon" "Quiet Peaks" \
-  "Rook's Garden" "Salt Railway" "Tiny Observatory" "Velvet Circuit" "Winter Post" "Harbor Lights" "Night Orchard" "Tin Soldiers" | sort | paste -sd'|')"
+  "Rook's Garden" "Salt Railway" "Tiny Observatory" "Velvet Circuit" "Winter Post" "Harbor Lights" "Night Orchard" "Tin Soldiers" \
+  "Ember Valley" "Iron Lagoon" | sort | paste -sd'|')"
 [[ $got == "$want" ]] || fail "the games found: $got"
 
 mkdir -p "$tmp/other"
 [[ $(HOME="$tmp/other" library | jq -c '.games') == "[]" ]] || fail "another home"
 mv "$HOME/.local/share/Steam" "$tmp/steam"
-[[ $(library | jq -r '[.games[].source] | unique | join(" ")') == "epic gog" ]] || fail "without Steam"
+[[ $(library | jq -r '[.games[].source] | unique | join(" ")') == "amazon epic gog" ]] || fail "without Steam"
 mv "$tmp/steam" "$HOME/.local/share/Steam"
 mv "$HOME/.config/heroic" "$tmp/heroic"
 [[ $(library | jq -r '[.games[].source] | unique | join(" ")') == steam ]] || fail "without Heroic"
 mv "$tmp/heroic" "$HOME/.config/heroic"
 
 # With an old build this would be the real Heroic's.
-outside="$(jq -r --arg home "$HOME/" '.games[].launch[0] | select(. != "steam" and (startswith($home) | not))' <<<"$games")"
+outside="$(jq -r --arg home "$HOME/" '.games[].launch[0] | select(startswith("/") and (startswith($home) | not))' <<<"$games")"
 [[ -z $outside ]] || { echo "FAIL build Omachine first, this isn't the test's program: $outside"; exit 1; }
 
 stub() { printf '#!/bin/bash\n%s\n' "$2" >"$tmp/bin/$1"; chmod +x "$tmp/bin/$1"; }
@@ -70,6 +71,13 @@ play gog-2000000001
 logged "GOG opens its game with Wine" "gogdl --auth-config-path $HOME/.config/heroic/gog_store/auth.json launch --platform windows --wine $HOME/Wine/bin/wine --wine-prefix $HOME/Prefixes/2000000001 $HOME/Games/Night Orchard 2000000001"
 play gog-2000000002
 logged "GOG opens a native game" "gogdl --auth-config-path $HOME/.config/heroic/gog_store/auth.json launch --platform linux $HOME/Games/Tin Soldiers 2000000002"
+
+amazon=amzn1.adg.product.00000000-0000-4000-8000-000000000001
+play "amazon-$amazon"
+logged "Amazon installs the game's components first" "proton waitforexitandrun $HOME/Games/Ember Valley/setup/parts.exe /q /norestart"
+logged "Amazon opens its game with Proton" "nile launch --no-wine --wrapper '$HOME/Proton/proton' 'waitforexitandrun' $amazon"
+play "amazon-$amazon"
+grep -q parts.exe "$STATE/log" && fail "Amazon installs the components again"
 
 ((failed)) || echo "all good"
 exit "$failed"
