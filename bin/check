@@ -30,14 +30,19 @@ for file in shell/*.qml; do
   echo "$kind${name%.qml} 1.0 $name"
 done >"$copy/qmldir"
 
-# What Quickshell's description of its own types gets wrong.
-known='(pragma Singleton$|^Type PanelWindow is not creatable|^Type margins is used|scope margins\.$)'
+# What Quickshell's description of its own types gets wrong, and where.
+known='[
+  ["uncreatable-type", "Type PanelWindow is not creatable.", ["osd.qml", "shell.qml", "tools.qml"]],
+  ["unresolved-type", "Type margins is used but it is not resolved", ["osd.qml", "tools.qml"]],
+  ["unqualified", "unknown grouped property scope margins.", ["osd.qml", "tools.qml"]]
+]'
 report="$("$qmllint" --json - "$copy"/*.qml || true)"
 jq -e '.files | length > 0' <<<"$report" >/dev/null || { echo "qmllint didn't check anything" >&2; exit 2; }
-problems="$(jq -r --arg known "$known" '
+problems="$(jq -r --argjson known "$known" '
   .files[] | (.filename | split("/") | last) as $file | .warnings[]
-  | select(.message | test($known) | not)
-  | "shell/\($file):\(.line): \(.message | rtrimstr("\n")) [\(.id)]"' <<<"$report")"
+  | (.message | rtrimstr("\n")) as $message | .id as $id
+  | select(any($known[]; .[0] == $id and .[1] == $message and (.[2] | index($file))) | not)
+  | "shell/\($file):\(.line): \($message) [\(.id)]"' <<<"$report")"
 [[ -z $problems ]] || { echo "$problems"; failed=1; }
 
 ((failed)) || echo "No mistakes found"
