@@ -1,0 +1,59 @@
+#!/bin/bash
+
+here="$(dirname "$(realpath "$0")")"
+note() { logger -t omachine -- "$*"; }
+say() { "$here/console/omarchy-osd" -i screenshot -k "$@"; }
+
+case "${1:-}" in
+"") ;;
+# On the desktop those buttons belong to whatever is open there.
+--from-pad) systemctl --user is-active --quiet "${OMACHINE_UNIT:-omachine-console}" || exit 0 ;;
+# The panel takes a moment to slide out of the picture.
+--from-tools)
+  "$here/omachine-console" tools
+  sleep 0.6
+  ;;
+*)
+  echo "usage: omachine-screenshot [--from-pad | --from-tools]" >&2
+  exit 1
+  ;;
+esac
+
+folder="$(jq -r '.screenshots | strings' "$HOME/.config/omachine/config.json" 2>/dev/null)"
+[[ $folder == "~/"* ]] && folder="$HOME/${folder#"~/"}"
+[[ $folder == /* ]] || folder="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/Omachine"
+
+# Only the game's window, without the notices and panels over it. The launcher isn't a
+# window, so there it is the whole screen, once the last notice is gone.
+title="" window=""
+if ! pgrep -u "$UID" -f 'quickshell -n -p .*/shell/shell\.qml$' >/dev/null; then
+  title="$("$here/omachine-games" list | jq -r '.[0].title // ""')"
+  window="$(hyprctl -j activewindow | jq -r 'select(.workspace.name // "special:" | startswith("special:") | not) | .stableId // ""')"
+fi
+title="$(LC_ALL=C.UTF-8 sed -E 's/[^[:alnum:]]+/-/g; s/^-//; s/^(.{80}).*/\1/; s/-$//' <<<"$title")"
+
+hide_notice() {
+  local lock="$XDG_RUNTIME_DIR/omachine-osd.lock" state="$XDG_RUNTIME_DIR/omachine-osd.json"
+  flock -n "$lock" true && return
+  echo '{ "hidden": true }' >"$state.$$" && mv "$state.$$" "$state"
+  flock -w 1 "$lock" true
+}
+capture() {
+  [[ -n $window ]] && grim -l 1 -T "$window" "$1" 2>/dev/null && return
+  hide_notice
+  grim -l 1 ${monitor:+-o "$monitor"} "$1"
+}
+
+monitor="$(hyprctl -j monitors | jq -r 'map(select(.focused))[0].name // ""')"
+part="$folder/.omachine-$$.png"
+if ! { mkdir -p "$folder" && capture "$part"; }; then
+  rm -f "$part"
+  note "the screenshot couldn't be saved"
+  say osd.screenshotFailed
+  exit 1
+fi
+while image="$folder/${title:-Omachine}_$(date +%Y-%m-%d_%H-%M-%S-%3N).png"; [[ -e $image ]]; do sleep 0.01; done
+mv -n "$part" "$image"
+shown="$folder"
+[[ $shown == "$HOME"/* ]] && shown="~${shown#"$HOME"}"
+say osd.screenshot --place "$shown" --detail "${image##*/}"

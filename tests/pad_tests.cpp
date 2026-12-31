@@ -41,6 +41,17 @@ private slots:
                  Actions({"accept", "back", "options", "discard", "prevTab", "nextTab", "menu", "guide"}));
     }
 
+    void viewAndRightShoulderTakeAScreenshot()
+    {
+        PadMapper pad(makeProfile(0x045e, "xpad", kXboxUsb));
+        QCOMPARE(feed(pad, {{EV_KEY, BTN_SELECT, 1}, {EV_KEY, BTN_TR, 1}}), Actions({"screenshot"}));
+        Actions repeated;
+        pad.tick(5000, repeated);
+        QCOMPARE(repeated, Actions());
+        QCOMPARE(feed(pad, {{EV_KEY, BTN_TR, 0}, {EV_KEY, BTN_TR, 1}, {EV_KEY, BTN_TR, 0}, {EV_KEY, BTN_SELECT, 0}}), Actions({"screenshot"}));
+        QCOMPARE(feed(pad, {{EV_KEY, BTN_TR, 1}}), Actions({"nextTab"}));
+    }
+
     void otherPadsNameTheirButtonsByPosition()
     {
         PadMapper pad(makeProfile(0x054c, "playstation", kXboxUsb));
@@ -152,7 +163,7 @@ private slots:
     {
         LockGate gate([] { return false; });
         for (const bool listening : {true, false})
-            QCOMPARE(gate.allowed({"guide", "tools", "up", "accept", "+nextTab"}, listening, 1000), Actions());
+            QCOMPARE(gate.allowed({"guide", "tools", "screenshot", "up", "accept", "+nextTab"}, listening, 1000), Actions());
     }
 
     void movingAsksAboutTheLockOnceInAWhile()
@@ -191,7 +202,7 @@ private slots:
         LockGate gate([&] { ++asked; return true; });
         QCOMPARE(gate.allowed({"up", "accept"}, false, 1000), Actions());
         QCOMPARE(asked, 0);
-        QCOMPARE(gate.allowed({"up", "guide", "tools"}, false, 1000), Actions({"guide", "tools"}));
+        QCOMPARE(gate.allowed({"up", "guide", "tools", "screenshot"}, false, 1000), Actions({"guide", "tools", "screenshot"}));
     }
 
     void onlyAnUnlockedSessionCounts()

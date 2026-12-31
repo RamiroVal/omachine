@@ -6,7 +6,7 @@ QtObject {
   readonly property var byName: ({
     "volume-muted": "\uEEE8", "volume-low": "\uF026", "volume-medium": "\uF027", "volume-high": "\uF028",
     "microphone": "\u{F036C}", "microphone-muted": "\u{F036D}", "microphone-off": "\u{F036D}",
-    "brightness": "\u{F0379}", "keyboard": "\u{F030C}", "touchpad": "\u{F07F8}", "output": "\u{F02CB}",
+    "brightness": "\u{F0379}", "keyboard": "\u{F030C}", "touchpad": "\u{F07F8}", "output": "\u{F02CB}", "screenshot": "\u{F0100}",
     "media": "\u{F075A}", "media-source": "\u{F075A}", "media-play": "\u{F040A}", "media-pause": "\u{F03E4}",
     "media-next": "\u{F04AD}", "media-previous": "\u{F04AE}",
     "play": "\u{F040A}", "cog": "\u{F0493}", "steam": "\u{F04D3}", "folder": "\u{F0770}", "tools": "\u{F1064}",

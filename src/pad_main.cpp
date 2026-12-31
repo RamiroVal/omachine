@@ -48,6 +48,7 @@ struct Pad {
 
     void setActive(bool active)
     {
+        m_active = active;
         m_wantsGrab = active;
         if (!active)
             ioctl(fd, EVIOCGRAB, 0);
@@ -55,11 +56,16 @@ struct Pad {
         codes.fill(active ? 0xff : 0);
         for (const int type : {EV_ABS, EV_REL, EV_MSC})
             setMask(type, codes);
-        for (const int code : {BTN_MODE, KEY_HOMEPAGE, BTN_SELECT, BTN_START})
-            codes[code / 8] |= uint8_t(1 << (code % 8));
-        setMask(EV_KEY, codes);
+        setKeys(false);
         mapper.reset();
         grabWhenReleased();
+    }
+
+    // In a game the right shoulder is only listened to while View is held.
+    void followView()
+    {
+        if (!m_active && mapper.viewDown() != m_withShoulder)
+            setKeys(mapper.viewDown());
     }
 
     // Grabbing with a button down hides its release from Steam, which then treats
@@ -79,7 +85,19 @@ struct Pad {
     }
 
 private:
-    bool m_wantsGrab = false;
+    bool m_wantsGrab = false, m_active = false, m_withShoulder = false;
+
+    void setKeys(bool withShoulder)
+    {
+        std::array<uint8_t, KEY_CNT / 8> codes;
+        codes.fill(m_active ? 0xff : 0);
+        for (const int code : {BTN_MODE, KEY_HOMEPAGE, BTN_SELECT, BTN_START})
+            codes[code / 8] |= uint8_t(1 << (code % 8));
+        if (withShoulder)
+            codes[BTN_TR / 8] |= uint8_t(1 << (BTN_TR % 8));
+        setMask(EV_KEY, codes);
+        m_withShoulder = withShoulder;
+    }
 
     void setMask(int type, const std::array<uint8_t, KEY_CNT / 8> &codes)
     {
@@ -188,7 +206,9 @@ private:
     void perform(const PadMapper::Actions &actions)
     {
         for (const std::string &action : m_gate.allowed(actions, active(), nowMs())) {
-            if (active()) {
+            if (action == "screenshot") {
+                spawn("omachine --screenshot --from-pad");
+            } else if (active()) {
                 for (const int client : m_clients)
                     send(client, "do " + (action == "guide" ? "close" : action) + "\n");
             } else if (action == "guide") {
@@ -304,8 +324,10 @@ private:
             const ssize_t size = ::read(pad.fd, events, sizeof events);
             if (size <= 0) {
                 const bool alive = size < 0 && (errno == EAGAIN || errno == EINTR);
-                if (alive)
+                if (alive) {
                     pad.grabWhenReleased();
+                    pad.followView();
+                }
                 return alive;
             }
             for (size_t i = 0; i < size_t(size) / sizeof(input_event); ++i) {

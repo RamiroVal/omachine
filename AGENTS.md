@@ -81,7 +81,7 @@ What may keep running:
 
 | Process | Lifetime |
 |---|---|
-| `omachine-pad` | Always. In a game it only listens for Xbox, View and Menu |
+| `omachine-pad` | Always. In a game it only listens for Xbox, View and Menu, and for RB while View is held |
 | `omachine-run`, `omachine-console` | During the game and console mode |
 | `omachine-stats`, `omachine-sound` | While the interface that uses them is open |
 | `omachine-library`, `omachine-art` | Run once and exit |
