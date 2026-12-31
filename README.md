@@ -106,6 +106,7 @@ is already open.
 | Menu | Menu (≡) | M |
 | Switch section | LB / RB | Tab |
 | Jump by letter | LT / RT | Page Up / Page Down |
+| Sort the library | Y | F |
 | Tools | View + Menu (⧉ + ≡) | Super + S |
 | Search in the tools | Left from the first app, then A | Left from the first app, then Enter |
 

@@ -56,15 +56,15 @@ stub quickshell '[[ -z ${LOOK_OUT:-} ]] || { echo "look $LOOK_INPUT" >>"$STATE/l
 image="$tmp/image.png"
 "$bin/look" "$image" nextTab right menu >/dev/null
 check "it draws harmless actions" "look nextTab right menu"
-for action in accept back close tools discard "menu accept" "+accept"; do
+for action in accept back close tools search "menu accept" "+accept"; do
   "$bin/look" "$image" "$action" >/dev/null 2>&1 && { echo "FAIL bin/look allows $action"; failed=1; }
 done
 "$bin/look" --tools "$image" right accept >/dev/null 2>&1 && { echo "FAIL bin/look --tools allows accept"; failed=1; }
 check "nothing runs with the others" ""
 "$bin/look" --allow-side-effects "$image" menu accept >/dev/null
 check "unless it is asked to" "look menu accept"
-"$bin/look" --tools "$image" discard >/dev/null
-check "the tools have their own" "look discard"
+"$bin/look" --tools "$image" search >/dev/null
+check "the tools have their own" "look search"
 
 ((failed)) || echo "all good"
 exit "$failed"

@@ -23,7 +23,7 @@ Singleton {
   readonly property var family: families.find(family => family.file === chosen) || recognize()
     || families.find(family => family.file === "generic") || {}
   readonly property var keyboard: ({
-    A: "Enter", B: "Esc", X: "X", LB: "", RB: "Tab", LT: I18n.t("key.pageUp"), RT: I18n.t("key.pageDown"), Menu: "M", Tools: "Super + S"
+    A: "Enter", B: "Esc", X: "X", Y: "F", LB: "", RB: "Tab", LT: I18n.t("key.pageUp"), RT: I18n.t("key.pageDown"), Menu: "M", Tools: "Super + S"
   })
   readonly property var labels: connected ? family.labels || {} : keyboard
   readonly property var colors: connected ? family.colors || {} : {}

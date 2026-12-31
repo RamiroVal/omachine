@@ -159,9 +159,9 @@ QList<Game> scanSteam(const LibraryPaths &paths)
             if (game.appId.isEmpty() || game.title.isEmpty() || folder.isEmpty() || !installed)
                 continue;
 
-            // Proton and the runtimes ship a toolmanifest.vdf; 228980 is the redistributables.
+            // Proton and the runtimes ship a toolmanifest.vdf; the redistributables and Proton's voice files don't.
             game.installPath = apps.filePath(u"common/"_s + folder);
-            if (game.appId == "228980"_L1 || QFileInfo::exists(game.installPath + u"/toolmanifest.vdf"_s))
+            if (game.appId == "228980"_L1 || game.appId == "3086180"_L1 || QFileInfo::exists(game.installPath + u"/toolmanifest.vdf"_s))
                 continue;
             if (seen.contains(game.appId))
                 continue;

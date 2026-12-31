@@ -61,13 +61,14 @@ FocusScope {
     else if (empty) return
     else if (action === "accept") { if (view.game) Store.play(view.game); else section = 1 }
     else if (action === "options") { if (view.game) gameMenu(view.game) }
+    else if (action === "discard") { if (section === 1) sortMenu() }
     else view.input(action)
   }
 
   readonly property var keys: ({
     [Qt.Key_Left]: "left", [Qt.Key_Right]: "right", [Qt.Key_Up]: "up", [Qt.Key_Down]: "down",
     [Qt.Key_Return]: "accept", [Qt.Key_Enter]: "accept", [Qt.Key_Space]: "accept",
-    [Qt.Key_Escape]: "back", [Qt.Key_Backspace]: "back", [Qt.Key_X]: "options", [Qt.Key_M]: "menu",
+    [Qt.Key_Escape]: "back", [Qt.Key_Backspace]: "back", [Qt.Key_X]: "options", [Qt.Key_F]: "discard", [Qt.Key_M]: "menu",
     [Qt.Key_Tab]: "nextTab", [Qt.Key_Backtab]: "prevTab",
     [Qt.Key_PageUp]: "prevLetter", [Qt.Key_PageDown]: "nextLetter"
   })
@@ -89,8 +90,21 @@ FocusScope {
       }
       if (game.installPath)
         entries.push({ icon: "folder", label: I18n.t("game.folder"), run: function() { Store.runAndQuit(["xdg-open", game.installPath]) } })
+      entries.push({ icon: Store.isHidden(game) ? "show" : "hidden", label: I18n.t(Store.isHidden(game) ? "game.unhide" : "game.hide"),
+        run: function() { Store.toggleHidden(game) } })
       return entries
     })
+  }
+
+  function sortMenu() {
+    const ids = Object.keys(Store.orders)
+    menu.open(() => I18n.t("order.title"), function() {
+      const hidden = Store.games.filter(Store.isHidden).length
+      return ids.map(id => ({ label: I18n.t(Store.orders[id].label), value: id === Store.order ? "✓" : "", run: () => Store.setOrder(id) }))
+        .concat(hidden === 0 ? [] : [{ label: I18n.t("filter.hidden"), value: String(hidden), on: Store.showHidden, keepOpen: true,
+          run: () => Store.showHidden = !Store.showHidden }])
+    })
+    menu.index = ids.indexOf(Store.order)
   }
 
   function mainMenu() {
@@ -211,17 +225,18 @@ FocusScope {
     sourceComponent: LibraryView {
       onPlayRequested: game => Store.play(game)
       onOptionsRequested: game => root.gameMenu(game)
+      onSortRequested: root.sortMenu()
     }
   }
 
   Column {
     anchors.centerIn: parent
-    visible: root.empty
+    visible: root.empty || Store.ready && (root.section === 0 ? Store.recentGames : Store.shownGames).length === 0
     spacing: Theme.px(12)
-    Label { anchors.horizontalCenter: parent.horizontalCenter; text: I18n.t("library.empty"); size: 32; font.bold: true }
+    Label { anchors.horizontalCenter: parent.horizontalCenter; text: I18n.t(root.empty ? "library.empty" : "library.allHidden"); size: 32; font.bold: true }
     Label {
       anchors.horizontalCenter: parent.horizontalCenter
-      text: I18n.t("library.emptyHelp")
+      text: I18n.t(root.empty ? "library.emptyHelp" : "library.allHiddenHelp")
       color: Theme.text
     }
   }
