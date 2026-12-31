@@ -1,6 +1,8 @@
 {
   "language.name": "Español",
   "language.automatic": "Automático",
+  "clock.automatic": "Como Omarchy",
+  "clock.hours": "%1 horas",
   "common.cancel": "Cancelar",
   "common.close": "Cerrar",
   "common.back": "Volver",
@@ -20,6 +22,7 @@
   "menu.tools": "Herramientas",
   "menu.stores": "Tiendas",
   "menu.language": "Idioma",
+  "menu.clock": "Reloj",
   "menu.closeStores": "Cerrar Steam y Heroic al jugar",
   "menu.sounds": "Sonidos",
   "menu.art": "Descargar imágenes",
