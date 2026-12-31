@@ -38,6 +38,7 @@ FocusScope {
     var opened = menu.opened, entry = menu.index, section = root.section, game = view.game, exiting = Store.exiting
     act(action)
     if (menu.opened !== opened) { if (action !== "accept" || menu.opened) Sounds.play(menu.opened ? "open" : "back") }
+    else if (opened && action === "back") Sounds.play("back")
     else if (menu.index !== entry && action !== "accept") Sounds.play("move")
     else if (view.game !== game && root.section === section) Sounds.play("move")
     else if (action === "back" && !exiting && (Store.leaving || Store.exiting)) Sounds.play("back")
@@ -56,7 +57,7 @@ FocusScope {
     if (menu.opened) { menu.input(action); return }
     if (action === "menu") mainMenu()
     else if (action === "prevTab" || action === "nextTab") section = 1 - section
-    else if (action === "back") { if (section === 1) section = 0; else Store.leave() }
+    else if (action === "back") { section = 0 }
     else if (empty) return
     else if (action === "accept") { if (view.game) Store.play(view.game); else section = 1 }
     else if (action === "options") { if (view.game) gameMenu(view.game) }
@@ -163,7 +164,7 @@ FocusScope {
   function confirm(question, label, command) {
     menu.open(() => I18n.t(question), function() {
       return [
-        { label: I18n.t("common.cancel"), run: function() {} },
+        { label: I18n.t("common.cancel"), keepOpen: true, run: menu.back },
         { label: I18n.t(label), run: function() { Quickshell.execDetached(["uwsm-app", "--"].concat(command)) } }
       ]
     })
@@ -223,8 +224,8 @@ FocusScope {
   }
   Hints {
     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-    hints: menu.opened ? [[["A"], I18n.t("common.choose")], [["B"], I18n.t("common.close")]]
-      : root.empty ? [[["Menu"], I18n.t("menu.title")], [["B"], I18n.t("common.exit")]]
+    hints: menu.opened ? [[["A"], I18n.t("common.choose")], [["B"], I18n.t(menu.previous.length > 0 ? "common.back" : "common.close")]]
+      : root.empty ? [[["Menu"], I18n.t("menu.title")]]
       : root.view.hints
   }
   MenuDialog { id: menu; anchors.fill: parent; anchors.bottomMargin: Theme.px(40) }
