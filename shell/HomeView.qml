@@ -15,11 +15,12 @@ Item {
   readonly property int position: Math.min(index, last)
   readonly property bool onAll: hiddenGames > 0 && position === last
   readonly property var game: shown[position] || null
+  readonly property bool isOpen: game !== null && Store.openId(game) !== ""
   readonly property string gameId: game ? game.id : ""
   readonly property var hints: onAll ? [
     [["A"], I18n.t("home.all")], [["LB", "RB"], I18n.t("hint.section")], [["Menu"], I18n.t("menu.title")], [["Tools"], I18n.t("menu.tools")]
   ] : [
-    [["A"], I18n.t("game.play")], [["X"], I18n.t("game.options")], [["LB", "RB"], I18n.t("hint.section")], [["Menu"], I18n.t("menu.title")], [["Tools"], I18n.t("menu.tools")]
+    [["A"], I18n.t(isOpen ? "game.return" : "game.play")], [["X"], I18n.t("game.options")], [["LB", "RB"], I18n.t("hint.section")], [["Menu"], I18n.t("menu.title")], [["Tools"], I18n.t("menu.tools")]
   ]
 
   function input(action) {
@@ -135,7 +136,7 @@ Item {
         spacing: Theme.px(14)
         Label {
           visible: root.game !== null
-          text: root.game && (root.game.lastPlayed || root.game.playtimeMinutes) ? I18n.t("game.continue") : I18n.t("game.start")
+          text: root.isOpen ? I18n.t("game.running") : root.game && (root.game.lastPlayed || root.game.playtimeMinutes) ? I18n.t("game.continue") : I18n.t("game.start")
           size: 15
           font.bold: true
           font.letterSpacing: Theme.px(1)

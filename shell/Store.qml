@@ -106,7 +106,7 @@ Singleton {
   }
 
   readonly property var recentGames: unhidden(games).sort(function(a, b) {
-    return b.lastPlayed - a.lastPlayed || b.updated - a.updated || a.sortTitle.localeCompare(b.sortTitle)
+    return openRank(a) - openRank(b) || b.lastPlayed - a.lastPlayed || b.updated - a.updated || a.sortTitle.localeCompare(b.sortTitle)
   })
 
   function sortTitle(title) { return title.replace(/^(the|a|an|el|la|los|las)\s+/i, "") }
@@ -286,9 +286,79 @@ Singleton {
   onLaunchStatusChanged: if (launching) patience.restart()
 
   function cameBack(id, problem) {
-    launching = null
+    if (launching && launching.id === id) launching = null
     scan()
-    tell(id, problem)
+    refreshOpen()
+    if (!launching && !dismissed.includes(id)) tell(id, problem)
+  }
+
+  // The games that are running, the one shown last first.
+  property var openGames: readOpen(Quickshell.env("OMACHINE_OPEN"))
+  function readOpen(text) {
+    try { return JSON.parse(text || "[]") } catch (error) { return [] }
+  }
+  function openId(game) {
+    const open = openGames.find(other => isAny(game, other.id))
+    return open ? open.id : ""
+  }
+  function openRank(game) {
+    const at = openGames.findIndex(other => isAny(game, other.id))
+    return at < 0 ? openGames.length : at
+  }
+  function openTitle(id) { return (openGames.find(game => game.id === id) || { title: "" }).title }
+  function refreshOpen() { if (openFinder.running) findAgain = true; else openFinder.running = true }
+  property bool findAgain: false
+  Process {
+    id: openFinder
+    command: [Quickshell.shellPath("../bin/omachine-games"), "list"]
+    stdout: StdioCollector { id: openList }
+    onExited: {
+      root.openGames = root.readOpen(openList.text)
+      if (root.findAgain) { root.findAgain = false; Qt.callLater(root.refreshOpen) }
+      root.checkClosing()
+    }
+  }
+
+  signal stuck(string id, bool windowless, var then)
+  property string shownId: ""
+  function show(id) {
+    if (shower.running) return
+    shownId = id
+    shower.command = [Quickshell.shellPath("../bin/omachine-games"), "show", id]
+    shower.running = true
+  }
+  Process {
+    id: shower
+    onExited: code => {
+      if (code === 0) { Sounds.play("launch"); root.quit(); return }
+      root.refreshOpen()
+      root.stuck(root.shownId, true, null)
+    }
+  }
+
+  // Closing waits for the games to end, as they may still be saving.
+  property var closing: null
+  property var dismissed: []
+  function closeGames(ids, then, forced) {
+    dismissed = dismissed.concat(ids)
+    closing = { ids: ids, title: openTitle(ids[0]), then: then }
+    Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-games"), forced ? "kill" : "close"].concat(ids))
+  }
+  function checkClosing() {
+    if (!closing || openGames.some(game => closing.ids.includes(game.id))) return
+    const then = closing.then
+    closing = null
+    if (then) then()
+  }
+  Timer {
+    interval: 15000
+    running: root.closing !== null
+    onTriggered: {
+      const { ids, then } = root.closing
+      const left = ids.find(id => root.openTitle(id) !== "")
+      root.closing = null
+      if (left) root.stuck(left, false, then)
+    }
   }
 
   signal lockFailed()
@@ -299,7 +369,7 @@ Singleton {
   }
 
   function play(game) {
-    if (launching) return
+    if (launching || closing) return
     var next = Object.assign({}, recents)
     next[game.id] = Math.floor(Date.now() / 1000)
     recents = next

@@ -10,12 +10,13 @@ Item {
   readonly property var games: Store.sorted(Store.shownGames)
   readonly property bool byLetter: Store.order === "name"
   readonly property var game: games[grid.currentIndex] || null
+  readonly property bool isOpen: game !== null && Store.openId(game) !== ""
   readonly property string gameId: game ? game.id : ""
   function letterOf(game) { return Store.isFavorite(game) ? Icons.named("favorite") : game.letter }
   readonly property var letters: games.map(letterOf)
     .filter(function(letter, i, all) { return all.indexOf(letter) === i })
   readonly property var hints: (game ? [
-    [["A"], I18n.t("game.play")], [["X"], I18n.t("game.options")], [["LT", "RT"], I18n.t(byLetter ? "hint.letter" : "hint.page")]
+    [["A"], I18n.t(isOpen ? "game.return" : "game.play")], [["X"], I18n.t("game.options")], [["LT", "RT"], I18n.t(byLetter ? "hint.letter" : "hint.page")]
   ] : []).concat([
     [["Y"], I18n.t("hint.sort")], [["LB", "RB"], I18n.t("hint.section")], [["Menu"], I18n.t("menu.title")], [["Tools"], I18n.t("menu.tools")], [["B"], I18n.t("common.back")]
   ])
@@ -230,7 +231,7 @@ Item {
       spacing: Theme.px(12)
       ActionButton {
         width: (buttons.width - buttons.spacing) / 2
-        key: "A"; text: I18n.t("game.play"); primary: true
+        key: "A"; text: I18n.t(root.isOpen ? "game.return" : "game.play"); primary: true
         onClicked: root.playRequested(root.game)
       }
       ActionButton {

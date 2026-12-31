@@ -47,6 +47,32 @@
   "game.continue": "CONTINUE PLAYING",
   "game.start": "START PLAYING",
   "game.opening": "Opening %1",
+  "game.return": "Return",
+  "game.close": "Close the game",
+  "game.closing": "Closing %1",
+  "game.open": "Open",
+  "game.running": "OPEN",
+  "open.one": "%1 is still open.",
+  "open.many": {
+    "one": "%1 game is still open.",
+    "other": "%1 games are still open."
+  },
+  "open.unsaved": "What isn't saved may be lost on closing.",
+  "open.closeAndPlay": {
+    "one": "Close it and play",
+    "other": "Close them and play"
+  },
+  "open.keepAndPlay": "Play without closing",
+  "open.return": "Return to %1",
+  "open.closeAndLeave": {
+    "one": "Close it and leave",
+    "other": "Close them and leave"
+  },
+  "open.keepAndLeave": "Leave, keeping it on the desktop",
+  "open.closeQuestion": "Close %1?",
+  "open.stuck": "%1 hasn't closed. It may be asking something.",
+  "open.windowless": "%1 is running, but it has no window yet.",
+  "open.force": "Force it to close",
   "game.activity": "Activity",
   "game.time": "Time",
   "game.disk": "On disk",

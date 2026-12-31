@@ -40,7 +40,13 @@ Item {
     }
     Chip {
       anchors { left: parent.left; top: parent.top; margins: Theme.px(6) }
-      visible: Store.isHidden(root.game)
+      visible: Store.openId(root.game) !== ""
+      text: I18n.t("game.open")
+      ink: Theme.accent
+    }
+    Chip {
+      anchors { left: parent.left; top: parent.top; margins: Theme.px(6) }
+      visible: Store.isHidden(root.game) && Store.openId(root.game) === ""
       text: Icons.named("hidden")
       size: 17
     }

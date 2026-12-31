@@ -47,6 +47,26 @@ reset; touch "$STATE/steam"
 check "closes the stores" "$(epic true)" $'steam -shutdown\ngame a b\napp heroic --no-gui\napp steam -silent\n'"$back"
 kill -0 "$(cat "$STATE/heroic")" 2>/dev/null && { /usr/bin/sleep 0.2; kill -0 "$(cat "$STATE/heroic")" 2>/dev/null && { echo "FAIL Heroic is still running"; failed=1; }; }
 
+open_games="$XDG_RUNTIME_DIR/omachine-games"
+[[ -z $(ls "$open_games" | grep -v current) ]] || { echo "FAIL a game that ended still counts as open"; failed=1; }
+cp /usr/bin/sleep "$tmp/bin/omachine-run"
+"$tmp/bin/omachine-run" 60 & another=$!
+other_game() { echo "{\"id\":\"other\",\"title\":\"O\",\"key\":\"$1\"}" >"$open_games/$another"; }
+
+reset; touch "$STATE/steam"; other_game group:other
+check "leaves the stores to the last game" "$(epic true)" $'steam -shutdown\ngame a b\n'"$back"
+[[ $(cat "$open_games/stores") == steam ]] || { echo "FAIL the closed stores are forgotten"; failed=1; }
+
+reset; other_game steam:9
+stub thegame "echo \"game \$*\" >>\"\$STATE/log\"; echo $another >\"$open_games/current\""
+check "ends quietly behind another game" "$(epic true)" $'game a b\napp steam -silent'
+reset; touch "$STATE/launcher"; other_game steam:9
+check "but tells the launcher" "$(epic true)" $'game a b\n'"$back"
+kill "$another"
+reset
+check "a game that is gone doesn't count" "$(epic true)" $'game a b\n'"$back"
+stub thegame 'echo "game $*" >>"$STATE/log"; exit ${EXIT:-0}'
+
 reset; touch "$STATE/steam"
 check "respects the setting" "$(epic false)" $'game a b\n'"$back"
 

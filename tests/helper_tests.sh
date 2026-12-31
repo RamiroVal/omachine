@@ -48,6 +48,16 @@ uwsm-app -a omachine-tool-org.example.Notes -- org.example.Notes.desktop"
 "$bin/omachine-tools" open "a'); os.execute('x.desktop"
 check "names can't become code" "hyprctl eval omachine.expect('a____os.execute__x')
 uwsm-app -a omachine-tool-a____os.execute__x -- a'); os.execute('x.desktop"
+cp -R "$bin" "$tmp/copy"
+printf '#!/bin/bash\necho "console $*" >>"$STATE/log"\n' >"$tmp/copy/omachine-console"
+stub pgrep '[[ -e $STATE/launcher ]]'
+touch "$STATE/launcher"
+"$tmp/copy/omachine-tools" open omachine.desktop
+check "Omachine over its launcher only closes the tools" "console tools"
+rm "$STATE/launcher"
+"$tmp/copy/omachine-tools" open omachine.desktop
+check "and over a game it opens the launcher" "console tools
+uwsm-app -- $tmp/copy/omachine"
 "$bin/omachine-tools" bar
 check "it keeps what the panel prints" "-t omachine quickshell -n -p $bin/../shell/tools.qml"
 "$bin/omachine-tools" 2>/dev/null && { echo "FAIL it needs an action"; failed=1; }

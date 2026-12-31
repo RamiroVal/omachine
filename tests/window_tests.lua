@@ -7,6 +7,9 @@ local groups = {
 }
 local real_open = io.open
 io.open = function(path, mode)
+  if path == "/proc/5/environ" then
+    return { read = function() return "HOME=/x\0SteamAppId=42\0" end, close = function() end }
+  end
   local pid = path:match("^/proc/(%d+)/cgroup$")
   if not pid then return real_open(path, mode) end
   local text = groups[tonumber(pid)]
@@ -104,6 +107,33 @@ expect("a class can't forge other windows", omachine.windows(), "0xf\telsewhere\
 desktop = { discord, cliamp }
 omachine.close({ "0xc" })
 expect("only the chosen window closes", #desktop == 1 and desktop[1].address, "0xd")
+
+local GROUP = "group:app-Hyprland-omachine\\x2drun-1a2b.scope"
+local function at(name) return { name = name, id = name } end
+local heroic = { address = "0x11", class = "steam_app_0", pid = 1, focus_history_id = 1, workspace = at("omachine") }
+local proton = { address = "0x12", class = "steam_app_7", pid = 2, focus_history_id = 0, workspace = at("omachine") }
+local native = { address = "0x13", class = "norland", pid = 5, focus_history_id = 2, workspace = at("omachine") }
+local browser = { address = "0x14", class = "zen", pid = 4, focus_history_id = 3, workspace = at("omachine") }
+desktop = { heroic, proton, native, browser }
+omachine.set_aside()
+expect("each game waits in its own workspace", heroic.workspace.name ~= proton.workspace.name and proton.workspace.name, "name:omachine-steam-7")
+expect("other windows stay", browser.workspace.name, "omachine")
+expect("one window is shown", omachine.show_game(GROUP), 1)
+expect("in the launcher's workspace", heroic.workspace.name, "name:omachine")
+heroic.workspace = at("omachine")
+expect("a native game is known by its variables", omachine.show_game("steam:42"), 1)
+expect("and the one before is set aside", heroic.workspace.name:match("^name:omachine%-group") ~= nil, true)
+expect("a game that isn't there", omachine.show_game("steam:8"), 0)
+expect("closing a game", omachine.close_game("steam:7"), 1)
+expect("closes only that one", #desktop, 3)
+
+get_active_workspace, hl.get_active_workspace = hl.get_active_workspace, function() return { name = "3", id = 3 } end
+omachine.active = false
+omachine.enter()
+heroic.workspace, native.workspace = at("omachine"), at("omachine-steam-42")
+omachine.leave()
+expect("open games go to the desktop", heroic.workspace.name == 3 and native.workspace.name, 3)
+hl.get_active_workspace = get_active_workspace
 
 -- Reloading Hyprland forgets everything but the submap, which is left without keys.
 local function reload() omachine = nil; return dofile(arg[1]) end

@@ -16,7 +16,7 @@ ShellRoot {
   property int waited: 0
   // What has to happen before a step, for those that need it.
   readonly property var steps: [[order], [home], [library],
-    [sorting], [playedFirst, () => launcher.view.game.id === root.chosen], [favorites], [favoriteChosen, () => launcher.view.game === launcher.view.games[0]], [duplicates], [versionPlayed], [hiding], [unhidden, () => launcher.section === 0], [playing], [comingBack], [menus], [languages], [gamepads], [time],
+    [sorting], [playedFirst, () => launcher.view.game.id === root.chosen], [favorites], [favoriteChosen, () => launcher.view.game === launcher.view.games[0]], [duplicates], [versionPlayed], [hiding], [unhidden, () => launcher.section === 0], [severalGames], [playing], [comingBack], [menus], [languages], [gamepads], [time],
     [hintsChange], [hintsGoBack], [hintsSettled, () => !hints.changing], [toolsPanel],
     [padAnswers, () => Gamepad.connected], [padReturns, () => !Gamepad.connected], [padIsBack, () => Gamepad.connected],
     [stores], [onlyHeroic, () => !Store.games.some(game => game.source === "steam")]]
@@ -197,6 +197,56 @@ ShellRoot {
     Store.games.forEach(Store.toggleHidden)
   }
   function unhidden() { check("they all come back", [Store.hiddenGames, launcher.view.game.title], [[], "The Paper Fox"]) }
+
+  function severalGames() {
+    const titled = title => Store.games.find(game => game.title === title)
+    const fox = titled("The Paper Fox"), abacus = titled("Ábaco"), lights = titled("Harbor Lights")
+    const nothing = Store.launching
+    Store.openGames = Store.readOpen(JSON.stringify([{ id: lights.id, title: lights.title }]))
+    check("an open game goes first", [Store.recentGames[0].title, Store.isAny(lights, Store.openId(lights)), Store.openId(fox)], ["Harbor Lights", true, ""])
+    launcher.gameMenu(lights)
+    check("it can be closed", launcher.dialog.entries[1].icon, "close")
+    press(launcher, "down accept")
+    check("after asking, with Cancel first", [launcher.dialog.previous.length, launcher.dialog.entries.length, launcher.dialog.index], [1, 2, 0])
+    press(launcher, "accept back")
+    check("cancelling closes nothing", [Store.closing, launcher.dialog.opened], [null, false])
+
+    launcher.play(fox)
+    check("another game asks first", [Store.launching, launcher.dialog.entries.length, launcher.dialog.index], [nothing, 3, 0])
+    press(launcher, "accept")
+    check("cancelling opens nothing", [Store.launching, launcher.dialog.opened], [nothing, false])
+    launcher.play(fox)
+    press(launcher, "down accept")
+    check("it waits for the first to close", [Store.closing.title, Store.launching], ["Harbor Lights", nothing])
+    press(launcher, "right accept nextTab")
+    check("nothing else answers meanwhile", [launcher.dialog.opened, launcher.section], [false, 0])
+    Store.checkClosing()
+    check("still waiting", Store.closing !== null, true)
+    press(launcher, "back")
+    check("and it can be cancelled", Store.closing, null)
+    Store.closeGames([lights.id], () => root.closed = 10)
+    Store.openGames = []
+    Store.checkClosing()
+    check("then it goes on", [root.closed, Store.closing], [10, null])
+    root.closed = 0
+
+    Store.launching = fox
+    Store.cameBack(abacus.id, "")
+    check("a game that ends behind doesn't stop another from opening", Store.launching, fox)
+    Store.launching = null
+    Store.cameBack(lights.id, "closed")
+    check("closing it on purpose isn't a problem", launcher.dialog.opened, false)
+
+    Store.openGames = [{ id: lights.id, title: lights.title }, { id: abacus.id, title: abacus.title }]
+    launcher.input("close")
+    check("leaving asks too", [Store.exiting, launcher.dialog.opened, launcher.dialog.entries.length], [false, true, 4])
+    press(launcher, "back")
+    Store.stuck(lights.id, false, null)
+    check("a game that doesn't close can be forced", launcher.dialog.entries.length, 3)
+    press(launcher, "back")
+    check("a broken list is no list", [Store.readOpen("x"), Store.readOpen("")], [[], []])
+    Store.openGames = []
+  }
 
   function playing() {
     for (let i = 0; i < 20; i++) launcher.input("left")
