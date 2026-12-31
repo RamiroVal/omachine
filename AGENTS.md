@@ -281,7 +281,8 @@ and "Should work, not tested" otherwise. Mention the issue in the pull request.
 - Merging into `main` publishes that version by itself once the tests pass. Its notes are the
   pull request's description, without the `Testing` and `Other changes` sections. Asking the
   marketplace to update is still done by hand.
-- The tests also run every Monday on `dev`, to notice changes in Arch and Omarchy. GitHub
+- The tests use the packages of Omarchy's stable channel. They also run every Monday on
+  `main`, so that the badge says whether the published version works with today's. GitHub
   turns that off after 60 days without activity: enable `Weekly` again in Actions.
 - Only contribute code you have the right to share, and name its source if it is
   adapted from another project.
