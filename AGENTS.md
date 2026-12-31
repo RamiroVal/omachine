@@ -63,6 +63,9 @@ How the pieces talk:
 - **Launching**: the launcher starts `omachine-run`, which outlives it, waits
   for the game and opens the launcher again. The game travels in the environment
   (`OMACHINE_GAME`), never in the arguments, which other users can read.
+- **Open games**: while a game runs, its `omachine-run` keeps a file in
+  `$XDG_RUNTIME_DIR/omachine-games/`. `omachine-games` lists, shows and closes them, and
+  each one that isn't shown waits in a workspace of its own.
 - **Console mode**: `omachine-console` runs as a transient systemd unit that
   restores Omarchy's shell even if the launcher fails.
 - **Reloads**: when Hyprland reloads it forgets our keys and Lua state but stays in our

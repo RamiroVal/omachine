@@ -50,9 +50,10 @@ FocusScope {
     if (Store.leaving || Store.locked || Store.tools) return
     mouseInUse = false
     if (idle.running) idle.restart()
-    if (action === "close") { Store.leave(); return }
+    if (action === "close") { askToLeave(); return }
     if (Store.introducing) { introSkipped(); return }
     if (Store.launching) { if (action === "back") Store.quit(); return }
+    if (Store.closing) { if (action === "back") Store.closing = null; return }
     if (action === "tools") { menu.opened = false; openTools(); return }
     if (menu.opened) { menu.input(action); return }
     if (action === "menu") mainMenu()
@@ -80,8 +81,64 @@ FocusScope {
   }
 
   function play(game) {
-    if (game.versions && !game.chosen) versionMenu(game, true)
-    else Store.play(game)
+    const open = Store.openId(game)
+    if (open !== "") Store.show(open)
+    else if (game.versions && !game.chosen) versionMenu(game, true)
+    else start(game)
+  }
+
+  function start(game) {
+    const count = Store.openGames.length
+    if (count === 0) { Store.play(game); return }
+    menu.open(openHeading, function() {
+      return [
+        { label: I18n.t("common.cancel"), run: function() {} },
+        { label: I18n.tn("open.closeAndPlay", count), run: () => Store.closeGames(Store.openGames.map(open => open.id), () => Store.play(game)) },
+        { label: I18n.t("open.keepAndPlay"), run: () => Store.play(game) }
+      ]
+    })
+  }
+
+  function openHeading() {
+    const open = Store.openGames
+    return (open.length === 1 ? I18n.t("open.one", open[0].title) : I18n.tn("open.many", open.length)) + " " + I18n.t("open.unsaved")
+  }
+
+  property var leaveEntries: null
+  function askToLeave() {
+    if (Store.openGames.length === 0 || Store.launching || (menu.opened && menu.build === leaveEntries)) { Store.leave(); return }
+    Store.closing = null
+    if (Store.tools) openTools()
+    const first = Store.openGames[0].id
+    menu.opened = false
+    menu.open(openHeading, function() {
+      return [
+        { label: I18n.t("common.cancel"), run: function() {} },
+        { label: I18n.t("open.return", Store.openTitle(first)), run: () => Store.show(first) },
+        { label: I18n.tn("open.closeAndLeave", Store.openGames.length), run: () => Store.closeGames(Store.openGames.map(open => open.id), Store.leave) },
+        { label: I18n.t("open.keepAndLeave"), run: Store.leave }
+      ]
+    })
+    leaveEntries = menu.build
+  }
+
+  function closeMenu(id) {
+    menu.open(() => I18n.t("open.closeQuestion", Store.openTitle(id)) + " " + I18n.t("open.unsaved"), function() {
+      return [
+        { label: I18n.t("common.cancel"), keepOpen: true, run: menu.back },
+        { label: I18n.t("game.close"), run: () => Store.closeGames([id], null) }
+      ]
+    })
+  }
+
+  function stuckMenu(id, windowless, then) {
+    const title = Store.openTitle(id)
+    Sounds.play("problem")
+    menu.open(() => I18n.t(windowless ? "open.windowless" : "open.stuck", title), function() {
+      return [{ label: I18n.t("common.back"), run: function() {} }]
+        .concat(windowless ? [] : [{ label: I18n.t("open.return", title), run: () => Store.show(id) }])
+        .concat([{ label: I18n.t("open.force"), run: () => Store.closeGames(then ? Store.openGames.map(open => open.id) : [id], then, true) }])
+    })
   }
 
   function versionMenu(game, playing) {
@@ -94,7 +151,7 @@ FocusScope {
         keepOpen: !playing,
         run: function() {
           Store.choose(version)
-          if (playing) Store.play(Store.withId(version.id))
+          if (playing) start(Store.withId(version.id))
           else menu.back()
         }
       }))
@@ -105,9 +162,11 @@ FocusScope {
   function gameMenu(asked) {
     menu.open(asked.title, function() {
       const game = Store.withId(asked.id) || asked
-      var entries = [{ icon: "play", label: I18n.t("game.play"), run: function() { play(game) } },
+      const open = Store.openId(game)
+      var entries = [{ icon: "play", label: I18n.t(open !== "" ? "game.return" : "game.play"), run: function() { play(game) } },
         { icon: Store.isFavorite(game) ? "unfavorite" : "favorite", label: I18n.t(Store.isFavorite(game) ? "game.unfavorite" : "game.favorite"),
           run: function() { Store.toggleFavorite(game) } }]
+      if (open !== "") entries.splice(1, 0, { icon: "close", label: I18n.t("game.close"), keepOpen: true, run: () => closeMenu(open) })
       if (game.versions) {
         entries.push({ icon: "store", label: I18n.t("version.choose"), value: game.chosen ? Store.storeNames[game.source] : "", more: true, keepOpen: true,
           run: function() { versionMenu(game, false) } })
@@ -158,7 +217,7 @@ FocusScope {
           run: function() { confirm("menu.restartQuestion", "menu.restart", ["omarchy-system", "reboot"]) } },
         { icon: "power", label: I18n.t("menu.shutdown"), keepOpen: true,
           run: function() { confirm("menu.shutdownQuestion", "menu.shutdown", ["omarchy-system", "shutdown"]) } },
-        { icon: "desktop", label: I18n.t("menu.desktop"), run: function() { Store.leave() } }
+        { icon: "desktop", label: I18n.t("menu.desktop"), run: askToLeave }
       ]
     })
   }
@@ -166,6 +225,7 @@ FocusScope {
   Connections {
     target: Store
     function onTroubled(game, problem) { root.troubleMenu(game, problem) }
+    function onStuck(id, windowless, then) { root.stuckMenu(id, windowless, then) }
     function onLockFailed() {
       Sounds.play("problem")
       menu.open(() => I18n.t("trouble.lock"), function() {
@@ -183,7 +243,7 @@ FocusScope {
     menu.open(() => I18n.t(problem === "failed" ? "trouble.failed" : "trouble.closed", game.title), function() {
       return [
         { label: I18n.t("common.back"), run: function() {} },
-        { label: I18n.t("trouble.retry"), run: function() { Store.play(game) } },
+        { label: I18n.t("trouble.retry"), run: function() { play(game) } },
         steam ? { label: I18n.t("game.properties"),
             run: function() { Store.openInSteam("steam://gameproperties/" + game.appId) } }
           : { label: I18n.t("trouble.log"), run: function() { Store.runAndQuit(["xdg-open", Store.logPath]) } }

@@ -24,4 +24,6 @@ elif [[ ${1:-} == --return ]]; then
 else
   quickshell ipc -p "$shell" call launcher close >/dev/null 2>&1 && exit 0
 fi
+OMACHINE_OPEN="$("$here/omachine-games" list)"
+export OMACHINE_OPEN
 exec quickshell -n -p "$shell"

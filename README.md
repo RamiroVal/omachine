@@ -174,6 +174,7 @@ tests/        Tests for the scanner, artwork, gamepad, game runner and console m
 bin/          omachine, which opens or closes the launcher
               omachine-run, which starts a game, waits for it and returns
               omachine-console, which swaps one shell for the other
+              omachine-games, which lists, shows and closes the open games
               omachine-steam, which hides Steam's window
               omachine-tools, the tools; omachine-media, the media keys
 bin/look      Draws the launcher into an image, without using the screen

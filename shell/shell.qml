@@ -50,7 +50,11 @@ ShellRoot {
   Timer {
     interval: 400
     running: Store.ready
-    onTriggered: Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-console"), "start"])
+    onTriggered: {
+      Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-console"), "start"])
+      // With the tools open the launcher goes below the windows, and a game would cover it.
+      if (Store.openGames.length > 0) Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-games"), "aside"])
+    }
   }
 
   // Qt only hides a cursor that was already there once it moves.
@@ -96,7 +100,7 @@ ShellRoot {
     function status(text: string): void { Store.launchStatus = text }
     function hide(): void { if (Store.launching) Store.quit() }
     function back(id: string, problem: string): void { Store.cameBack(id, problem) }
-    function close(): void { Store.leave() }
+    function close(): void { launcher.askToLeave() }
     function locked(on: bool): void { Store.locked = on }
     function lockFailed(): void { Store.locked = false; Store.lockFailed() }
     function input(action: string): void { launcher.input(action) }

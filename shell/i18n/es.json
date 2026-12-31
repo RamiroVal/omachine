@@ -47,6 +47,32 @@
   "game.continue": "SEGUIR JUGANDO",
   "game.start": "EMPEZAR A JUGAR",
   "game.opening": "Abriendo %1",
+  "game.return": "Volver",
+  "game.close": "Cerrar juego",
+  "game.closing": "Cerrando %1",
+  "game.open": "Abierto",
+  "game.running": "ABIERTO",
+  "open.one": "%1 sigue abierto.",
+  "open.many": {
+    "one": "%1 juego sigue abierto.",
+    "other": "%1 juegos siguen abiertos."
+  },
+  "open.unsaved": "Al cerrar se puede perder lo que no esté guardado.",
+  "open.closeAndPlay": {
+    "one": "Cerrarlo y jugar",
+    "other": "Cerrarlos y jugar"
+  },
+  "open.keepAndPlay": "Jugar sin cerrar",
+  "open.return": "Volver a %1",
+  "open.closeAndLeave": {
+    "one": "Cerrarlo y salir",
+    "other": "Cerrarlos y salir"
+  },
+  "open.keepAndLeave": "Salir y dejar abierto en el escritorio",
+  "open.closeQuestion": "¿Cerrar %1?",
+  "open.stuck": "%1 no se ha cerrado. Puede que esté preguntando algo.",
+  "open.windowless": "%1 está en marcha, pero aún no tiene ventana.",
+  "open.force": "Forzar el cierre",
   "game.activity": "Actividad",
   "game.time": "Tiempo",
   "game.disk": "En disco",

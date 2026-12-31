@@ -11,6 +11,17 @@ problem=""
 note() { logger -t omachine -- "$*"; }
 mapfile -d '' -t launch < <(list '.launch[]')
 
+open_games="$XDG_RUNTIME_DIR/omachine-games"
+register() {
+  local group key
+  group="$(sed -n 's/^0:://p' /proc/self/cgroup)"
+  if [[ $(field source) == steam ]]; then key="steam:$(field appId)"; else key="group:${group##*/}"; fi
+  [[ -d $open_games ]] || mkdir -m 700 "$open_games"
+  jq -c --arg key "$key" '{ id, title, key: $key }' <<<"$game" >"$open_games/$$"
+  echo "$$" >"$open_games/current"
+  trap 'rm -f "$open_games/$$"' EXIT
+}
+
 steam_game() { pgrep -u "$UID" -of 'SteamLaunch AppId='"${1:-}"; }
 
 steam_downloading() {
@@ -44,14 +55,18 @@ close_stores() {
 # uwsm-app only returns when what it opened ends.
 in_background() { setsid uwsm-app -- "$@" >/dev/null 2>&1 </dev/null & }
 
+# With another of Heroic's games still open, that one reopens them.
 reopen_stores() {
   local store
-  for store in "${closed[@]}"; do
+  ((${#closed[@]})) && printf '%s\n' "${closed[@]}" >>"$open_games/stores"
+  grep -lq '"key":"group:' "$open_games"/[0-9]* 2>/dev/null && return
+  while read -r store; do
     case "$store" in
     heroic) in_background heroic --no-gui ;;
     steam) in_background steam -silent ;;
     esac
-  done
+  done < <(cat "$open_games/stores" 2>/dev/null)
+  rm -f "$open_games/stores"
 }
 
 # legendary exits right after starting the game, so wait for the whole cgroup.
@@ -187,6 +202,10 @@ play_heroic() {
   ((status != 0 && SECONDS - started < 60)) && problem=closed
 }
 
+"$here/omachine-games" aside
+others="$("$here/omachine-games" list)"
+[[ $others == "[]" ]] && rm -f "$open_games/stores"
+register
 note "opening $(field id)"
 if [[ $(field source) == steam ]]; then
   play_steam
@@ -194,9 +213,15 @@ if [[ $(field source) == steam ]]; then
 else
   [[ $(field closeStores) == true ]] && close_stores
   play_heroic
+  rm -f "$open_games/$$"
   reopen_stores
 fi
+rm -f "$open_games/$$"
 
 note "back from $(field id)${problem:+: $problem}"
 [[ -e $XDG_RUNTIME_DIR/omachine-console-left ]] && exit 0
+# This one ended behind another game, which goes on undisturbed.
+others="$("$here/omachine-games" list)"
+current="$(cat "$open_games/current" 2>/dev/null)"
+[[ $others != "[]" && $current != "$$" && -e $open_games/$current ]] && ! launcher_open && exit 0
 exec uwsm-app -- "$here/omachine" --return "$(field section):$(field id)" $problem

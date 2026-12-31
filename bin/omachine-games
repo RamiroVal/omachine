@@ -1,0 +1,82 @@
+#!/bin/bash
+
+# The games that Omachine opened and are still running. Each omachine-run leaves a file
+# here, named after its process, and "current" has the one that is being shown.
+here="$(dirname "$(realpath "$0")")"
+dir="$XDG_RUNTIME_DIR/omachine-games"
+
+alive() { [[ $1 =~ ^[0-9]+$ && -e $dir/$1 ]] && tr '\0' ' ' 2>/dev/null <"/proc/$1/cmdline" | grep -q '/omachine-run '; }
+
+running() {
+  local file pid current
+  current="$(cat "$dir/current" 2>/dev/null)"
+  if alive "$current"; then echo "$current"; else current=""; fi
+  for file in "$dir"/*; do
+    pid="${file##*/}"
+    [[ $pid =~ ^[0-9]+$ && $pid != "$current" ]] || continue
+    if alive "$pid"; then echo "$pid"; else rm -f "$file"; fi
+  done
+}
+
+# The process of a game by its id, with its key: how its windows are recognized.
+find_game() {
+  while read -r pid; do
+    key="$(jq -r --arg id "$1" 'select(.id == $id) | .key' "$dir/$pid" 2>/dev/null)"
+    [[ $key =~ ^(steam|group):[A-Za-z0-9_.:@\\-]+$ ]] && return
+  done < <(running)
+  return 1
+}
+
+windows() {
+  hyprctl repl "omachine = omachine or {}; omachine.bin = '$here'; return dofile('$here/../hypr/console.lua').$1([[$2]])" 2>/dev/null
+}
+
+children() {
+  local child
+  for child in $(pgrep -P "$1"); do echo "$child"; children "$child"; done
+}
+processes() {
+  local group
+  if [[ $key == steam:* ]]; then
+    group="$(pgrep -u "$UID" -of "SteamLaunch AppId=${key#*:} ")" && { children "$group"; echo "$group"; }
+  else
+    group="$(sed -n 's/^0:://p' "/proc/$pid/cgroup")"
+    [[ ${group##*/} == "${key#*:}" ]] && grep -vx "$pid" "${OMACHINE_PROCS:-/sys/fs/cgroup$group/cgroup.procs}"
+  fi
+}
+
+case "${1:-}" in
+list)
+  mapfile -t files < <(running)
+  ((${#files[@]})) || { echo "[]"; exit; }
+  (cd "$dir" && cat "${files[@]}") | jq -cs 'map({ id, title })'
+  ;;
+show)
+  find_game "${2:-}" || exit 1
+  [[ $(windows show_game "$key") == [1-9]* ]] || exit 1
+  echo "$pid" >"$dir/current"
+  ;;
+aside) windows set_aside "" >/dev/null ;;
+close)
+  for id in "${@:2}"; do find_game "$id" && windows close_game "$key" >/dev/null; done
+  ;;
+kill)
+  for id in "${@:2}"; do
+    find_game "$id" || continue
+    mapfile -t targets < <(processes)
+    ((${#targets[@]})) || continue
+    kill "${targets[@]}" 2>/dev/null
+    for ((i = 0; i < 30; i++)); do
+      kill -0 "${targets[@]}" 2>/dev/null || break
+      sleep 0.1
+    done
+    mapfile -t targets < <(processes)
+    ((${#targets[@]})) && kill -KILL "${targets[@]}" 2>/dev/null
+  done
+  true
+  ;;
+*)
+  echo "usage: omachine-games list | show <id> | aside | close <id>... | kill <id>..." >&2
+  exit 1
+  ;;
+esac
