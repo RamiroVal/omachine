@@ -20,7 +20,7 @@ case "${1:-}" in
 esac
 
 folder="$(jq -r '.screenshots | strings' "$HOME/.config/omachine/config.json" 2>/dev/null)"
-[[ $folder == "~/"* ]] && folder="$HOME/${folder#"~/"}"
+[[ $folder == \~/* ]] && folder="$HOME/${folder#*/}"
 [[ $folder == /* ]] || folder="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/Omachine"
 
 # Only the game's window, without the notices and panels over it. The launcher isn't a
