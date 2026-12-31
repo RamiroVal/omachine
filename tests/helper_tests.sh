@@ -52,5 +52,19 @@ uwsm-app -a omachine-tool-a____os.execute__x -- a'); os.execute('x.desktop"
 check "it keeps what the panel prints" "-t omachine quickshell -n -p $bin/../shell/tools.qml"
 "$bin/omachine-tools" 2>/dev/null && { echo "FAIL it needs an action"; failed=1; }
 
+stub quickshell '[[ -z ${LOOK_OUT:-} ]] || { echo "look $LOOK_INPUT" >>"$STATE/log"; echo x >"$LOOK_OUT"; }'
+image="$tmp/image.png"
+"$bin/look" "$image" nextTab right menu >/dev/null
+check "it draws harmless actions" "look nextTab right menu"
+for action in accept back close tools discard "menu accept" "+accept"; do
+  "$bin/look" "$image" "$action" >/dev/null 2>&1 && { echo "FAIL bin/look allows $action"; failed=1; }
+done
+"$bin/look" --tools "$image" right accept >/dev/null 2>&1 && { echo "FAIL bin/look --tools allows accept"; failed=1; }
+check "nothing runs with the others" ""
+"$bin/look" --allow-side-effects "$image" menu accept >/dev/null
+check "unless it is asked to" "look menu accept"
+"$bin/look" --tools "$image" discard >/dev/null
+check "the tools have their own" "look discard"
+
 ((failed)) || echo "all good"
 exit "$failed"

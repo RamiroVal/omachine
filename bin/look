@@ -2,28 +2,29 @@
 
 set -euo pipefail
 
-usage="Usage: bin/look [--tools] <image.png> [action...]"
-view=look
-if [[ ${1:-} == --tools ]]; then
-  view=look-tools
+usage="Usage: bin/look [--tools] [--allow-side-effects] <image.png> [action...]"
+view=look allowed="left right up down nextTab prevTab nextLetter prevLetter menu options launching" anything=""
+while [[ ${1:-} == --* ]]; do
+  case "$1" in
+  --tools) view=look-tools allowed="left right up down discard back search" ;;
+  --allow-side-effects) anything=1 ;;
+  *) echo "$usage" >&2; exit 1 ;;
+  esac
   shift
-fi
+done
 [[ -n ${1:-} && $1 != -* ]] || { echo "$usage" >&2; exit 1; }
 out="$(realpath -m "$1")"
 shift
 
-# The panel acts on the real session: volume, brightness, apps.
-if [[ $view == look-tools ]]; then
-  for action in "$@"; do
-    case "$action" in
-    left | right | up | down | discard | back | search) ;;
-    *)
-      echo "With --tools the actions are: left right up down discard back search" >&2
-      exit 1
-      ;;
-    esac
-  done
-fi
+# The rest acts on the real session: it opens games and apps, changes settings, volume
+# and brightness, leaves for the desktop or shuts down.
+# shellcheck disable=SC2048
+for action in $*; do
+  [[ -n $anything || " $allowed " == *" $action "* ]] && continue
+  echo "\"$action\" can change things outside the image, so it needs --allow-side-effects." >&2
+  echo "Without it, the actions are: $allowed" >&2
+  exit 1
+done
 
 rm -f "$out"
 LOOK_OUT="$out" LOOK_INPUT="$*" QT_QPA_PLATFORM=offscreen \
