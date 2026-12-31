@@ -126,6 +126,8 @@
   "key.delete": "Supr",
   "key.pageUp": "Re Pág",
   "key.pageDown": "Av Pág",
+  "osd.screenshot": "Captura guardada en %1",
+  "osd.screenshotFailed": "No se pudo guardar la captura",
   "tools.search": "Buscar aplicación",
   "tools.none": "Ninguna aplicación se llama así",
   "tools.closeQuestion": "¿Cerrar %1?",

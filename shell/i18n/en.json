@@ -126,6 +126,8 @@
   "key.delete": "Del",
   "key.pageUp": "Page Up",
   "key.pageDown": "Page Down",
+  "osd.screenshot": "Screenshot saved in %1",
+  "osd.screenshotFailed": "The screenshot couldn't be saved",
   "tools.search": "Search apps",
   "tools.none": "No app has that name",
   "tools.closeQuestion": "Close %1?",

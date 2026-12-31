@@ -2,18 +2,22 @@
 
 # Shadows Omarchy's command, whose OSD lives in the shell console mode turns off.
 
-icon="" message="" progress=""
+icon="" message="" progress="" key="" place="" detail=""
 while (($#)); do
   case $1 in
   -i | --icon) icon="${2:-}" ;;
   -m | --message) message="${2:-}" ;;
   -p | --progress) progress="${2:-}" ;;
+  # Omachine's own: a text to translate, what completes it and a second line.
+  -k | --key) key="${2:-}" ;;
+  --place) place="${2:-}" ;;
+  --detail) detail="${2:-}" ;;
   esac
   shift 2 || break
 done
 
 state="$XDG_RUNTIME_DIR/omachine-osd.json"
-jq -cn --arg icon "$icon" --arg message "$message" --arg value "$progress" --arg at "$EPOCHREALTIME" \
-  '{$icon, $message, $value, $at}' >"$state.$$" && mv "$state.$$" "$state"
+jq -cn --arg icon "$icon" --arg message "$message" --arg value "$progress" --arg key "$key" --arg place "$place" --arg detail "$detail" --arg at "$EPOCHREALTIME" \
+  '{$icon, $message, $value, $key, $place, $detail, $at}' >"$state.$$" && mv "$state.$$" "$state"
 flock -n "$XDG_RUNTIME_DIR/omachine-osd.lock" \
   quickshell -n -p "$(dirname "$(realpath "$0")")/../../shell/osd.qml" >/dev/null 2>&1 </dev/null &

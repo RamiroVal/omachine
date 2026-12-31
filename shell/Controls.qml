@@ -80,7 +80,8 @@ Item {
   readonly property var items: [
     { id: "volume", shown: hasSound }, { id: "brightness", shown: brightness >= 0 },
     { id: "microphone", shown: hasMicrophone }, { id: "output", shown: hasSound },
-    { id: "previous", shown: player !== null }, { id: "play", shown: player !== null }, { id: "next", shown: player !== null }
+    { id: "previous", shown: player !== null }, { id: "play", shown: player !== null }, { id: "next", shown: player !== null },
+    { id: "screenshot", shown: true }
   ].filter(item => item.shown).map(item => item.id)
   onItemsChanged: index = Math.max(0, Math.min(index, items.length - 1))
   readonly property string current: items[index] || ""
@@ -100,6 +101,7 @@ Item {
     else if (id === "previous") player.previous()
     else if (id === "play") player.togglePlaying()
     else if (id === "next") player.next()
+    else if (id === "screenshot") Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-screenshot"), "--from-tools"])
   }
 
   function input(action) {
@@ -183,5 +185,6 @@ Item {
       onPressed: root.run(name)
     }
     ControlButton { name: "next"; visible: root.player !== null; icon: Icons.named("media-next"); onPressed: root.run(name) }
+    ControlButton { name: "screenshot"; icon: Icons.named("screenshot"); onPressed: root.run(name) }
   }
 }

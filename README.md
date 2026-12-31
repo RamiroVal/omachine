@@ -166,7 +166,8 @@ src/          omachine-library, the scanner (C++ and Qt Core): prints the
               installed games as JSON and exits
               omachine-art, which downloads missing artwork once and exits
               omachine-pad, the gamepad service (C++ without Qt): the only one
-              always running; in a game it only listens for the Xbox, View and Menu buttons
+              always running; in a game it only listens for the Xbox, View and Menu buttons,
+              and for RB while View is held
               omachine-sound, the interface sounds, synthesized in memory: runs
               while the launcher or the tools are open
               omachine-stats, the sensors: runs while the launcher is visible
@@ -175,6 +176,7 @@ bin/          omachine, which opens or closes the launcher
               omachine-run, which starts a game, waits for it and returns
               omachine-console, which swaps one shell for the other
               omachine-games, which lists, shows and closes the open games
+              omachine-screenshot, which saves what is on screen
               omachine-steam, which hides Steam's window
               omachine-tools, the tools; omachine-media, the media keys
 bin/look      Draws the launcher into an image, without using the screen

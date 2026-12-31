@@ -19,6 +19,8 @@ Singleton {
   property bool closeStores: true
   property bool downloadArt: true
   property bool sounds: true
+  // Only written by hand, but saving must not lose it.
+  property var screenshots: undefined
   property var recents: ({})
 
   readonly property var returned: (Quickshell.env("OMACHINE_RETURN") || "").match(/^([01]):(.+)$/)
@@ -188,7 +190,7 @@ Singleton {
   }
 
   function save() {
-    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, language: I18n.chosen, clock: Clock.chosen, order: order, favorites: favorites, hidden: hiddenGames, versions: versions, separated: separated, recents: recents }, null, 2) + "\n")
+    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, language: I18n.chosen, clock: Clock.chosen, order: order, favorites: favorites, hidden: hiddenGames, versions: versions, separated: separated, recents: recents, screenshots: screenshots }, null, 2) + "\n")
   }
 
   function toggleSource(id) {
@@ -227,6 +229,7 @@ Singleton {
       closeStores = stored.closeStores !== false
       downloadArt = stored.downloadArt !== false
       sounds = stored.sounds !== false
+      screenshots = stored.screenshots
       recents = stored.recents || {}
       order = Object.keys(orders).includes(stored.order) ? stored.order : "name"
       favorites = Array.isArray(stored.favorites) ? stored.favorites : []

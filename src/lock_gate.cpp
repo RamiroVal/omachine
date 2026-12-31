@@ -16,7 +16,7 @@ PadMapper::Actions LockGate::allowed(const PadMapper::Actions &actions, bool lis
 {
     PadMapper::Actions out;
     for (const std::string &action : actions) {
-        if (!listening && action != "guide" && action != "tools")
+        if (!listening && action != "guide" && action != "tools" && action != "screenshot")
             continue;
         if (!onlyMoves(action) || now >= m_trustedUntil) {
             const bool unlocked = m_unlocked();
