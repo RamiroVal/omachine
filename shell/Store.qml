@@ -31,7 +31,30 @@ Singleton {
     return false
   }
 
-  readonly property var recentGames: games.slice().sort(function(a, b) {
+  property var hiddenGames: []
+  property bool showHidden: false
+  function isHidden(game) { return hiddenGames.indexOf(game.id) >= 0 }
+  function toggleHidden(game) {
+    hiddenGames = isHidden(game) ? hiddenGames.filter(function(id) { return id !== game.id }) : hiddenGames.concat([game.id])
+    save()
+  }
+  function unhidden(list) { return list.filter(function(game) { return !isHidden(game) }) }
+  readonly property var shownGames: showHidden ? games : unhidden(games)
+
+  readonly property var orders: ({
+    name: { label: "order.name", field: "" },
+    played: { label: "order.played", field: "lastPlayed" },
+    time: { label: "order.time", field: "playtimeMinutes" },
+    size: { label: "order.size", field: "sizeGb" }
+  })
+  property string order: "name"
+  function setOrder(id) { order = id; save() }
+  function sorted(list) {
+    const field = orders[order].field
+    return field === "" ? list : list.slice().sort((a, b) => (b[field] || 0) - (a[field] || 0) || a.sortTitle.localeCompare(b.sortTitle))
+  }
+
+  readonly property var recentGames: unhidden(games).sort(function(a, b) {
     return b.lastPlayed - a.lastPlayed || b.updated - a.updated || a.sortTitle.localeCompare(b.sortTitle)
   })
 
@@ -113,7 +136,7 @@ Singleton {
   }
 
   function save() {
-    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, language: I18n.chosen, clock: Clock.chosen, recents: recents }, null, 2) + "\n")
+    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, language: I18n.chosen, clock: Clock.chosen, order: order, hidden: hiddenGames, recents: recents }, null, 2) + "\n")
   }
 
   function toggleSource(id) {
@@ -153,6 +176,8 @@ Singleton {
       downloadArt = stored.downloadArt !== false
       sounds = stored.sounds !== false
       recents = stored.recents || {}
+      order = Object.keys(orders).includes(stored.order) ? stored.order : "name"
+      hiddenGames = Array.isArray(stored.hidden) ? stored.hidden : []
       I18n.chosen = stored.language || ""
       Clock.chosen = Clock.choices.includes(stored.clock) ? stored.clock : ""
     } catch (error) {

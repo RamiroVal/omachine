@@ -15,7 +15,8 @@ ShellRoot {
   property int step: 0
   property int waited: 0
   // What has to happen before a step, for those that need it.
-  readonly property var steps: [[order], [home], [library], [playing], [comingBack], [menus], [languages], [gamepads], [time],
+  readonly property var steps: [[order], [home], [library],
+    [sorting], [playedFirst, () => launcher.view.game.id === root.chosen], [hiding], [unhidden, () => launcher.section === 0], [playing], [comingBack], [menus], [languages], [gamepads], [time],
     [hintsChange], [hintsGoBack], [hintsSettled, () => !hints.changing], [toolsPanel],
     [padAnswers, () => Gamepad.connected], [padReturns, () => !Gamepad.connected], [padIsBack, () => Gamepad.connected],
     [stores], [onlyHeroic, () => !Store.games.some(game => game.source === "steam")]]
@@ -71,6 +72,44 @@ ShellRoot {
     check("and never leaves Omachine", [launcher.section, Store.exiting, Store.leaving], [0, false, false])
   }
 
+  property string chosen: ""
+  function sorting() {
+    press(launcher, "nextTab right right")
+    root.chosen = launcher.view.game.id
+    press(launcher, "discard")
+    check("the current order is marked", launcher.dialog.index, 0)
+    press(launcher, "down accept")
+    check("sorting closes the menu", [Store.order, launcher.dialog.opened], ["played", false])
+    check("the last played first", titles(launcher.view.games).slice(0, 3), ["The Paper Fox", "Ábaco", "Harbor Lights"])
+  }
+  function playedFirst() {
+    check("the same game stays chosen", launcher.view.game.id, root.chosen)
+    Store.setOrder("time")
+    const times = launcher.view.games.map(game => game.playtimeMinutes)
+    check("the most played first", times, times.slice().sort((a, b) => b - a))
+    const unplayed = launcher.view.games.filter(game => game.playtimeMinutes === 0).map(game => game.sortTitle)
+    check("those never played go by name", unplayed, unplayed.slice().sort((a, b) => a.localeCompare(b)))
+    Store.setOrder("size")
+    check("the biggest first", launcher.view.games[0].sizeGb, Math.max(...Store.games.map(game => game.sizeGb)))
+    Store.setOrder("name")
+  }
+
+  function hiding() {
+    const fox = Store.games.find(game => game.title === "The Paper Fox")
+    Store.toggleHidden(fox)
+    check("a hidden game leaves home and the library", [Store.recentGames, launcher.view.games].map(list => list.includes(fox)), [false, false])
+    press(launcher, "discard")
+    check("and can be shown again", launcher.dialog.entries.length, 5)
+    press(launcher, "down down down down accept back")
+    check("only in the library", [Store.recentGames, launcher.view.games].map(list => list.includes(fox)), [false, true])
+    Store.games.forEach(game => { if (!Store.isHidden(game)) Store.toggleHidden(game) })
+    Store.showHidden = false
+    press(launcher, "right down nextLetter discard back back right left")
+    check("nothing breaks with all of them hidden", [launcher.section, launcher.view.game], [0, null])
+    Store.games.forEach(Store.toggleHidden)
+  }
+  function unhidden() { check("they all come back", [Store.hiddenGames, launcher.view.game.title], [[], "The Paper Fox"]) }
+
   function playing() {
     for (let i = 0; i < 20; i++) launcher.input("left")
     press(launcher, "accept")
@@ -89,7 +128,7 @@ ShellRoot {
 
   function menus() {
     press(launcher, "options")
-    check("a game's options", launcher.dialog.entries.length, 4)
+    check("a game's options", launcher.dialog.entries.length, 5)
     press(launcher, "back menu down down down down accept")
     check("a switch keeps the menu open", [Store.closeStores, launcher.dialog.opened], [false, true])
     press(launcher, "up up up accept")

@@ -22,6 +22,7 @@ Item {
       visible: art.status !== Image.Ready
       game: root.game
       titled: true
+      footer: Store.severalStores ? Theme.px(28) : 0
     }
     Image {
       id: art
@@ -31,6 +32,17 @@ Item {
       source: root.game.cover ? "file://" + root.game.cover : ""
       sourceSize.width: Math.round(root.width * root.growth)
       mipmap: true
+    }
+    Chip {
+      anchors { left: parent.left; bottom: parent.bottom; margins: Theme.px(6) }
+      visible: Store.severalStores
+      text: Store.storeNames[root.game.source]
+    }
+    Chip {
+      anchors { left: parent.left; top: parent.top; margins: Theme.px(6) }
+      visible: Store.isHidden(root.game)
+      text: Icons.named("hidden")
+      size: 17
     }
   }
   Rectangle {
