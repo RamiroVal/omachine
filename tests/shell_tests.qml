@@ -15,8 +15,8 @@ ShellRoot {
   property int step: 0
   property int waited: 0
   // What has to happen before a step, for those that need it.
-  readonly property var steps: [[order], [home], [library], [playing], [comingBack], [menus], [languages], [gamepads],
-    [hintsChange], [hintsGoBack], [hintsSettled, () => !bar.changing], [toolsPanel],
+  readonly property var steps: [[order], [home], [library], [playing], [comingBack], [menus], [languages], [gamepads], [time],
+    [hintsChange], [hintsGoBack], [hintsSettled, () => !hints.changing], [toolsPanel],
     [padAnswers, () => Gamepad.connected], [padReturns, () => !Gamepad.connected], [padIsBack, () => Gamepad.connected],
     [stores], [onlyHeroic, () => !Store.games.some(game => game.source === "steam")]]
 
@@ -90,9 +90,9 @@ ShellRoot {
   function menus() {
     press(launcher, "options")
     check("a game's options", launcher.dialog.entries.length, 4)
-    press(launcher, "back menu down down down accept")
+    press(launcher, "back menu down down down down accept")
     check("a switch keeps the menu open", [Store.closeStores, launcher.dialog.opened], [false, true])
-    press(launcher, "up up accept")
+    press(launcher, "up up up accept")
     check("a menu inside another", launcher.dialog.previous.length, 1)
     press(launcher, "down back")
     check("back returns to the same entry", [launcher.dialog.opened, launcher.dialog.previous.length, launcher.dialog.index], [true, 0, 1])
@@ -129,15 +129,26 @@ ShellRoot {
     check("without it", Gamepad.connected, false)
   }
 
-  function hintsChange() {
-    check("the first hints are there at once", [bar.shown, bar.changing], [[[["A"], "Play"]], false])
-    bar.hints = [[["A"], "Play"]]
-    check("the same ones don't blink", bar.changing, false)
-    bar.hints = [[["B"], "Back"]]
-    check("others wait for the old ones to fade", [bar.shown[0][1], bar.changing], ["Play", true])
+  function bar(clock) { return JSON.stringify({ bar: { layout: { left: ["menu"], center: [Object.assign({ id: "omarchy.clock" }, clock)] } } }) }
+  function time() {
+    check("the bar's clock", [{ format: "dddd HH:mm" }, { format: "dddd h:mm AP" }, { format: "'AP' HH:mm" }, {},
+      { format: "d MMMM", formatAlt: "h:mm ap" }].map(clock => Clock.barTwelve(bar(clock))), [false, true, false, false, true])
+    check("without one", ["", "{}", "null"].map(Clock.barTwelve), [false, false, false])
+    Store.setClock("12")
+    check("12 hours", /^\d{1,2}:\d\d [AP]M$/.test(Clock.text), true)
+    Store.setClock("24")
+    check("24 hours", /^\d\d:\d\d$/.test(Clock.text), true)
   }
-  function hintsGoBack() { bar.hints = [[["B"], "Close"]] }
-  function hintsSettled() { check("the last ones stay", bar.shown[0][1], "Close") }
+
+  function hintsChange() {
+    check("the first hints are there at once", [hints.shown, hints.changing], [[[["A"], "Play"]], false])
+    hints.hints = [[["A"], "Play"]]
+    check("the same ones don't blink", hints.changing, false)
+    hints.hints = [[["B"], "Back"]]
+    check("others wait for the old ones to fade", [hints.shown[0][1], hints.changing], ["Play", true])
+  }
+  function hintsGoBack() { hints.hints = [[["B"], "Close"]] }
+  function hintsSettled() { check("the last ones stay", hints.shown[0][1], "Close") }
 
   function toolsPanel() {
     check("the apps' order", tools.apps.map(app => app.name), ["Fern", "Parrot", "Canción", "Ledger"])
@@ -196,7 +207,7 @@ ShellRoot {
     implicitHeight: 800
     Launcher { id: launcher; anchors.fill: parent }
     MenuDialog { id: confirm; anchors.fill: parent }
-    Hints { id: bar; hints: [[["A"], "Play"]] }
+    Hints { id: hints; hints: [[["A"], "Play"]] }
     Tools {
       id: tools
       anchors { left: parent.left; right: parent.right; bottom: parent.bottom }

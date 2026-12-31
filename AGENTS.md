@@ -44,7 +44,7 @@ out of scope for now.
 | `shell/tools.qml`, `Tools.qml`, `ToolsKeyboard.qml`, `Controls.qml` | Tools panel, a separate process |
 | `shell/osd.qml`, `Osd.qml` | Volume and brightness indicator, a separate process |
 | `shell/Store.qml` | Games, settings, launching. Singleton |
-| `shell/Theme.qml`, `I18n.qml`, `Sounds.qml`, `Machine.qml`, `Gamepad.qml`, `IdleLock.qml` | Theme, language, sounds, sensors, gamepad family, idle lock. Singletons |
+| `shell/Theme.qml`, `I18n.qml`, `Sounds.qml`, `Machine.qml`, `Gamepad.qml`, `IdleLock.qml`, `Clock.qml` | Theme, language, sounds, sensors, gamepad family, idle lock, time. Singletons |
 | `src/` | C++ helpers, built into `shell/bin/` |
 | `bin/` | Bash: opening, running games, swapping shells, Steam's window, tools |
 | `hypr/console.lua` | Key bindings and window placement in console mode |

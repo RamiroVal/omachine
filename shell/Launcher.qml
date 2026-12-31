@@ -100,6 +100,7 @@ FocusScope {
         { icon: "tools", label: I18n.t("menu.tools"), value: "Super + S", run: openTools },
         { icon: "store", label: I18n.t("menu.stores"), more: true, keepOpen: true, run: storesMenu },
         { icon: "language", label: I18n.t("menu.language"), value: I18n.chosenName, more: true, keepOpen: true, run: languageMenu },
+        { icon: "clock", label: I18n.t("menu.clock"), value: Clock.nameOf(Clock.chosen), more: true, keepOpen: true, run: clockMenu },
         { icon: "close", label: I18n.t("menu.closeStores"), on: Store.closeStores, keepOpen: true,
           run: Store.toggleCloseStores },
         { icon: "sound", label: I18n.t("menu.sounds"), on: Store.sounds, keepOpen: true, run: Store.toggleSounds },
@@ -157,6 +158,15 @@ FocusScope {
       return I18n.choices().map(function(choice) {
         return { label: choice.name, value: choice.code === I18n.chosen ? "✓" : "",
           keepOpen: true, run: function() { Store.setLanguage(choice.code) } }
+      })
+    })
+  }
+
+  function clockMenu() {
+    menu.open(() => I18n.t("menu.clock"), function() {
+      return Clock.choices.map(function(choice) {
+        return { label: Clock.nameOf(choice), value: choice === Clock.chosen ? "✓" : "",
+          keepOpen: true, run: function() { Store.setClock(choice) } }
       })
     })
   }

@@ -113,7 +113,7 @@ Singleton {
   }
 
   function save() {
-    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, language: I18n.chosen, recents: recents }, null, 2) + "\n")
+    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, language: I18n.chosen, clock: Clock.chosen, recents: recents }, null, 2) + "\n")
   }
 
   function toggleSource(id) {
@@ -135,6 +135,8 @@ Singleton {
 
   function setLanguage(code) { I18n.chosen = code; save() }
 
+  function setClock(choice) { Clock.chosen = choice; save() }
+
   function toggleArt() {
     downloadArt = !downloadArt
     save()
@@ -152,6 +154,7 @@ Singleton {
       sounds = stored.sounds !== false
       recents = stored.recents || {}
       I18n.chosen = stored.language || ""
+      Clock.chosen = Clock.choices.includes(stored.clock) ? stored.clock : ""
     } catch (error) {
       // The next change writes a new file over it.
       if (config.text().trim() !== "") {

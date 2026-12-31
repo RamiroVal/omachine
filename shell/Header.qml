@@ -70,7 +70,6 @@ Item {
     Behavior on width { NumberAnimation { duration: Theme.duration(240); easing.type: Easing.OutCubic } }
   }
 
-  SystemClock { id: clock; precision: SystemClock.Minutes }
   Row {
     id: status
     anchors { right: parent.right; rightMargin: Theme.px(24); verticalCenter: parent.verticalCenter }
@@ -97,7 +96,7 @@ Item {
     }
     Label {
       anchors.verticalCenter: parent.verticalCenter
-      text: Qt.formatTime(clock.date, "HH:mm")
+      text: Clock.text
       size: 18
       font.bold: true
     }
