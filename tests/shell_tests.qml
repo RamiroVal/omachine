@@ -25,10 +25,10 @@ ShellRoot {
   }
 
   function order() {
-    check("the library's order", titles(Store.games), ["7 Lanterns", "Ábaco", "Cloud Bakery", "Copper Tide", "Glass Harvest",
-      "Harbor Lights", "Moth & Moon", "Night Orchard", "The Paper Fox", "Quiet Peaks", "Rook's Garden", "Salt Railway",
+    check("the library's order", titles(Store.games), ["7 Lanterns", "Ábaco", "Cloud Bakery", "Copper Tide", "Ember Valley",
+      "Glass Harvest", "Harbor Lights", "Iron Lagoon", "Moth & Moon", "Night Orchard", "The Paper Fox", "Quiet Peaks", "Rook's Garden", "Salt Railway",
       "Tin Soldiers", "Tiny Observatory", "Velvet Circuit", "Winter Post"])
-    check("letters", Store.games.slice(0, 2).concat(Store.games[8]).map(game => game.letter), ["#", "A", "P"])
+    check("letters", Store.games.slice(0, 2).concat(Store.games[10]).map(game => game.letter), ["#", "A", "P"])
     check("the last played first", titles(Store.recentGames).slice(0, 4), ["The Paper Fox", "Ábaco", "Harbor Lights", "Night Orchard"])
     check("time", [0, 45, 125, 700].map(minutes => Store.playtimeText({ playtimeMinutes: minutes })), ["", "45 min", "2 h 5 min", "11 h"])
   }
@@ -132,7 +132,7 @@ ShellRoot {
 
   function stores() { Store.toggleSource("steam") }
   function onlyHeroic() {
-    check("a store turned off", titles(Store.games), ["Harbor Lights", "Night Orchard", "Tin Soldiers"])
+    check("a store turned off", titles(Store.games), ["Ember Valley", "Harbor Lights", "Iron Lagoon", "Night Orchard", "Tin Soldiers"])
   }
 
   FloatingWindow {

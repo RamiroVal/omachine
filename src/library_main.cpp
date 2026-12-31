@@ -17,7 +17,7 @@ int main(int argc, char *argv[])
     } else if (argc == 3 && std::strcmp(argv[1], "--sources") == 0) {
         sources = QString::fromLocal8Bit(argv[2]).split(u',', Qt::SkipEmptyParts);
     } else {
-        std::fputs("usage: omachine-library [--sources steam,epic,gog,sideload,amazon]\n", stderr);
+        std::fputs("usage: omachine-library [--sources steam,epic,gog,amazon]\n", stderr);
         return 2;
     }
 

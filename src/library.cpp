@@ -471,47 +471,57 @@ QList<Game> scanGog(const LibraryPaths &paths)
     return games;
 }
 
-QList<Game> scanSideload(const LibraryPaths &paths)
+QJsonArray amazonSetup(const Game &game, const QStringList &proton)
 {
-    const QDir folder(paths.heroic() + u"/sideload_apps"_s);
-    QList<Game> games;
-    for (const QFileInfo &file : folder.entryInfoList({u"*.json"_s}, QDir::Files)) {
-        const QJsonObject info = readJson(file.filePath()).object();
-        const QString executable = info.value("executable"_L1).toString();
-        if (executable.isEmpty())
+    QJsonArray setup;
+    for (const QJsonValue &step : readJson(game.installPath + u"/fuel.json"_s).object().value("PostInstall"_L1).toArray()) {
+        const QString program = existing(game.installPath + u'/' + step["Command"_L1].toString().replace(u'\\', u'/'));
+        if (program.isEmpty())
             continue;
-        Game game;
-        game.source = u"sideload"_s;
-        game.appId = info.value("app_name"_L1).toString(file.completeBaseName());
-        game.title = info.value("title"_L1).toString(game.appId);
-        game.installPath = executable;
-        game.cover = existing(firstOf(info, {"imagePath"_L1, "image_path"_L1}));
-        game.launch = QStringList{executable} + QProcess::splitCommand(info.value("args"_L1).toString());
-        games << game;
+        QStringList command = proton + QStringList{program};
+        for (const QJsonValue &argument : step["Args"_L1].toArray())
+            command << argument.toString();
+        setup << QJsonArray::fromStringList(command);
     }
-    return games;
+    return setup;
 }
 
 QList<Game> scanAmazon(const LibraryPaths &paths)
 {
-    const QString store = paths.heroic() + u"/nile_store"_s;
+    const QString config = paths.heroic() + u"/nile_config"_s;
     const QString nile = heroicTool(paths, u"nile"_s);
     if (nile.isEmpty())
         return {};
+    const QJsonObject activity = heroicActivity(paths);
+    QHash<QString, QJsonObject> library;
+    for (const QJsonValue &value : readJson(paths.heroic() + u"/store_cache/nile_library.json"_s).object().value("library"_L1).toArray())
+        library.insert(value["app_name"_L1].toString(), value.toObject());
     QList<Game> games;
-    for (const QJsonValue &value : installedList(store + u"/installed.json"_s)) {
-        const QJsonObject info = value.toObject();
+    for (const QJsonValue &value : readJson(config + u"/nile/installed.json"_s).array()) {
         Game game;
         game.source = u"amazon"_s;
-        game.appId = firstOf(info, {"id"_L1});
-        if (game.appId.isEmpty())
+        game.appId = value["id"_L1].toString();
+        game.installPath = value["path"_L1].toString();
+        if (game.appId.isEmpty() || game.installPath.isEmpty())
             continue;
-        game.title = info.value("title"_L1).toString(game.appId);
-        game.installPath = info.value("install_path"_L1).toString();
-        game.cover = heroicIcon(paths, game.appId);
-        game.bytes = info.value("install_size"_L1).toDouble();
-        game.env = {u"NILE_CONFIG_PATH="_s + store};
-        game.launch = {nile, u"launch"_s, game.appId};
+        const QJsonObject known = library.value(game.appId);
+        game.title = known.value("title"_L1).toString();
+        if (game.title.isEmpty())
+            game.title = QFileInfo(game.installPath).fileName();
+        game.cover = heroicImage(paths, known.value("art_square"_L1).toString());
+        if (game.cover.isEmpty())
+            game.cover = heroicIcon(paths, game.appId);
+        game.hero = heroicImage(paths, known.value("art_background"_L1).toString());
+        if (game.hero.isEmpty())
+            game.hero = heroicImage(paths, known.value("art_cover"_L1).toString());
+        game.logo = heroicImage(paths, known.value("art_logo"_L1).toString());
+        game.bytes = sizeInBytes(value["size"_L1]);
+        addHeroicActivity(game, activity);
+        game.env = {u"NILE_CONFIG_PATH="_s + config};
+        QStringList proton;
+        game.launch = QStringList{nile, u"launch"_s} + heroicWine(paths, game, u"amazon"_s, &proton) + QStringList{game.appId};
+        if (!proton.isEmpty())
+            game.setup = amazonSetup(game, proton);
         games << game;
     }
     return games;
@@ -521,7 +531,7 @@ QList<Game> scanAmazon(const LibraryPaths &paths)
 
 QStringList allSources()
 {
-    return {u"steam"_s, u"epic"_s, u"gog"_s, u"sideload"_s, u"amazon"_s};
+    return {u"steam"_s, u"epic"_s, u"gog"_s, u"amazon"_s};
 }
 
 QStringList enabledSources(const LibraryPaths &paths)
@@ -544,8 +554,6 @@ QJsonObject scanLibrary(const LibraryPaths &paths, const QStringList &sources)
         games += scanEpic(paths);
     if (sources.contains("gog"_L1))
         games += scanGog(paths);
-    if (sources.contains("sideload"_L1))
-        games += scanSideload(paths);
     if (sources.contains("amazon"_L1))
         games += scanAmazon(paths);
 

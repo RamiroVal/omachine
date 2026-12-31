@@ -9,12 +9,12 @@ Singleton {
 
   readonly property string configPath: Quickshell.env("HOME") + "/.config/omachine/config.json"
   readonly property string logPath: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/omachine/launch.log"
-  readonly property var storeNames: ({ steam: "Steam", epic: "Epic", gog: "GOG", amazon: "Amazon", sideload: I18n.t("store.other") })
+  readonly property var storeNames: ({ steam: "Steam", epic: "Epic", gog: "GOG", amazon: "Amazon" })
 
   property bool ready: false
   property bool introducing: false
   property var games: []
-  property var sources: ({ steam: true, epic: true, gog: true, amazon: true, sideload: true })
+  property var sources: ({ steam: true, epic: true, gog: true, amazon: true })
   property bool closeStores: true
   property bool downloadArt: true
   property bool sounds: true
