@@ -16,7 +16,7 @@ register() {
   local group key
   group="$(sed -n 's/^0:://p' /proc/self/cgroup)"
   if [[ $(field source) == steam ]]; then key="steam:$(field appId)"; else key="group:${group##*/}"; fi
-  mkdir -p -m 700 "$open_games"
+  [[ -d $open_games ]] || mkdir -m 700 "$open_games"
   jq -c --arg key "$key" '{ id, title, key: $key }' <<<"$game" >"$open_games/$$"
   echo "$$" >"$open_games/current"
   trap 'rm -f "$open_games/$$"' EXIT

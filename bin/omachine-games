@@ -47,7 +47,9 @@ processes() {
 
 case "${1:-}" in
 list)
-  while read -r pid; do cat "$dir/$pid"; done < <(running) | jq -cs 'map({ id, title })'
+  mapfile -t files < <(running)
+  ((${#files[@]})) || { echo "[]"; exit; }
+  (cd "$dir" && cat "${files[@]}") | jq -cs 'map({ id, title })'
   ;;
 show)
   find_game "${2:-}" || exit 1

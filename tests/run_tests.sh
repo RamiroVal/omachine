@@ -48,7 +48,7 @@ check "closes the stores" "$(epic true)" $'steam -shutdown\ngame a b\napp heroic
 kill -0 "$(cat "$STATE/heroic")" 2>/dev/null && { /usr/bin/sleep 0.2; kill -0 "$(cat "$STATE/heroic")" 2>/dev/null && { echo "FAIL Heroic is still running"; failed=1; }; }
 
 open_games="$XDG_RUNTIME_DIR/omachine-games"
-[[ -z $(ls "$open_games" | grep -v current) ]] || { echo "FAIL a game that ended still counts as open"; failed=1; }
+[[ -z $(find "$open_games" -type f ! -name current) ]] || { echo "FAIL a game that ended still counts as open"; failed=1; }
 cp /usr/bin/sleep "$tmp/bin/omachine-run"
 "$tmp/bin/omachine-run" 60 & another=$!
 other_game() { echo "{\"id\":\"other\",\"title\":\"O\",\"key\":\"$1\"}" >"$open_games/$another"; }
