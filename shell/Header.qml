@@ -6,6 +6,7 @@ Item {
   property int current: 0
   property real backgroundOpacity: 1
   signal picked(int index)
+  signal updateRequested()
 
   height: Theme.px(40)
 
@@ -74,6 +75,15 @@ Item {
     anchors { right: parent.right; rightMargin: Theme.px(24); verticalCenter: parent.verticalCenter }
     spacing: Theme.px(24)
 
+    Row {
+      anchors.verticalCenter: parent.verticalCenter
+      visible: Store.update !== null
+      spacing: Theme.px(6)
+      Label { anchors.verticalCenter: parent.verticalCenter; text: Icons.named("update"); size: 16; color: Theme.accent }
+      Label { anchors.verticalCenter: parent.verticalCenter; text: Store.update ? I18n.t("update.short", Store.update.version) : ""; size: 13; font.bold: true; color: Theme.accent }
+      TapHandler { onTapped: root.updateRequested() }
+      HoverHandler { cursorShape: Qt.PointingHandCursor }
+    }
     Repeater {
       model: Machine.readings
       Row {

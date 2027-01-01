@@ -29,6 +29,7 @@ FocusScope {
   onHeightChanged: Theme.fit(width, height)
 
   property alias dialog: menu
+  property alias announcement: news
   signal introSkipped()
 
   function openTools() { Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-console"), "tools"]) }
@@ -54,7 +55,9 @@ FocusScope {
     if (Store.introducing) { introSkipped(); return }
     if (Store.launching) { if (action === "back") Store.quit(); return }
     if (Store.closing) { if (action === "back") Store.closing = null; return }
-    if (action === "tools") { menu.opened = false; openTools(); return }
+    used = true
+    if (action === "tools") { menu.opened = news.opened = false; openTools(); return }
+    if (news.opened) { news.input(action); return }
     if (menu.opened) { menu.input(action); return }
     if (action === "menu") mainMenu()
     else if (action === "prevTab" || action === "nextTab") section = 1 - section
@@ -67,7 +70,7 @@ FocusScope {
   }
 
   // Only for the keyboard: on the gamepad, B never leaves.
-  readonly property bool atHome: section === 0 && !menu.opened && !Store.launching && !Store.closing && !Store.introducing && !Store.exiting
+  readonly property bool atHome: section === 0 && !menu.opened && !news.opened && !Store.launching && !Store.closing && !Store.introducing && !Store.exiting
   readonly property var keys: ({
     [Qt.Key_Left]: "left", [Qt.Key_Right]: "right", [Qt.Key_Up]: "up", [Qt.Key_Down]: "down",
     [Qt.Key_Return]: "accept", [Qt.Key_Enter]: "accept", [Qt.Key_Space]: "accept",
@@ -204,9 +207,11 @@ FocusScope {
   }
 
   function mainMenu() {
+    // Kept while the menu is open, so that the entries don't move under the cursor.
+    const update = Store.update
     I18n.findAvailable()
     menu.open(() => I18n.t("menu.title"), function() {
-      return [
+      return (update ? [{ icon: "update", label: I18n.t("update.available", update.version), more: true, run: openUpdate }] : []).concat([
         { icon: "tools", label: I18n.t("menu.tools"), value: "Super + S", run: openTools },
         { icon: "store", label: I18n.t("menu.stores"), more: true, keepOpen: true, run: storesMenu },
         { icon: "language", label: I18n.t("menu.language"), value: I18n.chosenName, more: true, keepOpen: true, run: languageMenu },
@@ -217,6 +222,7 @@ FocusScope {
         { icon: "sound", label: I18n.t("menu.sounds"), on: Store.sounds, keepOpen: true, run: Store.toggleSounds },
         { icon: "image", label: I18n.t("menu.art"), on: Store.downloadArt, keepOpen: true, run: Store.toggleArt },
         { icon: "art", label: I18n.t("menu.idleArt"), on: Store.idleArt, keepOpen: true, run: Store.toggleIdleArt },
+        { icon: "update", label: I18n.t("menu.updates"), on: Store.updates, keepOpen: true, run: Store.toggleUpdates },
         { icon: "lock", label: I18n.t("menu.lock"), run: Store.lock },
         { icon: "suspend", label: I18n.t("menu.suspend"), run: function() { Quickshell.execDetached(["systemctl", "suspend"]) } },
         { icon: "restart", label: I18n.t("menu.restart"), keepOpen: true,
@@ -224,8 +230,23 @@ FocusScope {
         { icon: "power", label: I18n.t("menu.shutdown"), keepOpen: true,
           run: function() { confirm("menu.shutdownQuestion", "menu.shutdown", ["omarchy-system", "shutdown"]) } },
         { icon: "desktop", label: I18n.t("menu.desktop"), run: askToLeave }
-      ]
+      ])
     })
+  }
+
+  function openUpdate() { menu.opened = false; news.open(Store.update) }
+
+  // Left for the next time when already in use, so that no press lands on it by accident.
+  property bool used: false
+  readonly property bool mayAnnounce: settled && Store.update !== null && Store.updateShown !== Store.today() && !used && !Store.returned
+    && !Store.introducing && !menu.opened && !Store.launching && !Store.closing && !Store.tools && !Store.locked && !Store.exiting && !Store.leaving
+  onMayAnnounceChanged: if (mayAnnounce) Qt.callLater(announce)
+  function announce() {
+    if (!mayAnnounce) return
+    Store.announceUpdate()
+    Sounds.play("open")
+    resting = false
+    openUpdate()
   }
 
   Connections {
@@ -355,10 +376,12 @@ FocusScope {
     current: root.section
     backgroundOpacity: 0.72 + 0.28 * root.progress
     onPicked: index => root.section = index
+    onUpdateRequested: root.openUpdate()
   }
   Hints {
     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-    hints: menu.opened ? [[["A"], I18n.t("common.choose")], [["B"], I18n.t(menu.previous.length > 0 ? "common.back" : "common.close")]]
+    hints: news.opened ? [[["A"], I18n.t("common.choose")], [["B"], I18n.t("update.later")]]
+      : menu.opened ? [[["A"], I18n.t("common.choose")], [["B"], I18n.t(menu.previous.length > 0 ? "common.back" : "common.close")]]
       : root.empty ? [[["Menu"], I18n.t("menu.title")]]
       : root.view.hints
   }
@@ -366,7 +389,12 @@ FocusScope {
     id: menu
     anchors { fill: parent; bottomMargin: Theme.px(40) }
     // Questions and problems can't wait behind the art.
-    onBuildChanged: root.resting = false
+    onBuildChanged: { root.resting = false; news.opened = false }
+  }
+  UpdateDialog {
+    id: news
+    anchors { fill: parent; bottomMargin: Theme.px(40) }
+    onPicked: choice => { if (choice === "install") Store.installUpdate(); else if (choice === "skip") Store.skipUpdate() }
   }
 
   Launching { anchors.fill: parent }
@@ -405,7 +433,7 @@ FocusScope {
   }
 
   property bool resting: false
-  readonly property bool mayRest: Store.idleArt && Store.artGames.length > 0 && !Store.introducing && !Store.launching
+  readonly property bool mayRest: Store.idleArt && Store.artGames.length > 0 && !news.opened && !Store.introducing && !Store.launching
     && !Store.closing && !Store.tools && !Store.locked && !Store.exiting && !Store.leaving
   onMayRestChanged: if (!mayRest) resting = false
   function rest() { if (mayRest) resting = true }

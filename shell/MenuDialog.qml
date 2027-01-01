@@ -47,7 +47,7 @@ Item {
   // As tall as Omarchy's rows, unless there are too many to leave the bars in sight.
   readonly property real rowHeight: {
     var room = height - Theme.px(2 * 64 + 48) - caption.height
-    return Math.floor(Math.max(Theme.px(32), Math.min(Theme.px(52), room / Math.max(1, shownEntries.length))))
+    return Math.floor(Math.max(Theme.px(28), Math.min(Theme.px(52), room / Math.max(1, shownEntries.length))))
   }
   readonly property bool hasIcons: shownEntries.some(function(entry) { return entry.icon !== undefined })
   onEntriesChanged: if (opened) shownEntries = entries

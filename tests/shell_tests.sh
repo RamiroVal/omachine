@@ -18,7 +18,7 @@ done
 
 check() { [[ $2 == "$3" ]] || { echo "FAIL $1: $2"; failed=1; }; }
 check "plays the chosen games" "$(grep '^played' "$STATE/log" | sort | tr '\n' ' ')" "played epic-Sunflower true played gog-1 true played gog-1 true played steam-1001 true "
-check "keeps the settings" "$(jq -c '[.closeStores, .downloadArt, .language, .size, .sources.steam, .versions]' "$HOME/.config/omachine/config.json")" '[false,false,"es","large",false,{"thepaperfox":"steam-1001"}]'
+check "keeps the settings" "$(jq -c '[.closeStores, .downloadArt, .language, .size, .sources.steam, .versions, .updates, .skippedUpdate]' "$HOME/.config/omachine/config.json")" '[false,false,"es","large",false,{"thepaperfox":"steam-1001"},false,"9.9.9"]'
 check "remembers the last app" "$(jq -c . "$HOME/.config/omachine/tools.json")" '["parrot"]'
 check "opens it" "$(grep 'omachine-tools' "$STATE/log")" "omachine-tools open parrot.desktop"
 
@@ -31,6 +31,12 @@ done
 mv "$HOME/.config/omachine/config.json.damaged" "$tmp/kept"
 timeout 40 env SAVE_ONLY=1 quickshell -p "$tmp/shell/shell_tests.qml" >"$tmp/output" 2>&1
 [[ ! -e $HOME/.config/omachine/config.json.damaged ]] || { echo "FAIL it copies a good config"; failed=1; }
+
+: >"$STATE/log"
+timeout 40 env UPDATE_ONLY=1 quickshell -p "$tmp/shell/shell_tests.qml" >"$tmp/output" 2>&1
+for _ in {1..50}; do grep -q '^uwsm-app' "$STATE/log" && break; sleep 0.1; done
+check "updates once it is back on the desktop" "$(grep -E '^(omachine-console|uwsm-app)' "$STATE/log")" "omachine-console leave
+uwsm-app -- omarchy-launch-floating-terminal-with-presentation omarchy plugin update ramiroval.omachine"
 
 ((failed)) || echo "all good"
 exit "$failed"

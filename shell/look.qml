@@ -10,6 +10,7 @@ ShellRoot {
     Component.onCompleted: {
       Gamepad.chosen = Quickshell.env("LOOK_PAD") || ""
       Store.downloadArt = false
+      Store.updates = false
       Sounds.enabled = false
     }
 
@@ -23,6 +24,7 @@ ShellRoot {
         var actions = (Quickshell.env("LOOK_INPUT") || "").split(" ").filter(a => a !== "")
         for (let i = 0; i < actions.length; i++) {
           if (actions[i] === "launching") Store.launching = launcher.view.game
+          else if (actions[i] === "update") { Store.updates = true; Store.updateShown = Store.today(); Store.readUpdate(Quickshell.env("LOOK_UPDATE") || '{"version":"9.9.9","current":"1.0.0","installable":true,"notes":""}'); launcher.openUpdate() }
           else if (actions[i] === "art") { Store.idleArt = true; launcher.rest() }
           else launcher.input(actions[i])
         }
