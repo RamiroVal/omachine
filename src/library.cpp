@@ -1,8 +1,10 @@
 #include "library.h"
 
+#include "steam_catalog.h"
 #include "vdf.h"
 
 #include <QDateTime>
+#include <QCollator>
 #include <QCryptographicHash>
 #include <QHash>
 #include <QDir>
@@ -13,11 +15,15 @@
 #include <QJsonDocument>
 #include <QLocale>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QSet>
 #include <QStandardPaths>
+#include <QStorageInfo>
 
 #include <algorithm>
 #include <cmath>
+
+#include <sys/stat.h>
 
 using namespace Qt::StringLiterals;
 
@@ -53,14 +59,22 @@ QString firstOf(const QJsonObject &object, std::initializer_list<QLatin1StringVi
     return {};
 }
 
+double inGigabytes(double bytes)
+{
+    return std::round(bytes / (1024.0 * 1024 * 1024) * 100) / 100;
+}
+
 struct Game {
     QString source, appId, title, installPath, cover, hero, logo, prefix;
     double bytes = 0;
+    double download = 0;
     qint64 lastPlayed = 0;
     qint64 updated = 0;
     int playtimeMinutes = 0;
-    QStringList env, launch;
+    QStringList env, launch, depots, systems;
     QJsonArray setup;
+    QString tool, system, cloud;
+    qint64 cloudSynced = 0;
 
     QJsonObject json() const
     {
@@ -73,7 +87,8 @@ struct Game {
             {u"cover"_s, textOrNull(cover)},
             {u"hero"_s, textOrNull(hero)},
             {u"logo"_s, textOrNull(logo)},
-            {u"sizeGb"_s, std::round(bytes / (1024.0 * 1024 * 1024) * 100) / 100},
+            {u"sizeGb"_s, inGigabytes(bytes)},
+            {u"downloadGb"_s, inGigabytes(download)},
             {u"lastPlayed"_s, lastPlayed},
             {u"updated"_s, updated},
             {u"playtimeMinutes"_s, playtimeMinutes},
@@ -81,6 +96,11 @@ struct Game {
             {u"env"_s, QJsonArray::fromStringList(env)},
             {u"setup"_s, setup},
             {u"launch"_s, QJsonArray::fromStringList(launch)},
+            {u"tool"_s, tool},
+            {u"system"_s, system},
+            {u"systems"_s, QJsonArray::fromStringList(systems)},
+            {u"cloud"_s, cloud},
+            {u"cloudSynced"_s, cloudSynced},
         };
     }
 };
@@ -88,6 +108,8 @@ struct Game {
 struct Played {
     qint64 last = 0;
     int minutes = 0;
+    QSet<QString> cloud; // One state for each account that has the game.
+    qint64 synced = 0;
 };
 
 // Manifests often say "LastPlayed 0" for played games; localconfig.vdf is right.
@@ -102,6 +124,18 @@ QHash<QString, Played> steamActivity(const QString &steam)
             Played &played = activity[it.key()];
             played.last = std::max(played.last, it->value(u"LastPlayed"_s).toLongLong());
             played.minutes = std::max(played.minutes, it->value(u"Playtime"_s).toInt());
+            QString state = it->at({u"cloud"_s}).value(u"last_sync_state"_s);
+            if (state == "synchronized"_L1) {
+                // Steam also says so of the games that have nothing in the cloud.
+                const QString cache = users.filePath(user + u'/' + it.key() + u"/remotecache.vdf"_s);
+                if (parseVdf(readFile(cache)).at({it.key()}).children.isEmpty()) {
+                    state.clear();
+                } else {
+                    const qint64 synced = QFileInfo(cache).lastModified().toSecsSinceEpoch();
+                    played.synced = played.synced ? std::min(played.synced, synced) : synced;
+                }
+            }
+            played.cloud << state;
         }
     }
     return activity;
@@ -127,24 +161,42 @@ QString steamArt(const QString &steam, const QString &appId, const QStringList &
     return {};
 }
 
+QStringList steamRoots(const QString &steam)
+{
+    QStringList roots;
+    const VdfNode folders = parseVdf(readFile(steam + u"/steamapps/libraryfolders.vdf"_s)).at({u"libraryfolders"_s});
+    for (const VdfNode &folder : folders.children)
+        roots << folder.value(u"path"_s);
+    roots << steam;
+    roots.removeAll(QString());
+    roots.removeDuplicates();
+    return roots;
+}
+
+void addSteamArt(Game &game, const QString &steam)
+{
+    game.cover = steamArt(steam, game.appId, {u"library_600x900.jpg"_s, u"library_capsule.jpg"_s});
+    game.hero = steamArt(steam, game.appId, {u"library_hero.jpg"_s});
+    game.logo = steamArt(steam, game.appId, {u"logo.png"_s});
+}
+
+// Bit 4 means fully installed, and stays set while an update is waiting.
+bool isInstalled(const VdfNode &manifest)
+{
+    return manifest.value(u"StateFlags"_s).toInt() & 4;
+}
+
 QList<Game> scanSteam(const LibraryPaths &paths)
 {
     const QString steam = paths.steam();
     if (!QFileInfo(steam).isDir())
         return {};
 
-    QStringList roots;
-    const VdfNode folders = parseVdf(readFile(steam + u"/steamapps/libraryfolders.vdf"_s)).at({u"libraryfolders"_s});
-    for (const VdfNode &folder : folders.children)
-        roots << folder.value(u"path"_s);
-    roots << steam;
-
+    const QStringList roots = steamRoots(steam);
     const auto activity = steamActivity(steam);
     QSet<QString> seen;
     QList<Game> games;
-    for (const QString &root : std::as_const(roots)) {
-        if (root.isEmpty())
-            continue;
+    for (const QString &root : roots) {
         const QDir apps(root + u"/steamapps"_s);
         for (const QString &manifest : apps.entryList({u"appmanifest_*.acf"_s}, QDir::Files)) {
             const VdfNode state = parseVdf(readFile(apps.filePath(manifest))).at({u"AppState"_s});
@@ -153,15 +205,14 @@ QList<Game> scanSteam(const LibraryPaths &paths)
             game.appId = state.value(u"appid"_s);
             game.title = state.value(u"name"_s);
             const QString folder = state.value(u"installdir"_s);
-
-            // Bit 4 means fully installed, and stays set while an update is waiting.
-            const bool installed = state.value(u"StateFlags"_s).toInt() & 4;
-            if (game.appId.isEmpty() || game.title.isEmpty() || folder.isEmpty() || !installed)
+            if (game.appId.isEmpty() || game.title.isEmpty() || folder.isEmpty() || !isInstalled(state))
                 continue;
 
-            // Proton and the runtimes ship a toolmanifest.vdf; the redistributables and Proton's voice files don't.
+            // Proton and the runtimes ship a toolmanifest.vdf; the redistributables, Proton's voice files
+            // and its anti-cheat runtimes don't.
+            static const QSet<QString> tools{u"228980"_s, u"3086180"_s, u"1161040"_s, u"1826330"_s};
             game.installPath = apps.filePath(u"common/"_s + folder);
-            if (game.appId == "228980"_L1 || game.appId == "3086180"_L1 || QFileInfo::exists(game.installPath + u"/toolmanifest.vdf"_s))
+            if (tools.contains(game.appId) || QFileInfo::exists(game.installPath + u"/toolmanifest.vdf"_s))
                 continue;
             if (seen.contains(game.appId))
                 continue;
@@ -171,15 +222,227 @@ QList<Game> scanSteam(const LibraryPaths &paths)
             game.lastPlayed = std::max(played.last, state.value(u"LastPlayed"_s).toLongLong());
             game.updated = state.value(u"LastUpdated"_s).toLongLong();
             game.playtimeMinutes = played.minutes;
+            if (played.cloud.size() == 1)
+                game.cloud = *played.cloud.cbegin();
+            game.cloudSynced = played.synced;
             game.bytes = state.value(u"SizeOnDisk"_s).toDouble();
-            game.cover = steamArt(steam, game.appId, {u"library_600x900.jpg"_s, u"library_capsule.jpg"_s});
-            game.hero = steamArt(steam, game.appId, {u"library_hero.jpg"_s});
-            game.logo = steamArt(steam, game.appId, {u"logo.png"_s});
+            addSteamArt(game, steam);
             game.launch = {u"steam"_s, u"-applaunch"_s, game.appId};
+            game.depots = state.at({u"InstalledDepots"_s}).children.keys();
             games << game;
         }
     }
     return games;
+}
+
+QList<Game> scanSteamAvailable(const LibraryPaths &paths)
+{
+    const QString steam = paths.steam();
+    QSet<quint32> apps = steamPackageApps(steam);
+    for (const QString &root : steamRoots(steam)) {
+        const QDir folder(root + u"/steamapps"_s);
+        for (const QString &manifest : folder.entryList({u"appmanifest_*.acf"_s}, QDir::Files)) {
+            const VdfNode state = parseVdf(readFile(folder.filePath(manifest))).at({u"AppState"_s});
+            if (isInstalled(state))
+                apps.remove(state.value(u"appid"_s).toUInt());
+        }
+    }
+
+    const auto found = steamGames(steam, apps);
+    const auto activity = steamActivity(steam);
+    QList<Game> games;
+    for (auto it = found.cbegin(); it != found.cend(); ++it) {
+        Game game;
+        game.source = u"steam"_s;
+        game.appId = QString::number(it.key());
+        game.title = it->title;
+        game.bytes = double(it->size);
+        game.download = double(it->download);
+        const Played played = activity.value(game.appId);
+        game.lastPlayed = played.last;
+        game.playtimeMinutes = played.minutes;
+        addSteamArt(game, steam);
+        games << game;
+    }
+    return games;
+}
+
+// What the user, here or in Steam, chose to run each game with.
+QHash<QString, QString> steamChosenTools(const QString &steam)
+{
+    const VdfNode mapping = parseVdf(readFile(steam + u"/config/config.vdf"_s))
+        .at({u"InstallConfigStore"_s, u"Software"_s, u"Valve"_s, u"Steam"_s, u"CompatToolMapping"_s});
+    QHash<QString, QString> chosen;
+    for (auto it = mapping.children.cbegin(); it != mapping.children.cend(); ++it) {
+        if (it.key() != "0"_L1 && !it->value(u"name"_s).isEmpty())
+            chosen.insert(it.key(), it->value(u"name"_s));
+    }
+    return chosen;
+}
+
+QList<SteamTool> steamCustomTools(const QString &steam)
+{
+    QList<SteamTool> tools;
+    for (const QString &place : {steam + u"/compatibilitytools.d"_s, u"/usr/share/steam/compatibilitytools.d"_s}) {
+        const QDir folder(place);
+        for (const QString &name : folder.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+            const VdfNode list = parseVdf(readFile(folder.filePath(name + u"/compatibilitytool.vdf"_s)))
+                .at({u"compatibilitytools"_s, u"compat_tools"_s});
+            for (auto it = list.children.cbegin(); it != list.children.cend(); ++it) {
+                const QString title = it->value(u"display_name"_s);
+                tools << SteamTool{it.key(), title.isEmpty() ? it.key() : title, {},
+                                   it->value(u"from_oslist"_s) == "windows"_L1, {}};
+            }
+        }
+    }
+    return tools;
+}
+
+// Fills in how each game runs, and returns the versions of Proton that are ready to use.
+QJsonArray addSteamTools(const LibraryPaths &paths, QList<Game> &games)
+{
+    const QString steam = paths.steam();
+    QSet<quint32> wanted;
+    for (const Game &game : std::as_const(games))
+        wanted << game.appId.toUInt();
+    QList<SteamTool> tools;
+    const auto catalog = steamGames(steam, wanted, &tools);
+    tools += steamCustomTools(steam);
+
+    const auto chosen = steamChosenTools(steam);
+    QSet<QString> inUse;
+    for (Game &game : games) {
+        const SteamGame known = catalog.value(game.appId.toUInt());
+        game.systems = known.systems;
+        // Without the game in the catalogue there is no way to know.
+        game.cloud = known.title.isEmpty() ? QString()
+            : !known.usesCloud ? u"none"_s
+            : game.cloud == "synchronized"_L1 ? u"synced"_s
+            : game.cloud == "changesincloud"_L1 ? u"changes"_s : u"used"_s;
+        for (const QString &depot : std::as_const(game.depots)) {
+            if (known.depots.contains(depot))
+                game.system = known.depots.value(depot);
+        }
+        if (game.system.isEmpty() && known.systems.contains(u"linux"_s) != known.systems.contains(u"windows"_s))
+            game.system = known.systems.contains(u"linux"_s) ? u"linux"_s : u"windows"_s;
+        game.tool = chosen.value(game.appId);
+        for (const SteamTool &tool : std::as_const(tools)) {
+            const QString name = game.tool.toLower();
+            if (name.isEmpty() || (tool.name.toLower() != name && !tool.aliases.contains(name)))
+                continue;
+            game.tool = tool.runsWindows ? tool.name : u"native"_s;
+            break;
+        }
+        inUse << game.tool;
+    }
+
+    const auto installed = [roots = steamRoots(steam)](const QString &app) {
+        return std::any_of(roots.cbegin(), roots.cend(), [&app](const QString &root) {
+            return isInstalled(parseVdf(readFile(root + u"/steamapps/appmanifest_"_s + app + u".acf"_s)).at({u"AppState"_s}));
+        });
+    };
+    std::sort(tools.begin(), tools.end(), [](const SteamTool &a, const SteamTool &b) {
+        static const QCollator order = [] {
+            QCollator collator;
+            collator.setNumericMode(true);
+            return collator;
+        }();
+        return order.compare(a.title, b.title) > 0;
+    });
+    QJsonArray usable;
+    for (const SteamTool &tool : std::as_const(tools)) {
+        if (tool.runsWindows && (tool.appId.isEmpty() || inUse.contains(tool.name) || installed(tool.appId)))
+            usable << QJsonObject{{u"name"_s, tool.name}, {u"title"_s, tool.title}};
+    }
+    return usable;
+}
+
+// "index" is the number that Steam's own commands use for the folder.
+QJsonArray steamFolders(const QString &steam)
+{
+    const VdfNode folders = parseVdf(readFile(steam + u"/steamapps/libraryfolders.vdf"_s)).at({u"libraryfolders"_s});
+    QMap<int, QJsonObject> found;
+    for (auto it = folders.children.cbegin(); it != folders.children.cend(); ++it) {
+        const QString path = it->value(u"path"_s);
+        bool numbered = false;
+        const int index = it.key().toInt(&numbered);
+        if (!numbered || !QFileInfo(path + u"/steamapps"_s).isDir())
+            continue;
+        const QStorageInfo disk(path);
+        QString name = it->value(u"label"_s);
+        const bool main = QFileInfo(path).canonicalFilePath() == QFileInfo(steam).canonicalFilePath();
+        if (name.isEmpty() && !main)
+            name = QFileInfo(disk.isRoot() ? path : disk.rootPath()).fileName();
+        found.insert(index, {{u"index"_s, index}, {u"path"_s, path}, {u"name"_s, name},
+                             {u"disk"_s, name}, {u"device"_s, QString::fromUtf8(disk.device())},
+                             {u"freeGb"_s, inGigabytes(double(disk.bytesAvailable()))},
+                             {u"usedGb"_s, inGigabytes(double(disk.bytesTotal() - disk.bytesFree()))},
+                             {u"totalGb"_s, inGigabytes(double(disk.bytesTotal()))}});
+    }
+    QStringList names;
+    for (const QJsonObject &folder : std::as_const(found))
+        names << folder.value("name"_L1).toString();
+    QJsonArray list;
+    for (QJsonObject folder : std::as_const(found)) {
+        const QString name = folder.value("name"_L1).toString();
+        if (!name.isEmpty() && names.count(name) > 1)
+            folder.insert("name"_L1, name + u" · "_s + QFileInfo(folder.value("path"_L1).toString()).fileName());
+        list << folder;
+    }
+    return list;
+}
+
+bool isSteamRunning(const LibraryPaths &paths)
+{
+    const QString pid = QString::fromLatin1(readFile(paths.home + u"/.steam/steam.pid"_s)).trimmed();
+    return !pid.isEmpty() && readFile(u"/proc/"_s + pid + u"/comm"_s).trimmed() == "steam";
+}
+
+struct SteamSchedule {
+    QHash<QString, QString> states;
+    QHash<QString, QString> times;
+    QHash<QString, int> turns; // The last one put first has the highest.
+    bool stopped = false;
+};
+
+SteamSchedule steamSchedule(const QString &steam)
+{
+    QFile log(steam + u"/logs/content_log.txt"_s);
+    if (!log.open(QIODevice::ReadOnly))
+        return {};
+    log.seek(std::max(0LL, log.size() - 512 * 1024));
+    static const QRegularExpression line(
+        u"(?:\\[([^\\]]*)\\] )?AppID (\\d+) (?:state changed : (.*)|(scheduler update : Priority First)|(update canceled : Disabled))"_s);
+    SteamSchedule schedule;
+    auto matches = line.globalMatch(QString::fromUtf8(log.readAll()));
+    while (matches.hasNext()) {
+        const auto match = matches.next();
+        const QString app = match.captured(2);
+        if (match.hasCaptured(5)) {
+            schedule.stopped = true;
+        } else if (match.hasCaptured(4)) {
+            schedule.turns.insert(app, int(match.capturedStart()));
+        } else {
+            schedule.states.insert(app, match.captured(3));
+            schedule.times.insert(app, match.captured(1));
+            if (match.captured(3).contains("Update Running"_L1))
+                schedule.stopped = false;
+        }
+    }
+    return schedule;
+}
+
+// Steam only updates the manifest now and then, so the files themselves tell the progress.
+double bytesOnDisk(const QString &folder)
+{
+    double bytes = 0;
+    QDirIterator files(folder, QDir::Files | QDir::Hidden | QDir::NoSymLinks, QDirIterator::Subdirectories);
+    while (files.hasNext()) {
+        struct stat file;
+        if (lstat(QFile::encodeName(files.next()).constData(), &file) == 0)
+            bytes += double(file.st_blocks) * 512;
+    }
+    return bytes;
 }
 
 QString heroicTool(const LibraryPaths &paths, const QString &name)
@@ -527,6 +790,28 @@ QList<Game> scanAmazon(const LibraryPaths &paths)
     return games;
 }
 
+QJsonArray toJson(const LibraryPaths &paths, QList<Game> &games)
+{
+    for (Game &game : games) {
+        const QString folder = paths.art(game.source + u'-' + game.appId);
+        for (const auto &[name, slot] : {std::pair(u"/cover"_s, &game.cover), {u"/hero"_s, &game.hero}, {u"/logo"_s, &game.logo}}) {
+            const QString image = existing(folder + name);
+            if (!image.isEmpty())
+                *slot = image;
+        }
+    }
+
+    std::sort(games.begin(), games.end(), [](const Game &a, const Game &b) {
+        const int order = a.title.compare(b.title, Qt::CaseInsensitive);
+        return order != 0 ? order < 0 : a.appId < b.appId;
+    });
+
+    QJsonArray list;
+    for (const Game &game : std::as_const(games))
+        list << game.json();
+    return list;
+}
+
 }
 
 QStringList allSources()
@@ -548,8 +833,11 @@ QStringList enabledSources(const LibraryPaths &paths)
 QJsonObject scanLibrary(const LibraryPaths &paths, const QStringList &sources)
 {
     QList<Game> games;
-    if (sources.contains("steam"_L1))
+    QJsonArray tools;
+    if (sources.contains("steam"_L1)) {
         games += scanSteam(paths);
+        tools = addSteamTools(paths, games);
+    }
     if (sources.contains("epic"_L1))
         games += scanEpic(paths);
     if (sources.contains("gog"_L1))
@@ -557,25 +845,77 @@ QJsonObject scanLibrary(const LibraryPaths &paths, const QStringList &sources)
     if (sources.contains("amazon"_L1))
         games += scanAmazon(paths);
 
-    for (Game &game : games) {
-        const QString folder = paths.art(game.source + u'-' + game.appId);
-        for (const auto &[name, slot] : {std::pair(u"/cover"_s, &game.cover), {u"/hero"_s, &game.hero}, {u"/logo"_s, &game.logo}}) {
-            const QString image = existing(folder + name);
-            if (!image.isEmpty())
-                *slot = image;
-        }
-    }
-
-    std::sort(games.begin(), games.end(), [](const Game &a, const Game &b) {
-        const int order = a.title.compare(b.title, Qt::CaseInsensitive);
-        return order != 0 ? order < 0 : a.appId < b.appId;
-    });
-
-    QJsonArray list;
-    for (const Game &game : std::as_const(games))
-        list << game.json();
     QJsonObject enabled;
     for (const QString &source : allSources())
         enabled.insert(source, sources.contains(source));
-    return {{u"games"_s, list}, {u"sources"_s, enabled}};
+    return {{u"games"_s, toJson(paths, games)}, {u"sources"_s, enabled}, {u"tools"_s, tools}};
+}
+
+QJsonObject scanAvailable(const LibraryPaths &paths)
+{
+    QList<Game> games = scanSteamAvailable(paths);
+    return {{u"games"_s, toJson(paths, games)}, {u"folders"_s, steamFolders(paths.steam())}};
+}
+
+QJsonObject scanDownloads(const LibraryPaths &paths)
+{
+    const QString steam = paths.steam();
+    const bool running = isSteamRunning(paths);
+    const SteamSchedule schedule = steamSchedule(steam);
+    const QString opened = QFileInfo(paths.home + u"/.steam/steam.pid"_s).lastModified().toString(u"yyyy-MM-dd hh:mm:ss"_s);
+    // Written by omachine-steam: what the user wants while the rest is paused.
+    const QFileInfo marker(paths.runtime + u"/omachine-steam-stopped"_s);
+    const bool marked = running && marker.exists()
+        && marker.lastModified() >= QFileInfo(paths.home + u"/.steam/steam.pid"_s).lastModified();
+    const bool stopped = marked || schedule.stopped;
+    const QStringList wanted = marked ? QString::fromLatin1(readFile(marker.filePath())).split(u'\n') : QStringList();
+    QHash<QString, QJsonObject> folders;
+    for (const QJsonValue &folder : steamFolders(steam))
+        folders.insert(folder["path"_L1].toString(), folder.toObject());
+    QJsonArray downloads;
+    QJsonArray installed;
+    QJsonObject updating;
+    for (const QString &root : steamRoots(steam)) {
+        const QDir folder(root + u"/steamapps"_s);
+        for (const QString &manifest : folder.entryList({u"appmanifest_*.acf"_s}, QDir::Files)) {
+            const VdfNode state = parseVdf(readFile(folder.filePath(manifest))).at({u"AppState"_s});
+            const QString app = state.value(u"appid"_s);
+            if (app.isEmpty())
+                continue;
+            const bool ready = isInstalled(state);
+            const QString files = folder.filePath(u"downloading/"_s + app);
+            const double staged = state.value(u"BytesStaged"_s).toDouble();
+            double total = state.value(u"BytesToStage"_s).toDouble();
+            // Until an update starts, the manifest keeps the sizes of the previous one.
+            if (ready && staged >= total && !QFileInfo::exists(files))
+                total = 0;
+            const auto done = [&] { return std::min(total, std::max(staged, bytesOnDisk(files))); };
+            const int index = folders.value(root).value("index"_L1).toInt();
+            const QString now = running ? schedule.states.value(app) : QString();
+            const bool outdated = state.value(u"StateFlags"_s).toInt() & 2 || now.contains("Update Required"_L1);
+            if (outdated)
+                updating.insert(u"steam-"_s + app, QJsonObject{{u"folder"_s, index}, {u"done"_s, done()}, {u"total"_s, total}});
+            if (ready)
+                installed << u"steam-"_s + app;
+            // Shaders and the like only wait in the queue of the Steam that is open, not in the manifest.
+            const bool queued = now.contains("Update Queued"_L1) && schedule.times.value(app) >= opened;
+            if (ready && !outdated && !queued)
+                continue;
+            const bool active = now.contains("Update Running"_L1);
+            const bool paused = state.value(u"StateFlags"_s).toInt() & 512 || (stopped && !wanted.contains(app));
+            downloads << QJsonObject{{u"id"_s, u"steam-"_s + app},
+                                     {u"state"_s, active ? u"active"_s : paused ? u"paused"_s : u"waiting"_s},
+                                     {u"update"_s, ready},
+                                     {u"turn"_s, schedule.turns.value(app)},
+                                     {u"folder"_s, index},
+                                     {u"done"_s, done()},
+                                     {u"total"_s, total}};
+        }
+    }
+    QJsonObject chosen;
+    const auto tools = steamChosenTools(steam);
+    for (auto it = tools.cbegin(); it != tools.cend(); ++it)
+        chosen.insert(u"steam-"_s + it.key(), it.value());
+    return {{u"downloads"_s, downloads}, {u"installed"_s, installed}, {u"stopped"_s, stopped},
+            {u"updating"_s, updating}, {u"tools"_s, chosen}};
 }

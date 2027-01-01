@@ -5,6 +5,7 @@ Item {
 
   required property var game
   property bool selected: false
+  readonly property var progress: game.installed ? null : Store.progressOf(game)
   property real growth: 1.1
   signal pressed()
   signal optionsPressed()
@@ -33,8 +34,16 @@ Item {
       sourceSize.width: Math.round(root.width * root.growth)
       mipmap: true
     }
+    Rectangle {
+      anchors.fill: parent
+      readonly property bool leaving: Store.isRemoving(root.game)
+      visible: (!root.game.installed || leaving) && opacity > 0
+      opacity: leaving ? 0.7 : root.selected ? 0 : 0.5
+      Behavior on opacity { NumberAnimation { duration: Theme.duration(200); easing.type: Easing.OutCubic } }
+      color: Theme.background
+    }
     Chip {
-      anchors { left: parent.left; bottom: parent.bottom; margins: Theme.px(6) }
+      anchors { left: parent.left; bottom: bar.top; margins: Theme.px(6) }
       visible: Store.severalStores
       text: Store.storeText(root.game)
     }
@@ -50,12 +59,34 @@ Item {
       text: Icons.named("hidden")
       size: 17
     }
-    Chip {
+    Row {
       anchors { right: parent.right; top: parent.top; margins: Theme.px(6) }
-      visible: Store.isFavorite(root.game)
-      text: Icons.named("favorite")
-      size: 17
-      ink: Theme.accent
+      spacing: Theme.px(4)
+      Chip {
+        visible: Store.isFavorite(root.game)
+        text: Icons.named("favorite")
+        size: 17
+        ink: Theme.accent
+      }
+      Chip {
+        visible: !root.game.installed
+        text: root.progress ? Store.percentOf(root.progress) + "%" : Icons.named("download")
+        size: root.progress ? 13 : 17
+        ink: root.progress && root.progress.state !== "active" ? Theme.text : Theme.accent
+      }
+    }
+    Rectangle {
+      id: bar
+      anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+      visible: root.progress !== null
+      height: visible ? Theme.px(6) : 0
+      color: Theme.bar
+      Rectangle {
+        width: root.progress ? parent.width * Store.percentOf(root.progress) / 100 : 0
+        height: parent.height
+        color: root.progress && root.progress.state === "active" ? Theme.accent : Theme.text
+        Behavior on width { NumberAnimation { duration: Theme.duration(300); easing.type: Easing.OutCubic } }
+      }
     }
   }
   Rectangle {

@@ -19,7 +19,7 @@ ShellRoot {
     [sorting], [playedFirst, () => launcher.view.game.id === root.chosen], [favorites], [favoriteChosen, () => launcher.view.game === launcher.view.games[0]], [duplicates], [versionPlayed], [hiding], [unhidden, () => launcher.section === 0], [severalGames], [playing], [comingBack], [menus], [languages], [gamepads], [time], [sizes], [idleArt], [artGoes, () => launcher.resting], [artMoves], [escapeKey], [updates], [longNotes], [notesMove, () => launcher.announcement.most > 0], [notesMoved, () => launcher.announcement.position === launcher.announcement.most], [notesBack, () => launcher.announcement.position === 0],
     [hintsChange], [hintsGoBack], [hintsSettled, () => !hints.changing], [toolsPanel],
     [padAnswers, () => Gamepad.connected], [padReturns, () => !Gamepad.connected], [padIsBack, () => Gamepad.connected],
-    [stores], [onlyHeroic, () => !Store.games.some(game => game.source === "steam")]]
+    [manager], [managing, () => Store.availableKnown && !Store.hasAvailable || Store.available.length > 0], [stores], [onlyHeroic, () => !Store.games.some(game => game.source === "steam")]]
 
   Timer {
     interval: 50
@@ -78,7 +78,7 @@ ShellRoot {
   function sorting() {
     press(launcher, "nextTab right right")
     root.chosen = launcher.view.game.id
-    press(launcher, "discard")
+    press(launcher, "discard down accept")
     check("the current order is marked", launcher.dialog.index, 0)
     press(launcher, "down accept")
     check("sorting closes the menu", [Store.order, launcher.dialog.opened], ["played", false])
@@ -189,8 +189,9 @@ ShellRoot {
     Store.toggleHidden(fox)
     check("a hidden game leaves home and the library", [Store.recentGames, launcher.view.games].map(list => list.includes(fox)), [false, false])
     press(launcher, "discard")
-    check("and can be shown again", launcher.dialog.entries.length, 5)
-    press(launcher, "down down down down accept back")
+    check("and can be shown again", launcher.dialog.entries[launcher.dialog.entries.length - 1].icon, "hidden")
+    launcher.dialog.index = launcher.dialog.entries.length - 1
+    press(launcher, "accept back")
     check("only in the library", [Store.recentGames, launcher.view.games].map(list => list.includes(fox)), [false, true])
     Store.games.forEach(game => { if (!Store.isHidden(game)) Store.toggleHidden(game) })
     Store.showHidden = false
@@ -522,6 +523,81 @@ ShellRoot {
     }
   }
   PadSocket { onPressed: root.presses++ }
+
+  function manager() {
+    launcher.section = 0
+    check("it is off at first", [Store.modeOf("steam"), launcher.sections.length], ["play", 2])
+    launcher.storesMenu()
+    press(launcher, "accept")
+    check("the mode in use is chosen", launcher.dialog.index, 1)
+    press(launcher, "down accept")
+    check("it warns, with Cancel first", [launcher.dialog.detail !== "", launcher.dialog.index, Store.managesSteam], [true, 0, false])
+    press(launcher, "accept")
+    check("cancelling returns to the modes", [launcher.dialog.detail, launcher.dialog.previous.length, launcher.dialog.opened], ["", 1, true])
+    press(launcher, "accept down accept")
+    check("and it can be turned on", [Store.managesSteam, Store.modeOf("steam"), launcher.dialog.opened], [true, "manage", false])
+  }
+  function managing() {
+    const named = title => Store.games.find(game => game.title === title)
+    const entry = icon => launcher.dialog.entries.find(entry => entry.icon === icon)
+    const waiting = (appId, title) => ({ id: "steam-" + appId, title: title, source: "steam", appId: appId, sizeGb: 3, downloadGb: 2, lastPlayed: 0, updated: 0,
+      playtimeMinutes: 0, systems: ["windows"], system: "", tool: "", cover: null, hero: null, logo: null })
+    Store.openGames = []
+    Store.available = Store.read(JSON.stringify({ games: [waiting("50", "Zebra Bay"), waiting("51", "HARBOR LIGHTS™")],
+      folders: [{ index: 0, path: "/one", name: "", disk: "", device: 1, usedGb: 50, freeGb: 100, totalGb: 150 }] }), false)
+    check("the sections", launcher.sections.length, 3)
+    check("what isn't installed is in the library", titles(Store.everything).includes("Zebra Bay"), true)
+    const lights = named("Harbor Lights")
+    check("but not twice", [Store.everything.filter(game => game.key === lights.key).length, Store.elsewhere(lights).id], [1, "steam-51"])
+    check("home and the art only have what can be played", [Store.recentGames, Store.artGames].map(list => list.some(game => !game.installed)), [false, false])
+    launcher.gameMenu(lights)
+    check("its options offer the other store", entry("download") !== undefined, true)
+    press(launcher, "back")
+    Store.toggleSeparated(lights)
+    check("unless they are separated", [Store.everything.filter(game => game.key === lights.key).length, Store.elsewhere(lights)], [2, null])
+    Store.toggleSeparated(lights)
+
+    const fox = named("The Paper Fox")
+    Store.openGames = [{ id: fox.id, title: fox.title }]
+    launcher.gameMenu(fox)
+    check("an open game can't lose its files", [Store.canReplace(fox), entry("remove")], [false, undefined])
+    Store.uninstall(fox)
+    Store.changeTool(fox, "proton_11")
+    check("nor in any other way", Store.busy, false)
+    press(launcher, "back")
+    Store.openGames = []
+    launcher.gameMenu(fox)
+    launcher.dialog.index = launcher.dialog.entries.indexOf(entry("remove"))
+    press(launcher, "accept")
+    check("uninstalling asks, with Cancel first", [launcher.dialog.index, launcher.dialog.entries.length, launcher.dialog.detail !== ""], [0, 2, true])
+    const warnings = [["none", 0], ["synced", 500], ["synced", 100], ["changes", 500], ["", 0]].map(([cloud, at]) => {
+      Store.found = Store.found.map(game => game.id === fox.id ? Object.assign({}, game, { cloud: cloud, cloudSynced: at, lastPlayed: 400 }) : game)
+      return launcher.uninstallWarnings[Store.cloudOf(fox)] || ""
+    })
+    check("the warning depends on the cloud, and on not having played since", warnings, ["uninstall.noCloud", "uninstall.synced", "", "", ""])
+    press(launcher, "accept")
+    check("cancelling returns to the options", [launcher.dialog.detail, launcher.dialog.entries.length > 2, Store.busy], ["", true, false])
+    press(launcher, "back")
+
+    launcher.section = 2
+    launcher.view.search()
+    "zeb".split("").forEach(letter => launcher.input("type:" + letter))
+    launcher.input("done")
+    check("searching", titles(launcher.view.games), ["Zebra Bay"])
+    press(launcher, "back")
+    check("back clears it", [launcher.view.query, launcher.section], ["", 2])
+    const zebra = Store.everything.find(game => game.title === "Zebra Bay")
+    launcher.play(zebra)
+    check("it can't be opened", Store.launching, null)
+    launcher.activate(zebra)
+    check("it asks where", [launcher.dialog.opened, launcher.dialog.entries.length], [true, 1])
+    press(launcher, "accept")
+    check("and starts", [Store.progressOf(zebra).state, launcher.sections.length], ["starting", 4])
+    launcher.section = 3
+    Store.setMode("steam", "play")
+    check("turning it off leaves the rest as it was", [launcher.sections.length, launcher.section, Store.everything.length, Store.queue.length], [2, 1, Store.games.length, 0])
+    launcher.section = 0
+  }
 
   function stores() { Store.toggleSource("steam") }
   function onlyHeroic() {
