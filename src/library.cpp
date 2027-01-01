@@ -343,7 +343,8 @@ QJsonArray addSteamTools(const LibraryPaths &paths, QList<Game> &games)
     };
     std::sort(tools.begin(), tools.end(), [](const SteamTool &a, const SteamTool &b) {
         static const QCollator order = [] {
-            QCollator collator;
+            // Without a language, the system's order can't tell that 11 goes after 9.
+            QCollator collator{QLocale(QLocale::English)};
             collator.setNumericMode(true);
             return collator;
         }();
