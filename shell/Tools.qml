@@ -9,6 +9,7 @@ Rectangle {
   signal closeRequested()
   property var dialog: null
   property bool searching: false
+  readonly property bool listening: search.activeFocus
   property int index: 0
   property bool onControls: false
   // The gamepad's way to the search: left of the first app, and then the letters.
@@ -49,7 +50,7 @@ Rectangle {
         if (root.surveyed) return
         root.surveyed = true
         root.searching = !root.windows.some(window => window.place === "open")
-        if (root.searching) search.forceActiveFocus()
+        search.forceActiveFocus()
       }
     }
   }

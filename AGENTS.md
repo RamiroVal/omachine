@@ -41,6 +41,7 @@ out of scope for now.
 | `shell/PadSocket.qml` | What the gamepad service sends, for the launcher and the tools |
 | `shell/Launcher.qml` | Input routing, menus, sections |
 | `shell/HomeView.qml`, `LibraryView.qml` | The two sections |
+| `shell/IdleArt.qml` | The artwork shown while idle, when turned on |
 | `shell/tools.qml`, `Tools.qml`, `ToolsKeyboard.qml`, `Controls.qml` | Tools panel, a separate process |
 | `shell/osd.qml`, `Osd.qml` | Volume and brightness indicator, a separate process |
 | `shell/Store.qml` | Games, settings, launching. Singleton |

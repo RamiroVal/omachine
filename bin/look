@@ -3,7 +3,7 @@
 set -euo pipefail
 
 usage="Usage: bin/look [--tools] [--allow-side-effects] <image.png> [action...]"
-view=look allowed="left right up down nextTab prevTab nextLetter prevLetter menu options discard launching" anything=""
+view=look allowed="left right up down nextTab prevTab nextLetter prevLetter menu options discard launching art" anything=""
 while [[ ${1:-} == --* ]]; do
   case "$1" in
   --tools) view=look-tools allowed="left right up down discard back search" ;;

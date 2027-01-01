@@ -102,7 +102,7 @@ is already open.
 | Move | D-pad or stick | Arrows |
 | Play / select | A | Enter, Space |
 | Back | B | Esc |
-| Exit to the desktop | Xbox or PS button | Super + Esc |
+| Exit to the desktop | Xbox or PS button | Super + Esc, or Esc at home |
 | Game options | X | X |
 | Menu | Menu (≡) | M |
 | Switch section | LB / RB | Tab |
@@ -299,7 +299,8 @@ LOOK_SIZE=1366x768 bin/look --tools /tmp/close.png discard     # its dialog
 
 The words after the image are the actions to take first: `left`, `right`, `up`,
 `down`, `accept`, `back`, `options`, `menu`, `nextTab`, `prevTab`, `nextLetter`,
-`prevLetter`, and `launching` for the screen shown while a game opens. With `--tools`:
+`prevLetter`, `launching` for the screen shown while a game opens, and `art` for the
+artwork shown while idle. With `--tools`:
 `left`, `right`, `up`, `down`, `discard`, `back` and `search`.
 
 | Variable | Example | Default |

@@ -34,6 +34,7 @@ FocusScope {
   function openTools() { Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-console"), "tools"]) }
 
   function input(action) {
+    if (resting) { if (!action.startsWith("+")) wake(); return }
     var opened = menu.opened, entry = menu.index, section = root.section, game = view.game, exiting = Store.exiting
     act(action)
     if (menu.opened !== opened) { if (action !== "accept" || menu.opened) Sounds.play(menu.opened ? "open" : "back") }
@@ -48,7 +49,7 @@ FocusScope {
     if (Store.exiting) { Store.hurry(); return }
     if (Store.leaving || Store.locked || Store.tools) return
     mouseInUse = false
-    if (idle.running) idle.restart()
+    stayAwake()
     if (action === "close") { askToLeave(); return }
     if (Store.introducing) { introSkipped(); return }
     if (Store.launching) { if (action === "back") Store.quit(); return }
@@ -65,6 +66,8 @@ FocusScope {
     else view.input(action)
   }
 
+  // Only for the keyboard: on the gamepad, B never leaves.
+  readonly property bool atHome: section === 0 && !menu.opened && !Store.launching && !Store.closing && !Store.introducing && !Store.exiting
   readonly property var keys: ({
     [Qt.Key_Left]: "left", [Qt.Key_Right]: "right", [Qt.Key_Up]: "up", [Qt.Key_Down]: "down",
     [Qt.Key_Return]: "accept", [Qt.Key_Enter]: "accept", [Qt.Key_Space]: "accept",
@@ -72,8 +75,10 @@ FocusScope {
     [Qt.Key_Tab]: "nextTab", [Qt.Key_Backtab]: "prevTab",
     [Qt.Key_PageUp]: "prevLetter", [Qt.Key_PageDown]: "nextLetter"
   })
+  function actionOf(key) { return key === Qt.Key_Escape && atHome ? "close" : keys[key] }
   Keys.onPressed: function(event) {
-    var action = keys[event.key]
+    if (resting) { event.accepted = true; wake(); return }
+    var action = actionOf(event.key)
     if (!action) return
     event.accepted = true
     if (!event.isAutoRepeat || ["left", "right", "up", "down"].indexOf(action) >= 0) input(action)
@@ -211,6 +216,7 @@ FocusScope {
           run: Store.toggleCloseStores },
         { icon: "sound", label: I18n.t("menu.sounds"), on: Store.sounds, keepOpen: true, run: Store.toggleSounds },
         { icon: "image", label: I18n.t("menu.art"), on: Store.downloadArt, keepOpen: true, run: Store.toggleArt },
+        { icon: "art", label: I18n.t("menu.idleArt"), on: Store.idleArt, keepOpen: true, run: Store.toggleIdleArt },
         { icon: "lock", label: I18n.t("menu.lock"), run: Store.lock },
         { icon: "suspend", label: I18n.t("menu.suspend"), run: function() { Quickshell.execDetached(["systemctl", "suspend"]) } },
         { icon: "restart", label: I18n.t("menu.restart"), keepOpen: true,
@@ -356,9 +362,25 @@ FocusScope {
       : root.empty ? [[["Menu"], I18n.t("menu.title")]]
       : root.view.hints
   }
-  MenuDialog { id: menu; anchors.fill: parent; anchors.bottomMargin: Theme.px(40) }
+  MenuDialog {
+    id: menu
+    anchors { fill: parent; bottomMargin: Theme.px(40) }
+    // Questions and problems can't wait behind the art.
+    onBuildChanged: root.resting = false
+  }
 
   Launching { anchors.fill: parent }
+
+  Loader {
+    anchors.fill: parent
+    active: root.resting || opacity > 0
+    visible: active
+    opacity: root.resting ? 1 : 0
+    Behavior on opacity { NumberAnimation { duration: Theme.duration(root.resting ? 900 : 200); easing.type: Easing.OutCubic } }
+    sourceComponent: IdleArt {
+      MouseArea { anchors.fill: parent; enabled: root.resting; onPressed: root.wake(); onWheel: root.wake() }
+    }
+  }
 
   Rectangle {
     anchors.fill: parent
@@ -377,6 +399,24 @@ FocusScope {
     onTriggered: Store.lock()
   }
 
+  function stayAwake() {
+    if (idle.running) idle.restart()
+    if (drowsy.running) drowsy.restart()
+  }
+
+  property bool resting: false
+  readonly property bool mayRest: Store.idleArt && Store.artGames.length > 0 && !Store.introducing && !Store.launching
+    && !Store.closing && !Store.tools && !Store.locked && !Store.exiting && !Store.leaving
+  onMayRestChanged: if (!mayRest) resting = false
+  function rest() { if (mayRest) resting = true }
+  function wake() { resting = false; stayAwake() }
+  Timer {
+    id: drowsy
+    interval: IdleLock.artAfter(IdleLock.seconds) * 1000
+    running: root.mayRest && !root.resting
+    onTriggered: root.rest()
+  }
+
   property bool mouseInUse: false
   property point mouseAt: Qt.point(-1, -1)
   HoverHandler {
@@ -390,7 +430,7 @@ FocusScope {
       root.mouseAt = at
       root.mouseInUse = true
       mouseRest.restart()
-      if (idle.running) idle.restart()
+      if (root.resting) root.wake(); else root.stayAwake()
     }
   }
   Timer { id: mouseRest; interval: 3000; onTriggered: root.mouseInUse = false }

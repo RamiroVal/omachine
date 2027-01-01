@@ -16,7 +16,7 @@ ShellRoot {
   property int waited: 0
   // What has to happen before a step, for those that need it.
   readonly property var steps: [[order], [home], [library],
-    [sorting], [playedFirst, () => launcher.view.game.id === root.chosen], [favorites], [favoriteChosen, () => launcher.view.game === launcher.view.games[0]], [duplicates], [versionPlayed], [hiding], [unhidden, () => launcher.section === 0], [severalGames], [playing], [comingBack], [menus], [languages], [gamepads], [time], [sizes],
+    [sorting], [playedFirst, () => launcher.view.game.id === root.chosen], [favorites], [favoriteChosen, () => launcher.view.game === launcher.view.games[0]], [duplicates], [versionPlayed], [hiding], [unhidden, () => launcher.section === 0], [severalGames], [playing], [comingBack], [menus], [languages], [gamepads], [time], [sizes], [idleArt], [artGoes, () => launcher.resting], [artMoves], [escapeKey],
     [hintsChange], [hintsGoBack], [hintsSettled, () => !hints.changing], [toolsPanel],
     [padAnswers, () => Gamepad.connected], [padReturns, () => !Gamepad.connected], [padIsBack, () => Gamepad.connected],
     [stores], [onlyHeroic, () => !Store.games.some(game => game.source === "steam")]]
@@ -47,6 +47,7 @@ ShellRoot {
   }
 
   function home() {
+    check("home fills the row", [1100, 1280, 2024].map(width => launcher.view.roomIn(Theme.px(width))), [12, 12, 16])
     press(launcher, "left")
     check("home stops at the first", launcher.view.game.title, "The Paper Fox")
     press(launcher, "right right")
@@ -328,6 +329,69 @@ ShellRoot {
     launcher.dialog.opened = false
   }
 
+  function idleArt() {
+    check("the art comes before the lock", [0, 60, 240, 300, 3600].map(IdleLock.artAfter), [120, 30, 120, 120, 120])
+    check("shuffling keeps them all", Store.shuffled([3, 1, 2]).sort(), [1, 2, 3])
+    launcher.rest()
+    check("no art unless it is turned on", [Store.idleArt, launcher.resting], [false, false])
+    Store.toggleIdleArt()
+    launcher.rest()
+    check("nor without images", launcher.resting, false)
+    Store.found = Store.found.map((game, at) => at < 3 ? Object.assign({}, game, { hero: Quickshell.shellPath("none.jpg") }) : game)
+    check("only games with images", Store.artGames.length, 3)
+    Store.toggleHidden(Store.artGames[0])
+    check("and never hidden ones", Store.artGames.length, 2)
+    launcher.section = 1
+    launcher.rest()
+  }
+
+  function artMoves() {
+    let last = [], repeated = 0
+    for (let i = 0; i < 200; i++) {
+      if (last[last.length - 1] === artwork.corner) repeated++
+      last.push(artwork.corner)
+      artwork.next()
+    }
+    check("never twice in the same corner", repeated, 0)
+    check("but in all of them", [0, 1, 2, 3].every(corner => last.includes(corner)), true)
+  }
+
+  function escapeKey() {
+    launcher.section = 0
+    check("Esc leaves from home", launcher.actionOf(Qt.Key_Escape), "close")
+    check("and only Esc", launcher.actionOf(Qt.Key_Backspace), "back")
+    launcher.mainMenu()
+    check("in a menu it goes back", launcher.actionOf(Qt.Key_Escape), "back")
+    launcher.dialog.opened = false
+    launcher.section = 1
+    check("and in the library too", launcher.actionOf(Qt.Key_Escape), "back")
+    launcher.section = 0
+    launcher.input("back")
+    check("B never leaves", [Store.exiting, launcher.dialog.opened], [false, false])
+  }
+
+  function artGoes() {
+    const game = launcher.view.game
+    launcher.input("+nextTab")
+    check("a button that was held doesn't wake it", launcher.resting, true)
+    launcher.input("right")
+    check("the first press only wakes it", [launcher.resting, launcher.view.game === game], [false, true])
+    launcher.rest()
+    launcher.input("accept")
+    check("nor does it play", [launcher.resting, Store.launching], [false, null])
+    launcher.rest()
+    launcher.mainMenu()
+    check("a menu isn't left behind the art", launcher.resting, false)
+    launcher.dialog.opened = false
+    launcher.rest()
+    Store.tools = true
+    check("nor the tools", launcher.resting, false)
+    launcher.rest()
+    check("and it waits until they close", launcher.resting, false)
+    Store.tools = false
+    Store.toggleIdleArt()
+  }
+
   function hintsChange() {
     check("the first hints are there at once", [hints.shown, hints.changing], [[[["A"], "Play"]], false])
     hints.hints = [[["A"], "Play"]]
@@ -339,6 +403,7 @@ ShellRoot {
   function hintsSettled() { check("the last ones stay", hints.shown[0][1], "Close") }
 
   function toolsPanel() {
+    check("the panel has the keyboard with an app open", [tools.searching, tools.listening], [false, true])
     check("the apps' order", tools.apps.map(app => app.name), ["Fern", "Parrot", "Canción", "Ledger"])
     tools.query = "cancion"
     check("searching without accents", tools.apps.map(app => app.name), ["Canción"])
@@ -395,6 +460,7 @@ ShellRoot {
     implicitHeight: 800
     Launcher { id: launcher; anchors.fill: parent }
     MenuDialog { id: confirm; anchors.fill: parent }
+    IdleArt { id: artwork; visible: false }
     Hints { id: hints; hints: [[["A"], "Play"]] }
     Tools {
       id: tools
