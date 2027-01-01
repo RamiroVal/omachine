@@ -76,7 +76,13 @@ local function define_keys()
     hl.bind("SUPER + W", in_tools(hl.dsp.window.close()))
     hl.bind("SUPER + Q", in_tools(hl.dsp.window.close()))
     hl.bind("SUPER + F", in_tools(hl.dsp.window.fullscreen({ mode = "maximized" })))
-    hl.bind("ALT + TAB", in_tools(hl.dsp.window.cycle_next()))
+    hl.bind("ALT + TAB", function()
+      if not tools_open() then return end
+      hl.dispatch(hl.dsp.window.cycle_next())
+      -- With a single app there is nothing to cycle, but the panel may have the keyboard.
+      local window = hl.get_active_window()
+      if window and window.workspace and window.workspace.name == TOOLS then hl.dispatch(hl.dsp.focus({ window = window })) end
+    end)
     for key, direction in pairs({ LEFT = "l", RIGHT = "r", UP = "u", DOWN = "d" }) do
       hl.bind("SUPER + " .. key, in_tools(hl.dsp.focus({ direction = direction })))
       hl.bind("SUPER + SHIFT + " .. key, in_tools(hl.dsp.window.swap({ direction = direction })))

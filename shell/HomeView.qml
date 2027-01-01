@@ -9,7 +9,10 @@ Item {
 
   property int index: 0
   property real shift: 0
-  readonly property var shown: Store.recentGames.slice(0, 12)
+  // Enough to fill the row, which on a wide screen or with a small interface takes more.
+  function roomIn(width) { return Math.max(12, Math.floor((width - Theme.px(34)) / Theme.px(122))) }
+  readonly property int room: roomIn(width)
+  readonly property var shown: Store.recentGames.slice(0, room)
   readonly property int hiddenGames: Store.recentGames.length - shown.length
   readonly property int last: shown.length - (hiddenGames > 0 ? 0 : 1)
   readonly property int position: Math.min(index, last)
@@ -17,11 +20,11 @@ Item {
   readonly property var game: shown[position] || null
   readonly property bool isOpen: game !== null && Store.openId(game) !== ""
   readonly property string gameId: game ? game.id : ""
-  readonly property var hints: onAll ? [
+  readonly property var hints: (onAll ? [
     [["A"], I18n.t("home.all")], [["LB", "RB"], I18n.t("hint.section")], [["Menu"], I18n.t("menu.title")], [["Tools"], I18n.t("menu.tools")]
   ] : [
     [["A"], I18n.t(isOpen ? "game.return" : "game.play")], [["X"], I18n.t("game.options")], [["LB", "RB"], I18n.t("hint.section")], [["Menu"], I18n.t("menu.title")], [["Tools"], I18n.t("menu.tools")]
-  ]
+  ]).concat(Gamepad.connected ? [] : [[["B"], I18n.t("menu.desktop")]])
 
   function input(action) {
     if (action === "left") index = Math.max(0, position - 1)

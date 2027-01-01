@@ -19,6 +19,7 @@ Singleton {
   property bool closeStores: true
   property bool downloadArt: true
   property bool sounds: true
+  property bool idleArt: false
   // Only written by hand, but saving must not lose it.
   property var screenshots: undefined
   property var recents: ({})
@@ -85,6 +86,18 @@ Singleton {
   }
   function unhidden(list) { return list.filter(function(game) { return !isHidden(game) }) }
   readonly property var shownGames: showHidden ? games : unhidden(games)
+
+  readonly property var artGames: unhidden(games).filter(game => game.hero)
+  function shuffled(list) {
+    const mixed = list.slice()
+    for (let i = mixed.length - 1; i > 0; i--) {
+      const other = Math.floor(Math.random() * (i + 1))
+      const kept = mixed[i]
+      mixed[i] = mixed[other]
+      mixed[other] = kept
+    }
+    return mixed
+  }
 
   property var favorites: []
   function isFavorite(game) { return idsOf(game).some(id => favorites.includes(id)) }
@@ -190,7 +203,7 @@ Singleton {
   }
 
   function save() {
-    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, language: I18n.chosen, clock: Clock.chosen, size: Theme.size, order: order, favorites: favorites, hidden: hiddenGames, versions: versions, separated: separated, recents: recents, screenshots: screenshots }, null, 2) + "\n")
+    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, idleArt: idleArt, language: I18n.chosen, clock: Clock.chosen, size: Theme.size, order: order, favorites: favorites, hidden: hiddenGames, versions: versions, separated: separated, recents: recents, screenshots: screenshots }, null, 2) + "\n")
   }
 
   function toggleSource(id) {
@@ -212,6 +225,7 @@ Singleton {
 
   function setLanguage(code) { I18n.chosen = code; save() }
 
+  function toggleIdleArt() { idleArt = !idleArt; save() }
   function setClock(choice) { Clock.chosen = choice; save() }
   function setSize(name) { Theme.size = name; save() }
 
@@ -230,6 +244,7 @@ Singleton {
       closeStores = stored.closeStores !== false
       downloadArt = stored.downloadArt !== false
       sounds = stored.sounds !== false
+      idleArt = stored.idleArt === true
       screenshots = stored.screenshots
       recents = stored.recents || {}
       order = Object.keys(orders).includes(stored.order) ? stored.order : "name"

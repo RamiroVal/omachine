@@ -13,7 +13,7 @@ ShellRoot {
     WlrLayershell.namespace: "omachine-tools"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: !tools.shown || confirm.opened ? WlrKeyboardFocus.None
-      : tools.searching ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+      : tools.searching || regain.running ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
     onScreenChanged: if (screen) Theme.fit(screen.width, screen.height)
     Component.onCompleted: if (screen) Theme.fit(screen.width, screen.height)
 
@@ -57,6 +57,11 @@ ShellRoot {
       }
     }
   }
+
+  // After a question, Hyprland gives the keyboard to the app below instead of the panel.
+  readonly property bool asking: confirm.opened
+  onAskingChanged: if (!asking && tools.shown) regain.restart()
+  Timer { id: regain; interval: 200 }
 
   // The launcher's own idle timer stops while the tools are open.
   readonly property bool unattended: quiet.isIdle && !padQuiet.running

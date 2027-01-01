@@ -23,6 +23,7 @@ ShellRoot {
         var actions = (Quickshell.env("LOOK_INPUT") || "").split(" ").filter(a => a !== "")
         for (let i = 0; i < actions.length; i++) {
           if (actions[i] === "launching") Store.launching = launcher.view.game
+          else if (actions[i] === "art") { Store.idleArt = true; launcher.rest() }
           else launcher.input(actions[i])
         }
         shot.start()

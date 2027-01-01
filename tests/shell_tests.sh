@@ -3,6 +3,7 @@
 source "$(dirname "$0")/shell_sandbox.sh"
 failed=0
 printf '#!/bin/bash\necho "uwsm-app $*" >>"$STATE/log"\njq -r '\''"played " + .id + " " + (.closeStores | tostring)'\'' <<<"${OMACHINE_GAME:-}" >>"$STATE/log"\n' >"$tmp/stubs/uwsm-app"
+printf '#!/bin/bash\necho "hyprctl $*" >>"$STATE/log"\n[[ $1 != repl ]] || printf "0x1\\topen\\tfern\\t\\n"\n' >"$tmp/stubs/hyprctl"
 
 cp "$root/tests/shell_tests.qml" "$tmp/shell/"
 timeout 40 quickshell -p "$tmp/shell/shell_tests.qml" >"$tmp/output" 2>&1
