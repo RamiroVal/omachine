@@ -5,23 +5,40 @@ Item {
 
   signal playRequested(var game)
   signal optionsRequested(var game)
-  signal sortRequested()
+  signal filterRequested()
 
-  readonly property var games: Store.sorted(Store.shownGames)
-  readonly property bool byLetter: Store.order === "name"
+  property var all: []
+  property string query: ""
+  property bool searching: false
+  readonly property var games: Store.matching(Store.sorted(Store.filtered(all)), query)
+  readonly property bool byLetter: Store.order === "name" && query === ""
+  readonly property string filter: {
+    var shown = Store.shownStores(all)
+    if (shown.length === Store.storesOf(all).length) return ""
+    return shown.length === 1 ? Store.storeNames[shown[0]] : I18n.tn("game.stores", shown.length)
+  }
+  property string countKey: "library.count"
   readonly property var game: games[grid.currentIndex] || null
   readonly property bool isOpen: game !== null && Store.openId(game) !== ""
+  readonly property bool playable: game !== null && game.installed
+  readonly property bool leaving: playable && (Store.isRemoving(game) || Store.isChanging(game))
+  readonly property var progress: game && !playable ? Store.progressOf(game) : null
+  readonly property bool installable: game !== null && !playable && !progress && Store.folder !== null
   readonly property string gameId: game ? game.id : ""
   function letterOf(game) { return Store.isFavorite(game) ? Icons.named("favorite") : game.letter }
   readonly property var letters: games.map(letterOf)
     .filter(function(letter, i, all) { return all.indexOf(letter) === i })
-  readonly property var hints: (game ? [
-    [["A"], I18n.t(isOpen ? "game.return" : "game.play")], [["X"], I18n.t("game.options")], [["LT", "RT"], I18n.t(byLetter ? "hint.letter" : "hint.page")]
+  readonly property var hints: searching ? [
+    [["A"], I18n.t(Gamepad.connected ? "hint.write" : "search.done")], [["B"], I18n.t("common.cancel")]
+  ] : (playable && !leaving ? [[["A"], I18n.t(isOpen ? "game.return" : "game.play")]] : installable ? [[["A"], I18n.t("game.install")]] : []).concat(game ? [
+    [["X"], I18n.t("game.options")], [["LT", "RT"], I18n.t(byLetter ? "hint.letter" : "hint.page")]
   ] : []).concat([
-    [["Y"], I18n.t("hint.sort")], [["LB", "RB"], I18n.t("hint.section")], [["Menu"], I18n.t("menu.title")], [["Tools"], I18n.t("menu.tools")], [["B"], I18n.t("common.back")]
+    [["LB", "RB"], I18n.t("hint.section")], [["Y"], I18n.t("hint.filter")],
+    [["Menu"], I18n.t("menu.title")], [["Tools"], I18n.t("menu.tools")],
+    [["B"], I18n.t(query ? "hint.clear" : "common.back")]
   ])
 
-  // The list changes after a game, or when it is sorted in another way.
+  // The list is read again after a game, and the available ones arrive later.
   property string held: Store.returned ? Store.returned[2] : ""
   property int place: 0
   function hold(index) {
@@ -36,9 +53,16 @@ Item {
   onGamesChanged: Qt.callLater(restore)
   Component.onCompleted: restore()
 
-  function turnPage(direction) {
-    const page = grid.columns * Math.max(1, Math.floor(grid.height / grid.cellHeight))
-    if (grid.count > 0) hold(Math.max(0, Math.min(grid.count - 1, grid.currentIndex + direction * page)))
+  property string heldBefore: ""
+  function search() {
+    if (query === "") heldBefore = gameId
+    pane.start()
+    searching = true
+  }
+  function clearSearch() {
+    if (query !== "") held = heldBefore
+    query = ""
+    searching = false
   }
 
   function toLetter(letter) {
@@ -47,7 +71,13 @@ Item {
     }
   }
 
+  function turnPage(direction) {
+    var page = grid.columns * Math.max(1, Math.floor(grid.height / grid.cellHeight))
+    if (grid.count > 0) hold(Math.max(0, Math.min(grid.count - 1, grid.currentIndex + direction * page)))
+  }
+
   function input(action) {
+    if (searching) { pane.input(action); return true }
     var at = game ? letters.indexOf(letterOf(game)) : 0
     if (action === "left") { if (grid.currentIndex % grid.columns > 0) hold(grid.currentIndex - 1) }
     else if (action === "right") {
@@ -76,20 +106,21 @@ Item {
     Label {
       id: total
       anchors.verticalCenter: parent.verticalCenter
-      text: I18n.tn("library.count", root.games.length)
+      width: Math.min(implicitWidth, toolbar.width - (root.byLetter ? Theme.px(260) : order.visible ? order.width + Theme.px(24) : 0))
+      elide: Text.ElideRight
+      text: I18n.tn(root.countKey, root.games.length) + (root.filter ? "  ·  " + root.filter : "")
+        + (root.query && !root.searching ? "  ·  “" + root.query.trim() + "”" : "")
       size: 24
       font.bold: true
-      transformOrigin: Item.Left
-      scale: root.byLetter ? 1 : Math.min(1, (toolbar.width - sorting.width - Theme.px(20)) / Math.max(1, width))
+      MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.filterRequested() }
     }
     Label {
-      id: sorting
+      id: order
       anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-      visible: !root.byLetter
+      visible: Store.order !== "name"
       text: I18n.t(Store.orders[Store.order].label) + "  ↓"
       size: 16
       color: Theme.text
-      MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.sortRequested() }
     }
     Row {
       anchors { right: parent.right; verticalCenter: parent.verticalCenter }
@@ -171,13 +202,32 @@ Item {
     }
   }
 
+  Label {
+    anchors { horizontalCenter: grid.horizontalCenter; top: grid.top; topMargin: Theme.px(120) }
+    visible: root.games.length === 0
+    text: I18n.t("library.noMatches")
+    size: 20
+    color: Theme.text
+  }
+
+  SearchPane {
+    id: pane
+    anchors.fill: detail
+    visible: root.searching
+    query: root.query
+    matched: root.games.length > 0
+    onEdited: query => { root.held = ""; root.place = 0; root.query = query }
+    onFinished: { root.held = root.gameId; root.searching = false }
+    onCancelled: root.clearSearch()
+  }
+
   Rectangle {
     id: detail
     x: root.width - width - Theme.px(24)
     y: Theme.px(58)
     width: Theme.px(400)
     height: root.height - y - Theme.px(60)
-    visible: root.game !== null
+    visible: root.game !== null && !root.searching
     color: Theme.bar
     radius: Theme.rounding
     border.width: Theme.px(2)
@@ -187,7 +237,7 @@ Item {
     FadeImage {
       id: banner
       anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.px(2) }
-      height: Math.min(Theme.px(210), detail.height - Theme.px(350))
+      height: Math.min(Theme.px(210), detail.height - Theme.px(382))
       sourceSize: Qt.size(0, height)
       source: root.game && root.game.hero ? "file://" + root.game.hero : ""
     }
@@ -206,7 +256,7 @@ Item {
         size: 24
         font.bold: true
         wrapMode: Text.Wrap
-        maximumLineCount: 3
+        maximumLineCount: root.playable ? 3 : 2
         elide: Text.ElideRight
       }
       Column {
@@ -214,16 +264,30 @@ Item {
         spacing: Theme.px(10)
         Repeater {
           model: root.game ? [
-            [I18n.t("game.activity"), Store.lastPlayedText(root.game)],
+            [I18n.t("game.activity"), root.playable || root.game.lastPlayed ? Store.lastPlayedText(root.game) : ""],
             [I18n.t("game.time"), Store.playtimeText(root.game)],
-            [I18n.t("game.disk"), Store.sizeText(root.game)],
-            [I18n.t("game.store"), Store.severalStores ? (root.game.versions || [root.game]).map(game => Store.storeNames[game.source]).join(", ") : ""]
-          ].filter(function(row) { return row[1] !== "" }) : []
+            [I18n.t(root.playable ? "game.disk" : "game.size"), root.playable && Store.isRemoving(root.game) ? I18n.t("uninstall.running") : Store.sizeText(root.game), root.installable && !Store.fits(root.game)]
+          ].concat(root.playable ? [
+            [I18n.t("game.store"), Store.severalStores ? (root.game.versions || [root.game]).map(game => Store.storeNames[game.source]).join(", ") : ""],
+            [I18n.t("cloud.title"), root.game.source === "steam" ? Store.cloudText(root.game) : ""],
+            [I18n.t("compat.version"), Store.managesSteam && root.game.source === "steam" ? Store.versionText(root.game) : ""]
+          ] : root.progress ? [
+            [I18n.t("game.download"), Store.percentOf(root.progress) + "%  ·  " + Store.progressText(root.progress)]
+          ] : [
+            [I18n.t("game.download"), Store.gigabytes(root.game.downloadGb)],
+            [I18n.t("game.installOn"), Store.folder ? Store.folderName(Store.folder) : ""]
+          ]).filter(function(row) { return row[1] !== "" }) : []
           Row {
             id: fact
             required property var modelData
             Label { width: Theme.px(120); text: fact.modelData[0]; size: 16; color: Theme.text }
-            Label { text: fact.modelData[1]; size: 16 }
+            Label {
+              width: facts.width - Theme.px(120)
+              text: fact.modelData[1]
+              size: 16
+              elide: Text.ElideRight
+              color: fact.modelData[2] ? Theme.alert : Theme.strong
+            }
           }
         }
       }
@@ -234,7 +298,8 @@ Item {
       spacing: Theme.px(12)
       ActionButton {
         width: (buttons.width - buttons.spacing) / 2
-        key: "A"; text: I18n.t(root.isOpen ? "game.return" : "game.play"); primary: true
+        key: "A"; text: I18n.t(root.isOpen ? "game.return" : root.playable ? "game.play" : "game.install"); primary: true
+        enabled: root.playable && !root.leaving || root.installable
         onClicked: root.playRequested(root.game)
       }
       ActionButton {

@@ -9,8 +9,8 @@ A full-screen, gamepad-first game launcher for Omarchy, like SteamOS's console
 mode. It is a Quickshell shell of its own: it replaces Omarchy's shell while in
 use and exits when a game starts, leaving its memory to the game.
 
-Scope: games that are already installed. Browsing, buying or installing games is
-out of scope for now.
+Scope: playing the games that are installed, and installing and uninstalling Steam's.
+Browsing or buying games, and installing from other stores, is out of scope for now.
 
 ## Priorities, in order
 
@@ -40,7 +40,7 @@ out of scope for now.
 | `shell/shell.qml` | Window, IPC, Hyprland events |
 | `shell/PadSocket.qml` | What the gamepad service sends, for the launcher and the tools |
 | `shell/Launcher.qml` | Input routing, menus, sections |
-| `shell/HomeView.qml`, `LibraryView.qml` | The two sections |
+| `shell/HomeView.qml`, `LibraryView.qml`, `SearchPane.qml`, `DownloadsView.qml` | The sections, and the letters to search. Installed and Library share the second |
 | `shell/UpdateDialog.qml` | A new version and its notes |
 | `shell/IdleArt.qml` | The artwork shown while idle, when turned on |
 | `shell/tools.qml`, `Tools.qml`, `ToolsKeyboard.qml`, `Controls.qml` | Tools panel, a separate process |
@@ -62,6 +62,29 @@ How the pieces talk:
 - **Scripts → launcher**: Quickshell IPC, target `launcher`: `status`, `hide`,
   `back`, `close`, `locked`, `lockFailed`, `input`.
 - **Library**: `omachine-library` prints the installed games as JSON and exits.
+  With `--available` it prints the ones that could be installed instead, and with
+  `--downloads` how Steam's installs and updates are going. Never remove an update:
+  `app_uninstall` would delete the game. The launcher repeats the last one
+  while there is one, and when Steam writes to `content_log.txt`.
+- **Managing Steam**: installing, updates, uninstalling and compatibility are experimental
+  and off by default. All of it goes behind `Store.managesSteam`: without it neither
+  `--available` nor `--downloads` runs, and playing must never depend on it.
+- **Installing**: `omachine-steam` gives Steam its own console commands and keeps its
+  window out of the way. They aren't documented: `app_install` also puts first a game
+  that was already in the queue, `app_update_cancel 2` pauses the one downloading,
+  whichever it is, and `app_download_enable 0` pauses them all. Any `app_install`
+  undoes that last one, so `only` waits for its games to end and pauses again;
+  `omachine-steam-stopped`, in the runtime directory, remembers it. `app_uninstall` asks
+  nothing and deletes the Proton prefix too, so always confirm first.
+- **Compatibility**: `app_change_compat_tool <app> <tool> "" 250` does what Steam's own
+  dialog does, and an empty tool means automatic. The tools come from app 891390 of
+  Steam's catalogue and from `compatibilitytools.d`; `native` is Steam's alias for
+  running the Linux version. When the other platform's files are needed Steam notices a
+  few seconds later and would wait hours, so the game is then put first in the queue.
+  `config.vdf` is only read, and only for `CompatToolMapping`.
+- **Steam Cloud**: read from `localconfig.vdf`, which says "synchronized" even for games with
+  nothing in the cloud. Only call it up to date when `remotecache.vdf` lists files and is
+  newer than the last time it was played, and never promise that a save is safe.
 - **Launching**: the launcher starts `omachine-run`, which outlives it, waits
   for the game and opens the launcher again. The game travels in the environment
   (`OMACHINE_GAME`), never in the arguments, which other users can read.
@@ -155,8 +178,8 @@ What may keep running:
 - Tested with Xbox controllers. Others are mapped by position, or by letter on
   Nintendo's; the README lists what has been confirmed.
 - Gamepads that don't report `BTN_SOUTH` and `BTN_EAST` are ignored.
-- Steam's progress is read from its logs, since it offers no API for it. A change
-  in Steam can break it.
+- Steam's progress and queue are read from its logs, since it offers no API for them.
+  A change in Steam can break it.
 - An app already open in a terminal on the desktop can't be recognized as a tool.
 - Plurals only have `one` and `other` forms.
 

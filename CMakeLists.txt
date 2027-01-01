@@ -13,7 +13,7 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse-simple)
 add_compile_options(-Wall -Wextra)
 
-add_library(library STATIC src/library.cpp src/vdf.cpp src/art.cpp)
+add_library(library STATIC src/library.cpp src/steam_catalog.cpp src/vdf.cpp src/art.cpp)
 target_include_directories(library PUBLIC src)
 target_link_libraries(library PUBLIC Qt6::Core)
 

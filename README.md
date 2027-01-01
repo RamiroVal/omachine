@@ -110,8 +110,8 @@ is already open.
 | Game options | X | X |
 | Menu | Menu (≡) | M |
 | Switch section | LB / RB | Tab |
-| Jump by letter | LT / RT | Page Up / Page Down |
-| Sort the library | Y | F |
+| Jump by letter, or by page | LT / RT | Page Up / Page Down |
+| Search, sort and filter the library | Y | F |
 | Tools | View + Menu (⧉ + ≡) | Super + S |
 | Screenshot | View + RB (⧉ + RB) | Print |
 | Search in the tools | Left from the first app, then A | Left from the first app, then Enter |
@@ -136,8 +136,27 @@ other language it is in English.
 Home shows the games played last, as many as fit and at least 12, and "See all" when
 there are more; the library has them all.
 
+### Managing Steam's games (experimental)
+
+> [!WARNING]
+> This is experimental: use it at your own risk, and back up the saved games you care
+> about first. Omachine is not affiliated with Steam or Valve.
+
+Omachine can also install, update and uninstall Steam's games, and change their version
+of Proton. It is off until you choose Menu > Stores > Steam > Manage, because Steam has
+no official way to do it: a change in Steam can break it at any time. Playing doesn't
+depend on it.
+
+With it on, Library adds the Steam games you haven't installed, and Downloads shows
+what Steam is downloading. Steam does the work, so it has to be open.
+
+Uninstalling a game also deletes its Proton folder, where many Windows games keep their
+saves: the ones that aren't in Steam Cloud are lost. Omachine asks first, and tells what
+it knows about the game's Steam Cloud, but that is no guarantee that a save is there.
+
 The top bar shows the CPU and GPU temperature, the RAM in use, the gamepad (with
-its battery when wireless), the computer's battery if it has one, and the time.
+its battery when wireless), the computer's battery if it has one, and the time. While
+Omachine manages Steam, also how full its disks are.
 
 ## Gamepads
 
@@ -323,6 +342,6 @@ or some shadows.
 
 ## License
 
-[MIT](LICENSE). Omachine is not affiliated with Omarchy, Valve, Epic Games, GOG or
-Heroic. Game artwork, in the screenshots too, belongs to its owners and is not covered
-by this license.
+[MIT](LICENSE). Omachine is not affiliated with Omarchy, Valve, Epic Games, GOG,
+Amazon or Heroic. Game artwork, in the screenshots too, belongs to its owners and is not
+covered by this license.

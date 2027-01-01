@@ -2,6 +2,9 @@
 
 hidden="special:omachine"
 
+# Exists while everything is paused, with the games that the user wants anyway.
+stopped="$XDG_RUNTIME_DIR/omachine-steam-stopped"
+
 release() {
   local who="${1:-}"
   hyprctl eval "
@@ -13,6 +16,59 @@ release() {
         end
       end
     end" >/dev/null
+}
+
+tell() {
+  local word
+  (($#)) || exit 1
+  for word in "$@"; do
+    [[ $word =~ ^(\+[a-z_]+|[0-9]+)$ ]] || exit 1
+  done
+  send "$@"
+}
+
+# With Steam already open, any command brings its window forward.
+send() {
+  local who="tell-$$"
+  "$0" hide "$who"
+  setsid uwsm-app -- steam -silent "$@" >/dev/null 2>&1 </dev/null &
+  sleep 10
+  release "$who"
+}
+
+orders() {
+  orders=()
+  while (($# >= 2)); do
+    orders+=(+app_install "$1" "$2")
+    shift 2
+  done
+}
+
+# Steam can only pause everything, and installing one game resumes the rest: pause again when it ends.
+stop_after() {
+  local line app events tail_pid
+  local -A begun=()
+  while [[ -s $stopped && $(<"$stopped.by") == "$$" ]]; do
+    if [[ -z ${events:-} ]]; then
+      exec {events}< <(exec tail -c "+$(($1 + 1))" -F "$log" 2>/dev/null)
+      tail_pid=$!
+    fi
+    if read -r -t 5 -u "$events" line; then
+      [[ $line =~ AppID\ ([0-9]+)\ state\ changed\ :\ (.*) ]] || continue
+      app="${BASH_REMATCH[1]}"
+      grep -qx "$app" "$stopped" || continue
+      if [[ ${BASH_REMATCH[2]} == *"Update Queued"* ]]; then
+        begun[$app]=1
+      elif [[ -n ${begun[$app]:-} ]]; then
+        sed -i "/^$app\$/d" "$stopped"
+      fi
+    elif ((SECONDS > 60)); then
+      pgrep -u "$UID" -x steam >/dev/null || break
+      ((${#begun[@]})) || : >"$stopped"
+    fi
+  done
+  [[ -n ${tail_pid:-} ]] && kill "$tail_pid" 2>/dev/null
+  [[ -e $stopped && ! -s $stopped && $(<"$stopped.by") == "$$" ]] && tell +app_download_enable 0
 }
 
 case "${1:-}" in
@@ -27,12 +83,50 @@ hide)
     omachine_steam.who = '${2:?}'" >/dev/null
   ;;
 release) release "${2:-}" ;;
+# Steam puts first the last game it is told to install, even one it already had.
+queue)
+  rm -f "$stopped" "$stopped.by"
+  orders "${@:2}"
+  tell "${orders[@]}"
+  ;;
+# The same, leaving the rest paused.
+only)
+  log="$HOME/.local/share/Steam/logs/content_log.txt"
+  size="$(stat -c %s "$log" 2>/dev/null || echo 0)"
+  orders "${@:2}"
+  touch "$stopped"
+  wanted="$(printf '%s\n' "${orders[@]}" | sed -n '2~3p' | sort -u - "$stopped")"
+  echo "$wanted" >"$stopped"
+  echo "$$" >"$stopped.by"
+  tell "${orders[@]}" &
+  stop_after "$size"
+  wait
+  ;;
+# Steam only takes one game out of the queue: the one it is downloading. 2 is "paused".
+pause) tell +app_update_cancel 2 0 ;;
+stop)
+  : >"$stopped"
+  echo stop >"$stopped.by"
+  tell +app_download_enable 0
+  # Newer than Steam, in case this opened it.
+  [[ -e $stopped ]] && touch "$stopped"
+  ;;
+resume)
+  rm -f "$stopped" "$stopped.by"
+  tell +app_download_enable 1
+  ;;
+remove) tell +app_uninstall "${2:?}" ;;
+# Without a tool, Steam chooses. 250 is the priority of what the user chooses in Steam.
+compat)
+  [[ $2 =~ ^[0-9]+$ && ${3:-} =~ ^([A-Za-z0-9_][A-Za-z0-9_.\ -]*)?$ ]] || exit 1
+  send +app_change_compat_tool "$2" "${3:-}" "" 250
+  ;;
 open)
   release
   exec steam "${2:?}"
   ;;
 *)
-  echo "usage: omachine-steam hide <who> | release [who] | open <url>" >&2
+  echo "usage: omachine-steam hide <who> | release [who] | queue <app> <folder>... | only <app> <folder>... | pause | stop | resume | remove <app> | compat <app> [tool] | open <url>" >&2
   exit 1
   ;;
 esac

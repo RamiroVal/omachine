@@ -189,5 +189,63 @@ $home failed"
 
 [[ $(stat -c %a "$(find "$tmp" -name launch.log | head -1)") == 600 ]] || { echo "FAIL other users can read launch.log"; failed=1; }
 
+reset
+stub uwsm-app 'shift; echo "app $*" >>"$STATE/log"'
+"$here/omachine-steam" queue 7 1 8 0
+/usr/bin/sleep 0.1
+[[ $(cat "$STATE/log") == "app steam -silent +app_install 7 1 +app_install 8 0" ]] || { echo "FAIL install: $(cat "$STATE/log")"; failed=1; }
+[[ $(tr -d '\n' <"$STATE/hypr") == "set_enabled(true)set_enabled(false)" ]] || { echo "FAIL install window: $(cat "$STATE/hypr")"; failed=1; }
+reset
+marker="$XDG_RUNTIME_DIR/omachine-steam-stopped"
+says() { echo "[x] AppID $1 state changed : $2" >>"$logs/content_log.txt"; }
+is() { [[ $(cat "$STATE/log") == "$2" ]] || { echo "FAIL $1: $(cat "$STATE/log")"; failed=1; }; }
+: >"$logs/content_log.txt"
+touch "$STATE/steam"
+"$here/omachine-steam" stop
+/usr/bin/sleep 0.1
+is "pauses everything" "app steam -silent +app_download_enable 0"
+: >"$STATE/log"
+says 7 "Fully Installed,"
+"$here/omachine-steam" only 7 1 & only=$!
+/usr/bin/sleep 0.4
+says 7 "Update Required,Update Queued,Update Running,"
+"$here/omachine-steam" only 8 0 & other=$!
+/usr/bin/sleep 0.4
+says 8 "Update Required,Update Queued,Update Running,"
+says 7 "Update Required,Update Queued,"
+says 8 "Fully Installed,"
+/usr/bin/sleep 0.4
+[[ $(cat "$marker") == 7 ]] || { echo "FAIL still wants 7: $(cat "$marker")"; failed=1; }
+is "leaves the rest for later" $'app steam -silent +app_install 7 1\napp steam -silent +app_install 8 0'
+says 7 "Fully Installed,"
+timeout 8 tail --pid="$only" --pid="$other" -f /dev/null
+/usr/bin/sleep 0.2
+is "pauses again when they end" $'app steam -silent +app_install 7 1\napp steam -silent +app_install 8 0\napp steam -silent +app_download_enable 0'
+[[ -e $marker ]] || { echo "FAIL forgot that it was paused"; failed=1; }
+
+: >"$STATE/log"
+"$here/omachine-steam" only 7 1 & only=$!
+/usr/bin/sleep 0.4
+"$here/omachine-steam" queue 7 1 9 0
+timeout 8 tail --pid="$only" -f /dev/null
+says 7 "Update Queued,"; says 7 "Fully Installed,"
+/usr/bin/sleep 0.2
+is "resumes everything" $'app steam -silent +app_install 7 1\napp steam -silent +app_install 7 1 +app_install 9 0'
+[[ ! -e $marker ]] || { echo "FAIL still paused"; failed=1; }
+reset
+"$here/omachine-steam" remove 7
+/usr/bin/sleep 0.1
+[[ $(cat "$STATE/log") == "app steam -silent +app_uninstall 7" ]] || { echo "FAIL uninstall: $(cat "$STATE/log")"; failed=1; }
+reset
+"$here/omachine-steam" compat 7 GE-Proton10-1
+/usr/bin/sleep 0.1
+[[ $(cat "$STATE/log") == "app steam -silent +app_change_compat_tool 7 GE-Proton10-1  250" ]] || { echo "FAIL compatibility: $(cat "$STATE/log")"; failed=1; }
+reset
+"$here/omachine-steam" compat 7 '+quit' && { echo "FAIL runs any command"; failed=1; }
+"$here/omachine-steam" compat 'x' proton_11 && { echo "FAIL changes anything"; failed=1; }
+"$here/omachine-steam" remove '7 +quit' && { echo "FAIL uninstalls anything"; failed=1; }
+"$here/omachine-steam" queue '7; true' 1 && { echo "FAIL installs anything"; failed=1; }
+[[ -s $STATE/log ]] && { echo "FAIL ran: $(cat "$STATE/log")"; failed=1; }
+
 ((failed)) || echo "all good"
 exit "$failed"

@@ -25,6 +25,10 @@ Singleton {
     return list
   }
 
+  readonly property var disks: Store.disks.map(function(disk) {
+    return { name: (disk.disk || I18n.t("machine.disk")).toUpperCase(), used: Store.usedShare(disk), alert: disk.freeGb < 10 }
+  })
+
   function battery(name, device) {
     var percent = Math.round(device.percentage * 100)
     return { name: name, value: percent + "%", alert: percent <= 15 && device.state !== UPowerDeviceState.Charging }
