@@ -3,9 +3,10 @@ import QtQuick
 Item {
   id: root
 
-  readonly property var game: Store.launching
+  readonly property var game: Store.launching || Store.closing
   property var shown: null
-  onGameChanged: if (game) shown = game
+  onGameChanged: if (game) { shown = game; closing = Store.launching === null }
+  property bool closing: false
 
   opacity: game ? 1 : 0
   visible: opacity > 0
@@ -36,13 +37,13 @@ Item {
     }
     Label {
       anchors.horizontalCenter: parent.horizontalCenter
-      text: root.shown ? I18n.t("game.opening", root.shown.title) : ""
+      text: root.shown ? I18n.t(root.closing ? "game.closing" : "game.opening", root.shown.title) : ""
       size: 24
       font.bold: true
     }
     Label {
       anchors.horizontalCenter: parent.horizontalCenter
-      text: I18n.message(Store.launchStatus)
+      text: root.closing ? "" : I18n.message(Store.launchStatus)
       visible: text !== ""
       size: 16
       color: Theme.text
@@ -72,7 +73,7 @@ Item {
   }
   Hints {
     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-    hints: [[["B"], I18n.t("hint.hide")]]
+    hints: [[["B"], I18n.t(root.closing ? "common.cancel" : "hint.hide")]]
   }
   MouseArea { anchors.fill: parent; enabled: root.game !== null }
 }

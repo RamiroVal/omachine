@@ -41,10 +41,11 @@ out of scope for now.
 | `shell/PadSocket.qml` | What the gamepad service sends, for the launcher and the tools |
 | `shell/Launcher.qml` | Input routing, menus, sections |
 | `shell/HomeView.qml`, `LibraryView.qml` | The two sections |
+| `shell/IdleArt.qml` | The artwork shown while idle, when turned on |
 | `shell/tools.qml`, `Tools.qml`, `ToolsKeyboard.qml`, `Controls.qml` | Tools panel, a separate process |
 | `shell/osd.qml`, `Osd.qml` | Volume and brightness indicator, a separate process |
 | `shell/Store.qml` | Games, settings, launching. Singleton |
-| `shell/Theme.qml`, `I18n.qml`, `Sounds.qml`, `Machine.qml`, `Gamepad.qml`, `IdleLock.qml` | Theme, language, sounds, sensors, gamepad family, idle lock. Singletons |
+| `shell/Theme.qml`, `I18n.qml`, `Sounds.qml`, `Machine.qml`, `Gamepad.qml`, `IdleLock.qml`, `Clock.qml` | Theme, language, sounds, sensors, gamepad family, idle lock, time. Singletons |
 | `src/` | C++ helpers, built into `shell/bin/` |
 | `bin/` | Bash: opening, running games, swapping shells, Steam's window, tools |
 | `hypr/console.lua` | Key bindings and window placement in console mode |
@@ -63,6 +64,9 @@ How the pieces talk:
 - **Launching**: the launcher starts `omachine-run`, which outlives it, waits
   for the game and opens the launcher again. The game travels in the environment
   (`OMACHINE_GAME`), never in the arguments, which other users can read.
+- **Open games**: while a game runs, its `omachine-run` keeps a file in
+  `$XDG_RUNTIME_DIR/omachine-games/`. `omachine-games` lists, shows and closes them, and
+  each one that isn't shown waits in a workspace of its own.
 - **Console mode**: `omachine-console` runs as a transient systemd unit that
   restores Omarchy's shell even if the launcher fails.
 - **Reloads**: when Hyprland reloads it forgets our keys and Lua state but stays in our
@@ -78,7 +82,7 @@ What may keep running:
 
 | Process | Lifetime |
 |---|---|
-| `omachine-pad` | Always. In a game it only listens for Xbox, View and Menu |
+| `omachine-pad` | Always. In a game it only listens for Xbox, View and Menu, and for RB while View is held |
 | `omachine-run`, `omachine-console` | During the game and console mode |
 | `omachine-stats`, `omachine-sound` | While the interface that uses them is open |
 | `omachine-library`, `omachine-art` | Run once and exit |
@@ -278,6 +282,8 @@ and "Should work, not tested" otherwise. Mention the issue in the pull request.
 - Merging into `main` publishes that version by itself once the tests pass. Its notes are the
   pull request's description, without the `Testing` and `Other changes` sections. Asking the
   marketplace to update is still done by hand.
-- The tests also run every Monday on `dev`, to notice changes in Arch and Omarchy.
+- The tests use the packages of Omarchy's stable channel. They also run every Monday on
+  `main`, so that the badge says whether the published version works with today's. GitHub
+  turns that off after 60 days without activity: enable `Weekly` again in Actions.
 - Only contribute code you have the right to share, and name its source if it is
   adapted from another project.

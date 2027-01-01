@@ -8,13 +8,24 @@ Item {
   readonly property string title: typeof heading === "function" ? heading() : heading
   property var build: null
   property int index: 0
+  property var previous: []
   readonly property var entries: opened && build ? build() : []
 
   function open(name, builder) {
+    previous = opened ? previous.concat([{ heading: heading, build: build, index: index }]) : []
     heading = name
     index = 0
     build = builder
     opened = true
+  }
+
+  function back() {
+    if (previous.length === 0) { opened = false; return }
+    const menu = previous[previous.length - 1]
+    previous = previous.slice(0, -1)
+    heading = menu.heading
+    build = menu.build
+    index = Math.min(menu.index, entries.length - 1)
   }
 
   function run(entry) {
@@ -28,14 +39,15 @@ Item {
     if (action === "up") index = Math.max(0, index - 1)
     else if (action === "down") index = Math.min(entries.length - 1, index + 1)
     else if (action === "accept") run(entries[index])
-    else if (action === "back" || action === "menu" || action === "options") opened = false
+    else if (action === "back") back()
+    else if (action === "menu" || action === "options") opened = false
   }
 
   property var shownEntries: []
   // As tall as Omarchy's rows, unless there are too many to leave the bars in sight.
   readonly property real rowHeight: {
     var room = height - Theme.px(2 * 64 + 48) - caption.height
-    return Math.floor(Math.max(Theme.px(36), Math.min(Theme.px(52), room / Math.max(1, shownEntries.length))))
+    return Math.floor(Math.max(Theme.px(32), Math.min(Theme.px(52), room / Math.max(1, shownEntries.length))))
   }
   readonly property bool hasIcons: shownEntries.some(function(entry) { return entry.icon !== undefined })
   onEntriesChanged: if (opened) shownEntries = entries

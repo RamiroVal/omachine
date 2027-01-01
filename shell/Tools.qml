@@ -9,6 +9,7 @@ Rectangle {
   signal closeRequested()
   property var dialog: null
   property bool searching: false
+  readonly property bool listening: search.activeFocus
   property int index: 0
   property bool onControls: false
   // The gamepad's way to the search: left of the first app, and then the letters.
@@ -49,7 +50,7 @@ Rectangle {
         if (root.surveyed) return
         root.surveyed = true
         root.searching = !root.windows.some(window => window.place === "open")
-        if (root.searching) search.forceActiveFocus()
+        search.forceActiveFocus()
       }
     }
   }
@@ -95,6 +96,7 @@ Rectangle {
       var stored = I18n.parse(text())
       Sounds.enabled = stored.sounds !== false
       I18n.chosen = stored.language || ""
+      Theme.size = Theme.sizeFrom(stored)
     }
   }
   Component.onCompleted: { try { used = JSON.parse(history.text()) } catch (error) { used = [] } }
@@ -210,7 +212,7 @@ Rectangle {
     anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: Theme.px(8); topMargin: Theme.px(6) }
     height: Theme.px(54)
     focused: root.onControls
-    narrow: root.width < Theme.px(1240)
+    narrow: root.width < Theme.px(1300)
   }
 
   Rectangle {

@@ -57,6 +57,7 @@ add_test(NAME install_service_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/install_se
 add_test(NAME install_unit_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/install_unit_tests.sh)
 add_test(NAME install_lock_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/install_lock_tests.sh)
 add_test(NAME run_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/run_tests.sh)
+add_test(NAME games_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/games_tests.sh)
 add_test(NAME console_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/console_tests.sh)
 add_test(NAME helper_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/helper_tests.sh)
 add_test(NAME release_tests COMMAND ${CMAKE_SOURCE_DIR}/tests/release_tests.sh)

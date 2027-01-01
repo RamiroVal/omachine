@@ -6,6 +6,12 @@ case "${1:-}" in
 # Hyprland throws away what its commands print.
 bar) exec systemd-cat -t omachine quickshell -n -p "$here/../shell/tools.qml" ;;
 open)
+  # From the tools, Omachine is the way back to the launcher, never the way out.
+  if [[ $2 == omachine.desktop ]]; then
+    "$here/omachine-console" tools
+    pgrep -u "$UID" -f 'quickshell -n -p .*/shell/shell\.qml$' >/dev/null && exit 0
+    exec uwsm-app -- "$here/omachine"
+  fi
   id="${2%.desktop}"
   id="${id//[^A-Za-z0-9_.]/_}"
   hyprctl eval "omachine.expect('$id')" >/dev/null

@@ -9,7 +9,7 @@ english=shell/i18n/en.json
 known="$(jq -r 'keys[]' "$english" | sort)"
 
 prefixes="$(sed 's/\..*//' <<<"$known" | sort -u | paste -sd'|')"
-used="$(grep -rhoE "\"($prefixes)\.[A-Za-z]+\"" shell/*.qml | tr -d '"'; grep -hoE 'status\.[A-Za-z]+' bin/omachine-run)"
+used="$(grep -rhoE "\"($prefixes)\.[A-Za-z]+\"" shell/*.qml | tr -d '"'; grep -hoE '\bstatus\.[A-Za-z]+' bin/omachine-run; grep -oP '^ *say \K[A-Za-z.]+' bin/omachine-screenshot)"
 # omachine-run appends "At" when it knows the percentage.
 used="$(printf '%s\nstatus.shadersAt\nlanguage.name\n' "$used" | sort -u)"
 missing="$(comm -13 <(echo "$known") <(echo "$used"))"

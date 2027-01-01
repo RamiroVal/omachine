@@ -80,6 +80,10 @@ void PadMapper::event(int type, int code, int value, int64_t now, Actions &out)
             updateDirection(now, out);
             return;
         } else if (code == BTN_TL || code == BTN_TR) {
+            if (code == BTN_TR && down && m_viewDown) {
+                out.emplace_back("screenshot");
+                return;
+            }
             const char *action = code == BTN_TL ? "prevTab" : "nextTab";
             if (down)
                 out.emplace_back(action);

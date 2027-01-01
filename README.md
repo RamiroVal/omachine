@@ -50,7 +50,8 @@ starts, leaving all its memory to the game.
   </tr>
 </table>
 
-The tools open over the game: volume, brightness, microphone, music and your apps.
+The tools open over the game with **View + Menu** (⧉ + ≡), or **Super + S** on the keyboard:
+volume, brightness, microphone, music, screenshots and your apps.
 
 ![The tools panel](docs/images/tools.webp)
 
@@ -100,12 +101,15 @@ is already open.
 |---|---|---|
 | Move | D-pad or stick | Arrows |
 | Play / select | A | Enter, Space |
-| Back / exit | B | Esc |
+| Back | B | Esc |
+| Exit to the desktop | Xbox or PS button | Super + Esc, or Esc at home |
 | Game options | X | X |
 | Menu | Menu (≡) | M |
 | Switch section | LB / RB | Tab |
 | Jump by letter | LT / RT | Page Up / Page Down |
+| Sort the library | Y | F |
 | Tools | View + Menu (⧉ + ≡) | Super + S |
+| Screenshot | View + RB (⧉ + RB) | Print |
 | Search in the tools | Left from the first app, then A | Left from the first app, then Enter |
 
 The Xbox (or PS) button opens Omachine from the desktop and closes it when it
@@ -125,8 +129,8 @@ It speaks Omarchy's language, or the system's (`LANG`) without one, and follows 
 live. Menu > Language picks another. For now there are English and Spanish; with any
 other language it is in English.
 
-Home shows the 12 games played last, and "See all" when there are more; the library
-has them all.
+Home shows the games played last, as many as fit and at least 12, and "See all" when
+there are more; the library has them all.
 
 The top bar shows the CPU and GPU temperature, the RAM in use, the gamepad (with
 its battery when wireless), the computer's battery if it has one, and the time.
@@ -164,7 +168,8 @@ src/          omachine-library, the scanner (C++ and Qt Core): prints the
               installed games as JSON and exits
               omachine-art, which downloads missing artwork once and exits
               omachine-pad, the gamepad service (C++ without Qt): the only one
-              always running; in a game it only listens for the Xbox, View and Menu buttons
+              always running; in a game it only listens for the Xbox, View and Menu buttons,
+              and for RB while View is held
               omachine-sound, the interface sounds, synthesized in memory: runs
               while the launcher or the tools are open
               omachine-stats, the sensors: runs while the launcher is visible
@@ -172,6 +177,8 @@ tests/        Tests for the scanner, artwork, gamepad, game runner and console m
 bin/          omachine, which opens or closes the launcher
               omachine-run, which starts a game, waits for it and returns
               omachine-console, which swaps one shell for the other
+              omachine-games, which lists, shows and closes the open games
+              omachine-screenshot, which saves what is on screen
               omachine-steam, which hides Steam's window
               omachine-tools, the tools; omachine-media, the media keys
 bin/look      Draws the launcher into an image, without using the screen
@@ -292,7 +299,8 @@ LOOK_SIZE=1366x768 bin/look --tools /tmp/close.png discard     # its dialog
 
 The words after the image are the actions to take first: `left`, `right`, `up`,
 `down`, `accept`, `back`, `options`, `menu`, `nextTab`, `prevTab`, `nextLetter`,
-`prevLetter`, and `launching` for the screen shown while a game opens. With `--tools`:
+`prevLetter`, `launching` for the screen shown while a game opens, and `art` for the
+artwork shown while idle. With `--tools`:
 `left`, `right`, `up`, `down`, `discard`, `back` and `search`.
 
 | Variable | Example | Default |

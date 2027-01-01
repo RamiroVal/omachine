@@ -1,0 +1,33 @@
+name: Weekly
+
+# Omarchy changes without us. GitHub only follows the schedule written in main, and turns off
+# the whole file after 60 days without activity: that's why it has its own.
+on:
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  main:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # As a run of its own on main, it counts for the badge in the README.
+      - name: Test the published version
+        run: |
+          since="$(date -u +%FT%TZ)"
+          gh workflow run tests.yml --ref main
+          for _ in {1..30}; do
+            sleep 5
+            run="$(gh run list --workflow tests.yml --branch main --event workflow_dispatch --created ">=$since" \
+              --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+            [[ -n $run ]] && break
+          done
+          gh run watch "${run:?the tests did not start}" --exit-status --interval 30

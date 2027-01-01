@@ -14,6 +14,8 @@ elif [[ ${1:-} == --log ]]; then
   exec "$here/omachine-log" "${@:2}"
 elif [[ ${1:-} == --tools ]]; then
   exec "$here/omachine-console" tools
+elif [[ ${1:-} == --screenshot ]]; then
+  exec "$here/omachine-screenshot" "${@:2}"
 elif [[ ${1:-} == --status ]]; then
   exec quickshell ipc -p "$shell" call launcher status "${2:-}" >/dev/null 2>&1
 elif [[ ${1:-} == --hide ]]; then
@@ -24,4 +26,6 @@ elif [[ ${1:-} == --return ]]; then
 else
   quickshell ipc -p "$shell" call launcher close >/dev/null 2>&1 && exit 0
 fi
+OMACHINE_OPEN="$("$here/omachine-games" list)"
+export OMACHINE_OPEN
 exec quickshell -n -p "$shell"

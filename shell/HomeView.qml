@@ -9,22 +9,26 @@ Item {
 
   property int index: 0
   property real shift: 0
-  readonly property var shown: Store.recentGames.slice(0, 12)
-  readonly property int hiddenGames: Store.games.length - shown.length
+  // Enough to fill the row, which on a wide screen or with a small interface takes more.
+  function roomIn(width) { return Math.max(12, Math.floor((width - Theme.px(34)) / Theme.px(122))) }
+  readonly property int room: roomIn(width)
+  readonly property var shown: Store.recentGames.slice(0, room)
+  readonly property int hiddenGames: Store.recentGames.length - shown.length
   readonly property int last: shown.length - (hiddenGames > 0 ? 0 : 1)
   readonly property int position: Math.min(index, last)
   readonly property bool onAll: hiddenGames > 0 && position === last
   readonly property var game: shown[position] || null
+  readonly property bool isOpen: game !== null && Store.openId(game) !== ""
   readonly property string gameId: game ? game.id : ""
-  readonly property var hints: onAll ? [
-    [["A"], I18n.t("home.all")], [["LB", "RB"], I18n.t("hint.section")], [["Menu"], I18n.t("menu.title")], [["Tools"], I18n.t("menu.tools")], [["B"], I18n.t("common.exit")]
+  readonly property var hints: (onAll ? [
+    [["A"], I18n.t("home.all")], [["LB", "RB"], I18n.t("hint.section")], [["Menu"], I18n.t("menu.title")], [["Tools"], I18n.t("menu.tools")]
   ] : [
-    [["A"], I18n.t("game.play")], [["X"], I18n.t("game.options")], [["LB", "RB"], I18n.t("hint.section")], [["Menu"], I18n.t("menu.title")], [["Tools"], I18n.t("menu.tools")], [["B"], I18n.t("common.exit")]
-  ]
+    [["A"], I18n.t(isOpen ? "game.return" : "game.play")], [["X"], I18n.t("game.options")], [["LB", "RB"], I18n.t("hint.section")], [["Menu"], I18n.t("menu.title")], [["Tools"], I18n.t("menu.tools")]
+  ]).concat(Gamepad.connected ? [] : [[["B"], I18n.t("menu.desktop")]])
 
   function input(action) {
     if (action === "left") index = Math.max(0, position - 1)
-    else if (action === "right") index = Math.min(last, position + 1)
+    else if (action === "right") index = Math.max(0, Math.min(last, position + 1))
     else return false
     return true
   }
@@ -37,7 +41,7 @@ Item {
     function onLaunchingChanged() { if (Store.launching) root.kept = Store.launching.id }
     function onGamesChanged() {
       if (root.kept === "") return
-      var at = root.shown.findIndex(function(game) { return game.id === root.kept })
+      var at = root.shown.findIndex(function(game) { return Store.isAny(game, root.kept) })
       if (at >= 0) root.index = at
       root.kept = ""
     }
@@ -118,7 +122,7 @@ Item {
 
       Chip {
         visible: root.game !== null
-        text: root.game ? Store.storeNames[root.game.source] : ""
+        text: root.game ? Store.storeText(root.game) : ""
         size: 13
       }
       Label {
@@ -135,7 +139,7 @@ Item {
         spacing: Theme.px(14)
         Label {
           visible: root.game !== null
-          text: root.game && (root.game.lastPlayed || root.game.playtimeMinutes) ? I18n.t("game.continue") : I18n.t("game.start")
+          text: root.isOpen ? I18n.t("game.running") : root.game && (root.game.lastPlayed || root.game.playtimeMinutes) ? I18n.t("game.continue") : I18n.t("game.start")
           size: 15
           font.bold: true
           font.letterSpacing: Theme.px(1)
@@ -144,7 +148,7 @@ Item {
         Label {
           size: 15
           text: root.game ? [Store.playtimeText(root.game), Store.lastPlayedText(root.game), Store.sizeText(root.game)]
-            .filter(function(part) { return part !== "" }).map(function(part) { return "·  " + part }).join("  ") : I18n.tn("library.count", Store.games.length)
+            .filter(function(part) { return part !== "" }).map(function(part) { return "·  " + part }).join("  ") : I18n.tn("library.count", Store.recentGames.length)
         }
       }
     }

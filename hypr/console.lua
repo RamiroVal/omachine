@@ -71,11 +71,18 @@ local function define_keys()
   hl.define_submap(MAP, function()
     keep_hardware_keys()
     hl.bind("SUPER + S", function() M.tools() end, { description = "Tools" })
+    hl.bind("PRINT", hl.dsp.exec_cmd("'" .. M.bin .. "/omachine-screenshot'"), { description = "Screenshot" })
     hl.bind("SUPER + ESCAPE", hl.dsp.exec_cmd("'" .. M.bin .. "/omachine-console' exit"), { description = "Back to desktop" })
     hl.bind("SUPER + W", in_tools(hl.dsp.window.close()))
     hl.bind("SUPER + Q", in_tools(hl.dsp.window.close()))
     hl.bind("SUPER + F", in_tools(hl.dsp.window.fullscreen({ mode = "maximized" })))
-    hl.bind("ALT + TAB", in_tools(hl.dsp.window.cycle_next()))
+    hl.bind("ALT + TAB", function()
+      if not tools_open() then return end
+      hl.dispatch(hl.dsp.window.cycle_next())
+      -- With a single app there is nothing to cycle, but the panel may have the keyboard.
+      local window = hl.get_active_window()
+      if window and window.workspace and window.workspace.name == TOOLS then hl.dispatch(hl.dsp.focus({ window = window })) end
+    end)
     for key, direction in pairs({ LEFT = "l", RIGHT = "r", UP = "u", DOWN = "d" }) do
       hl.bind("SUPER + " .. key, in_tools(hl.dsp.focus({ direction = direction })))
       hl.bind("SUPER + SHIFT + " .. key, in_tools(hl.dsp.window.swap({ direction = direction })))
@@ -119,6 +126,22 @@ local function is_game(window)
   return group:find("omachine\\x2drun-", 1, true) ~= nil or group:find("[/-]steam[-@]") ~= nil
 end
 
+-- Heroic's games run in the group of their omachine-run, and Steam's in Steam's own.
+local function game_key(window)
+  if not is_game(window) then return nil end
+  local group = process_group(window.pid):match("([^/\n]*omachine\\x2drun%-[^/\n]*)")
+  if group then return "group:" .. group end
+  local id = (window.class or ""):match("^steam_app_(%d+)$")
+  if not id then
+    local file = window.pid and window.pid > 0 and io.open("/proc/" .. window.pid .. "/environ", "r")
+    if file then
+      id = ("\0" .. (file:read("*a") or "")):match("\0SteamAppId=(%d+)")
+      file:close()
+    end
+  end
+  return id and "steam:" .. id
+end
+
 -- New windows open in the visible workspace, tools included. Once shown it is
 -- too late: they would already have taken the game out of fullscreen.
 local function watch_windows()
@@ -160,6 +183,43 @@ function M.enter()
   end
 end
 
+-- Hyprland shows one fullscreen window per workspace, so each game waits in its own.
+local function set_aside(window, key)
+  if window.workspace and window.workspace.name == "omachine" then
+    move(window, "name:omachine-" .. key:gsub("[^%w]", "-"))
+  end
+end
+
+function M.set_aside()
+  for _, window in ipairs(hl.get_windows()) do
+    local key = game_key(window)
+    if key then set_aside(window, key) end
+  end
+end
+
+function M.show_game(wanted)
+  local own = {}
+  for _, window in ipairs(hl.get_windows()) do
+    local key = game_key(window)
+    if key == wanted then own[#own + 1] = window elseif key then set_aside(window, key) end
+  end
+  table.sort(own, function(a, b) return a.focus_history_id > b.focus_history_id end)
+  for _, window in ipairs(own) do
+    if window.workspace and window.workspace.name ~= "omachine" then move(window, HOME) end
+  end
+  if #own > 0 then hl.dispatch(hl.dsp.focus({ window = own[#own] })) end
+  return #own
+end
+
+function M.close_game(wanted)
+  local own = {}
+  for _, window in ipairs(hl.get_windows()) do
+    if game_key(window) == wanted then own[#own + 1] = window end
+  end
+  for _, window in ipairs(own) do hl.dispatch(hl.dsp.window.close({ window = window })) end
+  return #own
+end
+
 local function toggle_tools()
   hl.dispatch(hl.dsp.workspace.toggle_special("scratchpad"))
 end
@@ -177,6 +237,8 @@ function M.leave()
       move(window, from)
     elseif at == MINIMIZED then
       move(window, TOOLS)
+    elseif M.origin and at and at:match("^omachine") and is_game(window) then
+      move(window, M.origin)
     end
   end
   M.moved, M.owners, M.expected = {}, {}, nil

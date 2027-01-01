@@ -42,7 +42,8 @@ cp "$HOME/journal" "$HOME/.cache/omachine/launch.log"
 for kind in "" game; do
   # shellcheck disable=SC2086
   got="$("$root/bin/omachine" --log $kind)"
-  leaks="$(grep -niE 'ana\.b\b|ana.?bee|bee|tower|k3y|s3cr3t|0a1b2c|eyJ|192\.168|0a:1b|cafe|7656119|99887766' <<<"$got")"
+  # The commit's letters may spell one of these words.
+  leaks="$(grep -niE 'ana\.b\b|ana.?bee|bee|tower|k3y|s3cr3t|0a1b2c|eyJ|192\.168|0a:1b|cafe|7656119|99887766' <<<"$(sed '1s/^\(Omachine [0-9.]*\) [0-9a-f]*/\1/' <<<"$got")")"
   [[ -z $leaks ]] || fail "'$kind' shows private details: $leaks"
   while read -r line; do grep -qF -- "$line" <<<"$got" || fail "'$kind' loses: $line"; done < <(kept)
   grep -qF 'Proton: ~/Games/Demo/demo.exe' <<<"$got" || fail "'$kind' loses the game's path"

@@ -15,7 +15,9 @@ ShellRoot {
   property int step: 0
   property int waited: 0
   // What has to happen before a step, for those that need it.
-  readonly property var steps: [[order], [home], [library], [playing], [comingBack], [menus], [languages], [gamepads], [toolsPanel],
+  readonly property var steps: [[order], [home], [library],
+    [sorting], [playedFirst, () => launcher.view.game.id === root.chosen], [favorites], [favoriteChosen, () => launcher.view.game === launcher.view.games[0]], [duplicates], [versionPlayed], [hiding], [unhidden, () => launcher.section === 0], [severalGames], [playing], [comingBack], [menus], [languages], [gamepads], [time], [sizes], [idleArt], [artGoes, () => launcher.resting], [artMoves], [escapeKey],
+    [hintsChange], [hintsGoBack], [hintsSettled, () => !hints.changing], [toolsPanel],
     [padAnswers, () => Gamepad.connected], [padReturns, () => !Gamepad.connected], [padIsBack, () => Gamepad.connected],
     [stores], [onlyHeroic, () => !Store.games.some(game => game.source === "steam")]]
 
@@ -45,6 +47,7 @@ ShellRoot {
   }
 
   function home() {
+    check("home fills the row", [1100, 1280, 2024].map(width => launcher.view.roomIn(Theme.px(width))), [12, 12, 16])
     press(launcher, "left")
     check("home stops at the first", launcher.view.game.title, "The Paper Fox")
     press(launcher, "right right")
@@ -66,6 +69,184 @@ ShellRoot {
     check("down stops at the last row", Store.games.indexOf(view.game) >= Store.games.length - 6, true)
     press(launcher, "back")
     check("back goes home", launcher.section, 0)
+    press(launcher, "back back")
+    check("and never leaves Omachine", [launcher.section, Store.exiting, Store.leaving], [0, false, false])
+  }
+
+  property string chosen: ""
+  function sorting() {
+    press(launcher, "nextTab right right")
+    root.chosen = launcher.view.game.id
+    press(launcher, "discard")
+    check("the current order is marked", launcher.dialog.index, 0)
+    press(launcher, "down accept")
+    check("sorting closes the menu", [Store.order, launcher.dialog.opened], ["played", false])
+    check("the last played first", titles(launcher.view.games).slice(0, 3), ["The Paper Fox", "Ábaco", "Harbor Lights"])
+  }
+  function playedFirst() {
+    check("the same game stays chosen", launcher.view.game.id, root.chosen)
+    Store.setOrder("time")
+    const times = launcher.view.games.map(game => game.playtimeMinutes)
+    check("the most played first", times, times.slice().sort((a, b) => b - a))
+    const unplayed = launcher.view.games.filter(game => game.playtimeMinutes === 0).map(game => game.sortTitle)
+    check("those never played go by name", unplayed, unplayed.slice().sort((a, b) => a.localeCompare(b)))
+    Store.setOrder("size")
+    check("the biggest first", launcher.view.games[0].sizeGb, Math.max(...Store.games.map(game => game.sizeGb)))
+    Store.setOrder("name")
+  }
+
+  function favorites() {
+    const view = launcher.view, title = () => view.game.title
+    const total = view.games.length
+    Store.toggleFavorite(Store.games.find(game => game.title === "Winter Post"))
+    Store.toggleFavorite(Store.games.find(game => game.title === "Cloud Bakery"))
+    check("favorites go first, also in order", titles(view.games).slice(0, 3), ["Cloud Bakery", "Winter Post", "7 Lanterns"])
+    check("and only once", view.games.length, total)
+    Store.setOrder("time")
+    check("whatever the order", titles(view.games).slice(0, 3), ["Winter Post", "Cloud Bakery", "The Paper Fox"])
+    Store.setOrder("name")
+    check("they don't change home", Store.recentGames[0].title, "The Paper Fox")
+    view.hold(0)
+    press(launcher, "nextLetter")
+    check("the next letter leaves them", title(), "7 Lanterns")
+    press(launcher, "prevLetter")
+    check("the previous one returns to the first", title(), "Cloud Bakery")
+    Store.toggleFavorite(view.games[1])
+    press(launcher, "options down accept")
+    check("the options remove it", Store.favorites, [])
+    view.hold(view.games.findIndex(game => game.title === "Quiet Peaks"))
+    press(launcher, "options down accept")
+    check("and add it", titles(Store.games.filter(Store.isFavorite)), ["Quiet Peaks"])
+  }
+  function favoriteChosen() {
+    check("the game stays chosen", launcher.view.game.title, "Quiet Peaks")
+    Store.toggleFavorite(launcher.view.game)
+  }
+
+  property var original: []
+  function duplicates() {
+    check("titles that are the same", [["LEGO® Batman™", "lego  batman"], ["Ábaco: Remastered", "Abaco — Remastered"], ["Quest II", "Quest III"], ["Quest", "Quest 2"], ["***", "+++"]]
+      .map(pair => Store.titleKey(pair[0]) === Store.titleKey(pair[1])), [true, true, false, false, false])
+    original = Store.found
+    const total = Store.games.length
+    const copy = (title, change) => Object.assign({}, original.find(game => game.title === title), change)
+    Store.accept(JSON.stringify({ games: original.concat([
+      copy("The Paper Fox", { id: "gog-1", source: "gog", title: "THE PAPER FOX™", appId: "1", playtimeMinutes: 5, lastPlayed: 0, sizeGb: 9 }),
+      copy("Moth & Moon", { id: "steam-2", appId: "2" })]) }))
+    const fox = () => Store.withId("gog-1")
+    check("one game with two versions", [Store.games.length, Store.idsOf(fox()).sort()], [total + 2 - 1, ["gog-1", "steam-1001"]])
+    check("in the same store they stay apart", Store.withId("steam-2").versions, undefined)
+    check("the time of both", [fox().playtimeMinutes, fox().id, Store.storeText(fox())], [615, "steam-1001", "2 stores"])
+    Store.toggleHidden({ id: "gog-1" })
+    check("hiding only one version hides nothing", Store.isHidden(fox()), false)
+    Store.toggleHidden(fox())
+    check("hiding the game hides both", [Store.hiddenGames.length, Store.isHidden(fox())], [2, true])
+    Store.toggleHidden(fox())
+    Store.toggleFavorite(fox())
+
+    launcher.view.hold(launcher.view.games.indexOf(fox()))
+    press(launcher, "options down down accept")
+    check("its versions", launcher.dialog.entries.map(entry => entry.label).sort(), ["GOG", "Steam"])
+    check("the last one played is proposed", launcher.dialog.entries[launcher.dialog.index].label, "Steam")
+    press(launcher, "back down accept")
+    check("separated", [Store.games.length, fox().versions, Store.isFavorite(fox())], [total + 2, undefined, true])
+    launcher.gameMenu(fox())
+    press(launcher, "down down accept")
+    check("and joined again", [Store.games.length, fox().versions.length], [total + 1, 2])
+    Store.toggleFavorite(fox())
+    check("nothing stays marked", [Store.favorites, Store.hiddenGames, Store.separated], [[], [], []])
+
+    launcher.play(fox())
+    check("it asks before playing", [Store.launching, launcher.dialog.opened], [null, true])
+    press(launcher, "back")
+    check("and can be left", [Store.launching, fox().chosen], [null, false])
+    launcher.play(fox())
+    launcher.dialog.index = launcher.dialog.entries.findIndex(entry => entry.label === "GOG")
+    press(launcher, "accept")
+    check("it opens the chosen one", [Store.launching.id, Store.launching.appId, launcher.dialog.opened], ["gog-1", "1", false])
+    Store.launching = null
+    launcher.play(fox())
+    check("without asking again", Store.launching.id, "gog-1")
+    Store.launching = null
+    launcher.gameMenu(fox())
+    press(launcher, "down down accept")
+    launcher.dialog.index = launcher.dialog.entries.findIndex(entry => entry.label === "Steam")
+    press(launcher, "accept")
+    check("the options change it", [fox().id, launcher.dialog.opened, launcher.dialog.entries[2].value], ["steam-1001", true, "Steam"])
+    press(launcher, "back")
+    Store.tell("gog-1", "failed")
+    check("a problem of any version is told", launcher.dialog.opened, true)
+    press(launcher, "back")
+    Store.found = original
+  }
+  function versionPlayed() {
+    check("with one version there is nothing to choose", Store.withId("steam-1001").versions, undefined)
+  }
+
+  function hiding() {
+    const fox = Store.games.find(game => game.title === "The Paper Fox")
+    Store.toggleHidden(fox)
+    check("a hidden game leaves home and the library", [Store.recentGames, launcher.view.games].map(list => list.includes(fox)), [false, false])
+    press(launcher, "discard")
+    check("and can be shown again", launcher.dialog.entries.length, 5)
+    press(launcher, "down down down down accept back")
+    check("only in the library", [Store.recentGames, launcher.view.games].map(list => list.includes(fox)), [false, true])
+    Store.games.forEach(game => { if (!Store.isHidden(game)) Store.toggleHidden(game) })
+    Store.showHidden = false
+    press(launcher, "right down nextLetter discard back back right left")
+    check("nothing breaks with all of them hidden", [launcher.section, launcher.view.game], [0, null])
+    Store.games.forEach(Store.toggleHidden)
+  }
+  function unhidden() { check("they all come back", [Store.hiddenGames, launcher.view.game.title], [[], "The Paper Fox"]) }
+
+  function severalGames() {
+    const titled = title => Store.games.find(game => game.title === title)
+    const fox = titled("The Paper Fox"), abacus = titled("Ábaco"), lights = titled("Harbor Lights")
+    const nothing = Store.launching
+    Store.openGames = Store.readOpen(JSON.stringify([{ id: lights.id, title: lights.title }]))
+    check("an open game goes first", [Store.recentGames[0].title, Store.isAny(lights, Store.openId(lights)), Store.openId(fox)], ["Harbor Lights", true, ""])
+    launcher.gameMenu(lights)
+    check("it can be closed", launcher.dialog.entries[1].icon, "close")
+    press(launcher, "down accept")
+    check("after asking, with Cancel first", [launcher.dialog.previous.length, launcher.dialog.entries.length, launcher.dialog.index], [1, 2, 0])
+    press(launcher, "accept back")
+    check("cancelling closes nothing", [Store.closing, launcher.dialog.opened], [null, false])
+
+    launcher.play(fox)
+    check("another game asks first", [Store.launching, launcher.dialog.entries.length, launcher.dialog.index], [nothing, 3, 0])
+    press(launcher, "accept")
+    check("cancelling opens nothing", [Store.launching, launcher.dialog.opened], [nothing, false])
+    launcher.play(fox)
+    press(launcher, "down accept")
+    check("it waits for the first to close", [Store.closing.title, Store.launching], ["Harbor Lights", nothing])
+    press(launcher, "right accept nextTab")
+    check("nothing else answers meanwhile", [launcher.dialog.opened, launcher.section], [false, 0])
+    Store.checkClosing()
+    check("still waiting", Store.closing !== null, true)
+    press(launcher, "back")
+    check("and it can be cancelled", Store.closing, null)
+    Store.closeGames([lights.id], () => root.closed = 10)
+    Store.openGames = []
+    Store.checkClosing()
+    check("then it goes on", [root.closed, Store.closing], [10, null])
+    root.closed = 0
+
+    Store.launching = fox
+    Store.cameBack(abacus.id, "")
+    check("a game that ends behind doesn't stop another from opening", Store.launching, fox)
+    Store.launching = null
+    Store.cameBack(lights.id, "closed")
+    check("closing it on purpose isn't a problem", launcher.dialog.opened, false)
+
+    Store.openGames = [{ id: lights.id, title: lights.title }, { id: abacus.id, title: abacus.title }]
+    launcher.input("close")
+    check("leaving asks too", [Store.exiting, launcher.dialog.opened, launcher.dialog.entries.length], [false, true, 4])
+    press(launcher, "back")
+    Store.stuck(lights.id, false, null)
+    check("a game that doesn't close can be forced", launcher.dialog.entries.length, 3)
+    press(launcher, "back")
+    check("a broken list is no list", [Store.readOpen("x"), Store.readOpen("")], [[], []])
+    Store.openGames = []
   }
 
   function playing() {
@@ -86,11 +267,23 @@ ShellRoot {
 
   function menus() {
     press(launcher, "options")
-    check("a game's options", launcher.dialog.entries.length, 4)
-    press(launcher, "back menu down down down accept")
+    check("a game's options", launcher.dialog.entries.length, 6)
+    press(launcher, "back menu down down down down down accept")
     check("a switch keeps the menu open", [Store.closeStores, launcher.dialog.opened], [false, true])
-    press(launcher, "up")
+    press(launcher, "up up up up accept")
+    check("a menu inside another", launcher.dialog.previous.length, 1)
+    press(launcher, "down back")
+    check("back returns to the same entry", [launcher.dialog.opened, launcher.dialog.previous.length, launcher.dialog.index], [true, 0, 1])
+    press(launcher, "accept menu")
+    check("the menu button closes them all", launcher.dialog.opened, false)
+    press(launcher, "menu")
+    check("and it starts again", [launcher.dialog.previous.length, launcher.dialog.index], [0, 0])
+    const restart = launcher.dialog.entries.findIndex(entry => entry.icon === "restart")
+    for (let i = 0; i < restart; i++) launcher.input("down")
+    press(launcher, "accept accept")
+    check("cancelling returns too", [launcher.dialog.opened, launcher.dialog.index], [true, restart])
     press(launcher, "back")
+    check("back closes the first one", launcher.dialog.opened, false)
   }
 
   function languages() {
@@ -114,7 +307,103 @@ ShellRoot {
     check("without it", Gamepad.connected, false)
   }
 
+  function bar(clock) { return JSON.stringify({ bar: { layout: { left: ["menu"], center: [Object.assign({ id: "omarchy.clock" }, clock)] } } }) }
+  function time() {
+    check("the bar's clock", [{ format: "dddd HH:mm" }, { format: "dddd h:mm AP" }, { format: "'AP' HH:mm" }, {},
+      { format: "d MMMM", formatAlt: "h:mm ap" }].map(clock => Clock.barTwelve(bar(clock))), [false, true, false, false, true])
+    check("without one", ["", "{}", "null"].map(Clock.barTwelve), [false, false, false])
+    Store.setClock("12")
+    check("12 hours", /^\d{1,2}:\d\d [AP]M$/.test(Clock.text), true)
+    Store.setClock("24")
+    check("24 hours", /^\d\d:\d\d$/.test(Clock.text), true)
+  }
+
+  function sizes() {
+    const normal = Theme.unit
+    check("a size that doesn't exist", [{ size: "huge" }, { size: "toString" }, {}, null].map(Theme.sizeFrom), ["normal", "normal", "normal", "normal"])
+    launcher.sizeMenu()
+    check("the size in use is chosen", launcher.dialog.index, 1)
+    press(launcher, "down accept")
+    check("a larger interface", [Theme.size, Math.round(Theme.unit / normal * 100)], ["large", 120])
+    check("and the menu stays open", launcher.dialog.opened, true)
+    launcher.dialog.opened = false
+  }
+
+  function idleArt() {
+    check("the art comes before the lock", [0, 60, 240, 300, 3600].map(IdleLock.artAfter), [120, 30, 120, 120, 120])
+    check("shuffling keeps them all", Store.shuffled([3, 1, 2]).sort(), [1, 2, 3])
+    launcher.rest()
+    check("no art unless it is turned on", [Store.idleArt, launcher.resting], [false, false])
+    Store.toggleIdleArt()
+    launcher.rest()
+    check("nor without images", launcher.resting, false)
+    Store.found = Store.found.map((game, at) => at < 3 ? Object.assign({}, game, { hero: Quickshell.shellPath("none.jpg") }) : game)
+    check("only games with images", Store.artGames.length, 3)
+    Store.toggleHidden(Store.artGames[0])
+    check("and never hidden ones", Store.artGames.length, 2)
+    launcher.section = 1
+    launcher.rest()
+  }
+
+  function artMoves() {
+    let last = [], repeated = 0
+    for (let i = 0; i < 200; i++) {
+      if (last[last.length - 1] === artwork.corner) repeated++
+      last.push(artwork.corner)
+      artwork.next()
+    }
+    check("never twice in the same corner", repeated, 0)
+    check("but in all of them", [0, 1, 2, 3].every(corner => last.includes(corner)), true)
+  }
+
+  function escapeKey() {
+    launcher.section = 0
+    check("Esc leaves from home", launcher.actionOf(Qt.Key_Escape), "close")
+    check("and only Esc", launcher.actionOf(Qt.Key_Backspace), "back")
+    launcher.mainMenu()
+    check("in a menu it goes back", launcher.actionOf(Qt.Key_Escape), "back")
+    launcher.dialog.opened = false
+    launcher.section = 1
+    check("and in the library too", launcher.actionOf(Qt.Key_Escape), "back")
+    launcher.section = 0
+    launcher.input("back")
+    check("B never leaves", [Store.exiting, launcher.dialog.opened], [false, false])
+  }
+
+  function artGoes() {
+    const game = launcher.view.game
+    launcher.input("+nextTab")
+    check("a button that was held doesn't wake it", launcher.resting, true)
+    launcher.input("right")
+    check("the first press only wakes it", [launcher.resting, launcher.view.game === game], [false, true])
+    launcher.rest()
+    launcher.input("accept")
+    check("nor does it play", [launcher.resting, Store.launching], [false, null])
+    launcher.rest()
+    launcher.mainMenu()
+    check("a menu isn't left behind the art", launcher.resting, false)
+    launcher.dialog.opened = false
+    launcher.rest()
+    Store.tools = true
+    check("nor the tools", launcher.resting, false)
+    launcher.rest()
+    check("and it waits until they close", launcher.resting, false)
+    Store.tools = false
+    Store.toggleIdleArt()
+  }
+
+  function hintsChange() {
+    check("the first hints are there at once", [hints.shown, hints.changing], [[[["A"], "Play"]], false])
+    hints.hints = [[["A"], "Play"]]
+    check("the same ones don't blink", hints.changing, false)
+    hints.hints = [[["B"], "Back"]]
+    check("others wait for the old ones to fade", [hints.shown[0][1], hints.changing], ["Play", true])
+  }
+  function hintsGoBack() { hints.hints = [[["B"], "Close"]] }
+  function hintsSettled() { check("the last ones stay", hints.shown[0][1], "Close") }
+
   function toolsPanel() {
+    check("the panel has the keyboard with an app open", [tools.searching, tools.listening], [false, true])
     check("the apps' order", tools.apps.map(app => app.name), ["Fern", "Parrot", "Canción", "Ledger"])
     tools.query = "cancion"
     check("searching without accents", tools.apps.map(app => app.name), ["Canción"])
@@ -171,6 +460,8 @@ ShellRoot {
     implicitHeight: 800
     Launcher { id: launcher; anchors.fill: parent }
     MenuDialog { id: confirm; anchors.fill: parent }
+    IdleArt { id: artwork; visible: false }
+    Hints { id: hints; hints: [[["A"], "Play"]] }
     Tools {
       id: tools
       anchors { left: parent.left; right: parent.right; bottom: parent.bottom }

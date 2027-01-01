@@ -33,6 +33,7 @@ public:
     void tick(int64_t now, Actions &out);
     int timeout(int64_t now) const;
     void reset();
+    bool viewDown() const { return m_viewDown; }
 
 private:
     double axis(int code, int value) const;

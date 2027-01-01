@@ -13,26 +13,115 @@ Singleton {
 
   property bool ready: false
   property bool introducing: false
-  property var games: []
+  property var found: []
+  readonly property var games: joined(found)
   property var sources: ({ steam: true, epic: true, gog: true, amazon: true })
   property bool closeStores: true
   property bool downloadArt: true
   property bool sounds: true
+  property bool idleArt: false
+  // Only written by hand, but saving must not lose it.
+  property var screenshots: undefined
   property var recents: ({})
 
   readonly property var returned: (Quickshell.env("OMACHINE_RETURN") || "").match(/^([01]):(.+)$/)
   property int section: returned ? Number(returned[1]) : 0
   function returnIndex(list) {
-    return returned ? Math.max(0, list.findIndex(function(game) { return game.id === returned[2] })) : 0
+    return returned ? Math.max(0, list.findIndex(function(game) { return isAny(game, returned[2]) })) : 0
   }
 
   readonly property bool severalStores: {
-    for (let i = 1; i < games.length; i++) if (games[i].source !== games[0].source) return true
+    for (let i = 1; i < found.length; i++) if (found[i].source !== found[0].source) return true
     return false
   }
 
-  readonly property var recentGames: games.slice().sort(function(a, b) {
-    return b.lastPlayed - a.lastPlayed || b.updated - a.updated || a.sortTitle.localeCompare(b.sortTitle)
+  // The same game in several stores is one game, with the data of the version that would open.
+  property var versions: ({})
+  property var separated: []
+  function titleKey(title) {
+    return title.normalize("NFD").toLowerCase()
+      .replace(/[\u0000-\u002f\u003a-\u0040\u005b-\u0060\u007b-\u00bf\u0300-\u036f\u2000-\u206f\u2100-\u214f]/g, "") || title
+  }
+  function joined(list) {
+    const groups = new Map()
+    for (const game of list) {
+      const group = groups.get(game.key) || []
+      const alone = separated.includes(game.key) || group.some(other => other.source === game.source)
+      groups.set(alone ? game.id : game.key, alone ? [game] : group.concat([game]))
+    }
+    return Array.from(groups.values()).map(group => {
+      if (group.length === 1) return group[0]
+      const chosen = group.find(game => game.id === versions[game.key])
+      const current = chosen || group.reduce((last, game) => game.lastPlayed > last.lastPlayed ? game : last)
+      const art = name => current[name] || group.map(game => game[name]).find(file => file) || ""
+      return Object.assign({}, current, {
+        versions: group, chosen: chosen !== undefined, cover: art("cover"), hero: art("hero"), logo: art("logo"),
+        lastPlayed: Math.max(...group.map(game => game.lastPlayed)), updated: Math.max(...group.map(game => game.updated)),
+        playtimeMinutes: group.reduce((total, game) => total + game.playtimeMinutes, 0)
+      })
+    })
+  }
+  function idsOf(game) { return (game.versions || [game]).map(version => version.id) }
+  function isAny(game, id) { return idsOf(game).includes(id) }
+  function withId(id) { return games.find(game => isAny(game, id)) || null }
+  function choose(version) { versions = Object.assign({}, versions, { [version.key]: version.id }); save() }
+  function canJoin(game) { return separated.includes(game.key) && found.some(other => other.key === game.key && other.source !== game.source) }
+  function toggleSeparated(game) {
+    separated = separated.includes(game.key) ? separated.filter(key => key !== game.key) : separated.concat([game.key])
+    save()
+  }
+  function storeText(game) { return game.versions ? I18n.tn("game.stores", game.versions.length) : storeNames[game.source] }
+
+  function toggled(list, game, listed) {
+    const ids = idsOf(game), rest = list.filter(id => !ids.includes(id))
+    return listed ? rest : rest.concat(ids)
+  }
+
+  property var hiddenGames: []
+  property bool showHidden: false
+  function isHidden(game) { return idsOf(game).every(id => hiddenGames.includes(id)) }
+  function toggleHidden(game) {
+    hiddenGames = toggled(hiddenGames, game, isHidden(game))
+    save()
+  }
+  function unhidden(list) { return list.filter(function(game) { return !isHidden(game) }) }
+  readonly property var shownGames: showHidden ? games : unhidden(games)
+
+  readonly property var artGames: unhidden(games).filter(game => game.hero)
+  function shuffled(list) {
+    const mixed = list.slice()
+    for (let i = mixed.length - 1; i > 0; i--) {
+      const other = Math.floor(Math.random() * (i + 1))
+      const kept = mixed[i]
+      mixed[i] = mixed[other]
+      mixed[other] = kept
+    }
+    return mixed
+  }
+
+  property var favorites: []
+  function isFavorite(game) { return idsOf(game).some(id => favorites.includes(id)) }
+  function toggleFavorite(game) {
+    favorites = toggled(favorites, game, isFavorite(game))
+    save()
+  }
+
+  readonly property var orders: ({
+    name: { label: "order.name", field: "" },
+    played: { label: "order.played", field: "lastPlayed" },
+    time: { label: "order.time", field: "playtimeMinutes" },
+    size: { label: "order.size", field: "sizeGb" }
+  })
+  property string order: "name"
+  function setOrder(id) { order = id; save() }
+  function sorted(list) {
+    const field = orders[order].field
+    const all = field === "" ? list : list.slice().sort((a, b) => (b[field] || 0) - (a[field] || 0) || a.sortTitle.localeCompare(b.sortTitle))
+    return all.filter(isFavorite).concat(all.filter(game => !isFavorite(game)))
+  }
+
+  readonly property var recentGames: unhidden(games).sort(function(a, b) {
+    return openRank(a) - openRank(b) || b.lastPlayed - a.lastPlayed || b.updated - a.updated || a.sortTitle.localeCompare(b.sortTitle)
   })
 
   function sortTitle(title) { return title.replace(/^(the|a|an|el|la|los|las)\s+/i, "") }
@@ -43,22 +132,23 @@ Singleton {
   }
 
   function accept(text) {
-    var found
-    try { found = JSON.parse(text).games } catch (error) { found = null }
-    if (!Array.isArray(found)) {
+    var list
+    try { list = JSON.parse(text).games } catch (error) { list = null }
+    if (!Array.isArray(list)) {
       console.warn("omachine: the scanner returned no library")
-      found = []
+      list = []
     }
-    for (let i = 0; i < found.length; i++) {
-      const game = found[i]
+    for (let i = 0; i < list.length; i++) {
+      const game = list[i]
+      game.key = titleKey(game.title)
       game.sortTitle = sortTitle(game.title)
       game.letter = letterOf(game.sortTitle)
       game.lastPlayed = Math.max(game.lastPlayed, recents[game.id] || 0)
     }
-    found.sort(function(a, b) {
+    list.sort(function(a, b) {
       return a.letter.localeCompare(b.letter) || a.sortTitle.localeCompare(b.sortTitle)
     })
-    games = found
+    found = list
     ready = true
     if (downloadArt && !artSearched) {
       artSearched = true
@@ -113,7 +203,7 @@ Singleton {
   }
 
   function save() {
-    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, language: I18n.chosen, recents: recents }, null, 2) + "\n")
+    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, idleArt: idleArt, language: I18n.chosen, clock: Clock.chosen, size: Theme.size, order: order, favorites: favorites, hidden: hiddenGames, versions: versions, separated: separated, recents: recents, screenshots: screenshots }, null, 2) + "\n")
   }
 
   function toggleSource(id) {
@@ -135,6 +225,10 @@ Singleton {
 
   function setLanguage(code) { I18n.chosen = code; save() }
 
+  function toggleIdleArt() { idleArt = !idleArt; save() }
+  function setClock(choice) { Clock.chosen = choice; save() }
+  function setSize(name) { Theme.size = name; save() }
+
   function toggleArt() {
     downloadArt = !downloadArt
     save()
@@ -150,8 +244,17 @@ Singleton {
       closeStores = stored.closeStores !== false
       downloadArt = stored.downloadArt !== false
       sounds = stored.sounds !== false
+      idleArt = stored.idleArt === true
+      screenshots = stored.screenshots
       recents = stored.recents || {}
+      order = Object.keys(orders).includes(stored.order) ? stored.order : "name"
+      favorites = Array.isArray(stored.favorites) ? stored.favorites : []
+      hiddenGames = Array.isArray(stored.hidden) ? stored.hidden : []
+      versions = stored.versions || {}
+      separated = Array.isArray(stored.separated) ? stored.separated : []
       I18n.chosen = stored.language || ""
+      Clock.chosen = Clock.choices.includes(stored.clock) ? stored.clock : ""
+      Theme.size = Theme.sizeFrom(stored)
     } catch (error) {
       // The next change writes a new file over it.
       if (config.text().trim() !== "") {
@@ -203,20 +306,90 @@ Singleton {
   onLaunchStatusChanged: if (launching) patience.restart()
 
   function cameBack(id, problem) {
-    launching = null
+    if (launching && launching.id === id) launching = null
     scan()
-    tell(id, problem)
+    refreshOpen()
+    if (!launching && !dismissed.includes(id)) tell(id, problem)
+  }
+
+  // The games that are running, the one shown last first.
+  property var openGames: readOpen(Quickshell.env("OMACHINE_OPEN"))
+  function readOpen(text) {
+    try { return JSON.parse(text || "[]") } catch (error) { return [] }
+  }
+  function openId(game) {
+    const open = openGames.find(other => isAny(game, other.id))
+    return open ? open.id : ""
+  }
+  function openRank(game) {
+    const at = openGames.findIndex(other => isAny(game, other.id))
+    return at < 0 ? openGames.length : at
+  }
+  function openTitle(id) { return (openGames.find(game => game.id === id) || { title: "" }).title }
+  function refreshOpen() { if (openFinder.running) findAgain = true; else openFinder.running = true }
+  property bool findAgain: false
+  Process {
+    id: openFinder
+    command: [Quickshell.shellPath("../bin/omachine-games"), "list"]
+    stdout: StdioCollector { id: openList }
+    onExited: {
+      root.openGames = root.readOpen(openList.text)
+      if (root.findAgain) { root.findAgain = false; Qt.callLater(root.refreshOpen) }
+      root.checkClosing()
+    }
+  }
+
+  signal stuck(string id, bool windowless, var then)
+  property string shownId: ""
+  function show(id) {
+    if (shower.running) return
+    shownId = id
+    shower.command = [Quickshell.shellPath("../bin/omachine-games"), "show", id]
+    shower.running = true
+  }
+  Process {
+    id: shower
+    onExited: code => {
+      if (code === 0) { Sounds.play("launch"); root.quit(); return }
+      root.refreshOpen()
+      root.stuck(root.shownId, true, null)
+    }
+  }
+
+  // Closing waits for the games to end, as they may still be saving.
+  property var closing: null
+  property var dismissed: []
+  function closeGames(ids, then, forced) {
+    dismissed = dismissed.concat(ids)
+    closing = { ids: ids, title: openTitle(ids[0]), then: then }
+    Quickshell.execDetached([Quickshell.shellPath("../bin/omachine-games"), forced ? "kill" : "close"].concat(ids))
+  }
+  function checkClosing() {
+    if (!closing || openGames.some(game => closing.ids.includes(game.id))) return
+    const then = closing.then
+    closing = null
+    if (then) then()
+  }
+  Timer {
+    interval: 15000
+    running: root.closing !== null
+    onTriggered: {
+      const { ids, then } = root.closing
+      const left = ids.find(id => root.openTitle(id) !== "")
+      root.closing = null
+      if (left) root.stuck(left, false, then)
+    }
   }
 
   signal lockFailed()
   signal troubled(var game, string problem)
   function tell(id, problem) {
-    var game = games.find(function(game) { return game.id === id })
+    var game = withId(id)
     if (game && problem) troubled(game, problem)
   }
 
   function play(game) {
-    if (launching) return
+    if (launching || closing) return
     var next = Object.assign({}, recents)
     next[game.id] = Math.floor(Date.now() / 1000)
     recents = next
@@ -227,7 +400,7 @@ Singleton {
     // Other users can read the arguments of a process, but not its environment.
     Quickshell.execDetached({
       command: ["uwsm-app", "--", Quickshell.shellPath("../bin/omachine-run")],
-      environment: { OMACHINE_GAME: JSON.stringify(Object.assign({ section: String(section), closeStores: closeStores }, game)) }
+      environment: { OMACHINE_GAME: JSON.stringify(Object.assign({ section: String(section), closeStores: closeStores }, game, { versions: undefined })) }
     })
   }
 

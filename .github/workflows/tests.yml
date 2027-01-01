@@ -4,9 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Arch and Omarchy change without us. GitHub only follows the schedule written in main.
-  schedule:
-    - cron: "17 9 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -18,8 +15,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}
 
       # Arch with systemd running, as in Omarchy: console mode needs it.
       - name: Prepare Arch

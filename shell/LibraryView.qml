@@ -5,36 +5,61 @@ Item {
 
   signal playRequested(var game)
   signal optionsRequested(var game)
+  signal sortRequested()
 
-  readonly property var game: Store.games[grid.currentIndex] || null
+  readonly property var games: Store.sorted(Store.shownGames)
+  readonly property bool byLetter: Store.order === "name"
+  readonly property var game: games[grid.currentIndex] || null
+  readonly property bool isOpen: game !== null && Store.openId(game) !== ""
   readonly property string gameId: game ? game.id : ""
-  readonly property var letters: Store.games.map(function(game) { return game.letter })
+  function letterOf(game) { return Store.isFavorite(game) ? Icons.named("favorite") : game.letter }
+  readonly property var letters: games.map(letterOf)
     .filter(function(letter, i, all) { return all.indexOf(letter) === i })
-  readonly property var hints: [
-    [["A"], I18n.t("game.play")], [["X"], I18n.t("game.options")], [["LT", "RT"], I18n.t("hint.letter")],
-    [["LB", "RB"], I18n.t("hint.section")], [["Menu"], I18n.t("menu.title")], [["Tools"], I18n.t("menu.tools")], [["B"], I18n.t("common.back")]
-  ]
+  readonly property var hints: (game ? [
+    [["A"], I18n.t(isOpen ? "game.return" : "game.play")], [["X"], I18n.t("game.options")], [["LT", "RT"], I18n.t(byLetter ? "hint.letter" : "hint.page")]
+  ] : []).concat([
+    [["Y"], I18n.t("hint.sort")], [["LB", "RB"], I18n.t("hint.section")], [["Menu"], I18n.t("menu.title")], [["Tools"], I18n.t("menu.tools")], [["B"], I18n.t("common.back")]
+  ])
 
-  Component.onCompleted: grid.currentIndex = Store.returnIndex(Store.games)
+  // The list changes after a game, or when it is sorted in another way.
+  property string held: Store.returned ? Store.returned[2] : ""
+  property int place: 0
+  function hold(index) {
+    grid.currentIndex = index
+    place = index
+    held = gameId
+  }
+  function restore() {
+    const found = games.findIndex(game => Store.isAny(game, held))
+    grid.currentIndex = found >= 0 ? found : Math.max(0, Math.min(place, games.length - 1))
+  }
+  onGamesChanged: Qt.callLater(restore)
+  Component.onCompleted: restore()
+
+  function turnPage(direction) {
+    const page = grid.columns * Math.max(1, Math.floor(grid.height / grid.cellHeight))
+    if (grid.count > 0) hold(Math.max(0, Math.min(grid.count - 1, grid.currentIndex + direction * page)))
+  }
 
   function toLetter(letter) {
-    for (let i = 0; i < Store.games.length; i++) {
-      if (Store.games[i].letter === letter) { grid.currentIndex = i; return }
+    for (let i = 0; i < games.length; i++) {
+      if (letterOf(games[i]) === letter) { hold(i); return }
     }
   }
 
   function input(action) {
-    var at = game ? letters.indexOf(game.letter) : 0
-    if (action === "left") { if (grid.currentIndex % grid.columns > 0) grid.currentIndex-- }
+    var at = game ? letters.indexOf(letterOf(game)) : 0
+    if (action === "left") { if (grid.currentIndex % grid.columns > 0) hold(grid.currentIndex - 1) }
     else if (action === "right") {
-      if (grid.currentIndex % grid.columns < grid.columns - 1 && grid.currentIndex < grid.count - 1) grid.currentIndex++
+      if (grid.currentIndex % grid.columns < grid.columns - 1 && grid.currentIndex < grid.count - 1) hold(grid.currentIndex + 1)
     }
-    else if (action === "up") { if (grid.currentIndex >= grid.columns) grid.currentIndex -= grid.columns }
+    else if (action === "up") { if (grid.currentIndex >= grid.columns) hold(grid.currentIndex - grid.columns) }
     else if (action === "down") {
       const lastRow = Math.floor((grid.count - 1) / grid.columns)
       if (Math.floor(grid.currentIndex / grid.columns) < lastRow)
-        grid.currentIndex = Math.min(grid.count - 1, grid.currentIndex + grid.columns)
+        hold(Math.min(grid.count - 1, grid.currentIndex + grid.columns))
     }
+    else if (!byLetter && (action === "prevLetter" || action === "nextLetter")) turnPage(action === "nextLetter" ? 1 : -1)
     else if (action === "prevLetter") { if (at > 0) toLetter(letters[at - 1]) }
     else if (action === "nextLetter") { if (at < letters.length - 1) toLetter(letters[at + 1]) }
     else return false
@@ -51,13 +76,24 @@ Item {
     Label {
       id: total
       anchors.verticalCenter: parent.verticalCenter
-      text: I18n.tn("library.count", Store.games.length)
+      text: I18n.tn("library.count", root.games.length)
       size: 24
       font.bold: true
+      transformOrigin: Item.Left
+      scale: root.byLetter ? 1 : Math.min(1, (toolbar.width - sorting.width - Theme.px(20)) / Math.max(1, width))
+    }
+    Label {
+      id: sorting
+      anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+      visible: !root.byLetter
+      text: I18n.t(Store.orders[Store.order].label) + "  ↓"
+      size: 16
+      color: Theme.text
+      MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.sortRequested() }
     }
     Row {
       anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-      visible: root.letters.length > 1
+      visible: root.byLetter && root.letters.length > 1
       spacing: Theme.px(8)
       KeyCap { id: lt; key: "LT"; anchors.verticalCenter: parent.verticalCenter }
       ListView {
@@ -68,7 +104,7 @@ Item {
         clip: true
         interactive: false
         model: root.letters
-        currentIndex: root.game ? root.letters.indexOf(root.game.letter) : -1
+        currentIndex: root.game ? root.letters.indexOf(root.letterOf(root.game)) : -1
         highlightMoveDuration: Theme.duration(150)
         preferredHighlightBegin: width / 2 - Theme.px(22)
         preferredHighlightEnd: width / 2 + Theme.px(22)
@@ -111,7 +147,7 @@ Item {
     boundsBehavior: Flickable.StopAtBounds
     highlightMoveDuration: Theme.duration(150)
     highlightFollowsCurrentItem: true
-    model: Store.games
+    model: root.games
     delegate: Item {
       id: cell
       required property int index
@@ -125,10 +161,10 @@ Item {
         game: cell.modelData
         growth: 1.06
         selected: grid.currentIndex === cell.index
-        onOptionsPressed: { grid.currentIndex = cell.index; root.optionsRequested(game) }
+        onOptionsPressed: { root.hold(cell.index); root.optionsRequested(game) }
         onPressed: {
           if (selected) return root.playRequested(game)
-          grid.currentIndex = cell.index
+          root.hold(cell.index)
           Sounds.play("move")
         }
       }
@@ -151,7 +187,7 @@ Item {
     FadeImage {
       id: banner
       anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.px(2) }
-      height: Theme.px(210)
+      height: Math.min(Theme.px(210), detail.height - Theme.px(350))
       sourceSize: Qt.size(0, height)
       source: root.game && root.game.hero ? "file://" + root.game.hero : ""
     }
@@ -181,7 +217,7 @@ Item {
             [I18n.t("game.activity"), Store.lastPlayedText(root.game)],
             [I18n.t("game.time"), Store.playtimeText(root.game)],
             [I18n.t("game.disk"), Store.sizeText(root.game)],
-            [I18n.t("game.store"), Store.severalStores ? Store.storeNames[root.game.source] : ""]
+            [I18n.t("game.store"), Store.severalStores ? (root.game.versions || [root.game]).map(game => Store.storeNames[game.source]).join(", ") : ""]
           ].filter(function(row) { return row[1] !== "" }) : []
           Row {
             id: fact
@@ -198,7 +234,7 @@ Item {
       spacing: Theme.px(12)
       ActionButton {
         width: (buttons.width - buttons.spacing) / 2
-        key: "A"; text: I18n.t("game.play"); primary: true
+        key: "A"; text: I18n.t(root.isOpen ? "game.return" : "game.play"); primary: true
         onClicked: root.playRequested(root.game)
       }
       ActionButton {
