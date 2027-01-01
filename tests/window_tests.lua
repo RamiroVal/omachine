@@ -144,6 +144,16 @@ expect("tools close after a reload", special, nil)
 expect("the keys are back after a reload", omachine.active, true)
 reload().leave()
 expect("the desktop's keys are back after a reload", submap, "")
+omachine.enter()
+desktop = { heroic }
+heroic.workspace = at("omachine")
+reload().leave()
+expect("open games go to the desktop after a reload", heroic.workspace.name, 1)
+omachine.enter()
+heroic.workspace = at("omachine")
+reload().enter()
+omachine.leave()
+expect("also when Omachine was open", heroic.workspace.name, 1)
 
 if not failed then print("all good") end
 os.exit(failed and 1 or 0)

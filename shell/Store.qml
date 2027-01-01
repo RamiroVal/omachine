@@ -82,6 +82,7 @@ Singleton {
   function isHidden(game) { return idsOf(game).every(id => hiddenGames.includes(id)) }
   function toggleHidden(game) {
     hiddenGames = toggled(hiddenGames, game, isHidden(game))
+    if (hiddenGames.length === 0) showHidden = false
     save()
   }
   function unhidden(list) { return list.filter(function(game) { return !isHidden(game) }) }
@@ -390,6 +391,7 @@ Singleton {
 
   function play(game) {
     if (launching || closing) return
+    dismissed = dismissed.filter(id => id !== game.id)
     var next = Object.assign({}, recents)
     next[game.id] = Math.floor(Date.now() / 1000)
     recents = next

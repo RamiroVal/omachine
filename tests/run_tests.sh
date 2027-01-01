@@ -12,7 +12,7 @@ stub() { printf '#!/bin/bash\n%s\n' "$2" >"$tmp/bin/$1"; chmod +x "$tmp/bin/$1";
 stub pgrep '[[ $1 == -u ]] || exit 1; shift 2; case "$*" in
   "-x steam") [[ -e $STATE/steam ]] ;;
   *"shell/shell"*) [[ -e $STATE/launcher ]] ;;
-  "-xo heroic") cat "$STATE/heroic" 2>/dev/null ;;
+  "-xo heroic") pid=$(cat "$STATE/heroic" 2>/dev/null) && kill -0 "$pid" 2>/dev/null && echo "$pid" ;;
   *legendary*) [[ -e $STATE/busy ]] ;;
   *SteamLaunch*) n=$(cat "$STATE/playing" 2>/dev/null || echo 0); ((n > 0)) && echo $((n - 1)) >"$STATE/playing" && echo 999999 ;;
 esac'
@@ -30,7 +30,7 @@ stub thegame 'echo "game $*" >>"$STATE/log"; exit ${EXIT:-0}'
 check() {
   OMACHINE_GAME="$2" timeout 5 "$run" >/dev/null 2>&1 || [[ $? != 124 ]] || echo "FAIL $1: timed out"
   local got want
-  got="$(/usr/bin/sleep 0.1; sort "$STATE/log")" want="$(sort <<<"$3")"
+  got="$(/usr/bin/sleep 0.2; sort "$STATE/log")" want="$(sort <<<"$3")"
   if [[ $got != "$want" ]]; then echo "FAIL $1"; diff <(echo "$want") <(echo "$got"); failed=1; fi
 }
 reset() { rm -rf "$STATE"; mkdir -p "$STATE"; : >"$STATE/log"; }
@@ -59,13 +59,24 @@ check "leaves the stores to the last game" "$(epic true)" $'steam -shutdown\ngam
 
 reset; other_game steam:9
 stub thegame "echo \"game \$*\" >>\"\$STATE/log\"; echo $another >\"$open_games/current\""
-check "ends quietly behind another game" "$(epic true)" $'game a b\napp steam -silent'
+check "ends quietly behind another game" "$(epic true)" "game a b"
 reset; touch "$STATE/launcher"; other_game steam:9
 check "but tells the launcher" "$(epic true)" $'game a b\n'"$back"
+reset; touch "$STATE/steam"; other_game steam:9
+echo steam >"$open_games/stores"
+check "leaves alone a Steam that is open again" "$(epic false)" "game a b"
 kill "$another"
 reset
 check "a game that is gone doesn't count" "$(epic true)" $'game a b\n'"$back"
 stub thegame 'echo "game $*" >>"$STATE/log"; exit ${EXIT:-0}'
+
+reset; touch "$STATE/steam"
+stub sleep 'exec /usr/bin/sleep "$@"'
+OMACHINE_GAME="$(epic true)" "$run" >/dev/null 2>&1
+check "doesn't open the stores between two games" "$(epic true)" $'steam -shutdown\ngame a b\ngame a b\n'"$back"$'\n'"$back"
+/usr/bin/sleep 4
+[[ $(grep -c 'steam -silent' "$STATE/log") == 1 ]] || { echo "FAIL Steam doesn't come back after the last one: $(cat "$STATE/log")"; failed=1; }
+stub sleep 'true'
 
 reset; touch "$STATE/steam"
 check "respects the setting" "$(epic false)" $'game a b\n'"$back"

@@ -12,12 +12,12 @@ grep -q 'finished' "$tmp/output" || { echo "FAIL it didn't finish"; tail -20 "$t
 
 # What the interface opens outlives it.
 for _ in {1..50}; do
-  [[ $(grep -c '^played' "$STATE/log" 2>/dev/null) == 3 ]] && grep -q 'omachine-tools' "$STATE/log" && break
+  [[ $(grep -c '^played' "$STATE/log" 2>/dev/null) == 4 ]] && grep -q 'omachine-tools' "$STATE/log" && break
   sleep 0.1
 done
 
 check() { [[ $2 == "$3" ]] || { echo "FAIL $1: $2"; failed=1; }; }
-check "plays the chosen games" "$(grep '^played' "$STATE/log" | sort | tr '\n' ' ')" "played gog-1 true played gog-1 true played steam-1001 true "
+check "plays the chosen games" "$(grep '^played' "$STATE/log" | sort | tr '\n' ' ')" "played epic-Sunflower true played gog-1 true played gog-1 true played steam-1001 true "
 check "keeps the settings" "$(jq -c '[.closeStores, .downloadArt, .language, .size, .sources.steam, .versions]' "$HOME/.config/omachine/config.json")" '[false,false,"es","large",false,{"thepaperfox":"steam-1001"}]'
 check "remembers the last app" "$(jq -c . "$HOME/.config/omachine/tools.json")" '["parrot"]'
 check "opens it" "$(grep 'omachine-tools' "$STATE/log")" "omachine-tools open parrot.desktop"
