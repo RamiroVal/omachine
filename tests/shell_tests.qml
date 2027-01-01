@@ -16,7 +16,7 @@ ShellRoot {
   property int waited: 0
   // What has to happen before a step, for those that need it.
   readonly property var steps: [[order], [home], [library],
-    [sorting], [playedFirst, () => launcher.view.game.id === root.chosen], [favorites], [favoriteChosen, () => launcher.view.game === launcher.view.games[0]], [duplicates], [versionPlayed], [hiding], [unhidden, () => launcher.section === 0], [severalGames], [playing], [comingBack], [menus], [languages], [gamepads], [time], [sizes], [idleArt], [artGoes, () => launcher.resting], [artMoves], [escapeKey],
+    [sorting], [playedFirst, () => launcher.view.game.id === root.chosen], [favorites], [favoriteChosen, () => launcher.view.game === launcher.view.games[0]], [duplicates], [versionPlayed], [hiding], [unhidden, () => launcher.section === 0], [severalGames], [playing], [comingBack], [menus], [languages], [gamepads], [time], [sizes], [idleArt], [artGoes, () => launcher.resting], [artMoves], [escapeKey], [updates], [longNotes], [notesMove, () => launcher.announcement.most > 0], [notesMoved, () => launcher.announcement.position === launcher.announcement.most], [notesBack, () => launcher.announcement.position === 0],
     [hintsChange], [hintsGoBack], [hintsSettled, () => !hints.changing], [toolsPanel],
     [padAnswers, () => Gamepad.connected], [padReturns, () => !Gamepad.connected], [padIsBack, () => Gamepad.connected],
     [stores], [onlyHeroic, () => !Store.games.some(game => game.source === "steam")]]
@@ -27,6 +27,7 @@ ShellRoot {
     repeat: true
     onTriggered: {
       if (Quickshell.env("SAVE_ONLY")) { Store.toggleCloseStores(); Qt.quit(); return }
+      if (Quickshell.env("UPDATE_ONLY")) { Store.installUpdate(); running = false; return }
       if (root.step === root.steps.length) { console.info("finished"); Qt.quit(); return }
       const [run, ready] = root.steps[root.step]
       if (ready && !ready() && ++root.waited < 200) return
@@ -381,6 +382,65 @@ ShellRoot {
     launcher.section = 0
     launcher.input("back")
     check("B never leaves", [Store.exiting, launcher.dialog.opened], [false, false])
+  }
+
+  function version(number, installable) {
+    return JSON.stringify({ version: number, current: "1.0.0", installable: installable, notes: "## Fixes\n- **One** [thing](https://example.org).\n\n<img src=x>" })
+  }
+  function updates() {
+    const news = launcher.announcement
+    check("it looks for a new version", Store.updateSearched, true)
+    Store.readUpdate("")
+    check("nothing to say without one", Store.update, null)
+    Store.readUpdate(version("9.9.9", false))
+    launcher.announce()
+    check("no announcement over what someone is doing", news.opened, false)
+    launcher.mainMenu()
+    press(launcher, "accept")
+    check("but it is in the menu", [news.opened, launcher.dialog.opened], [true, false])
+    check("a copy of the code isn't updated from here", news.choices, ["later", "skip"])
+    press(launcher, "back")
+    launcher.used = false
+    launcher.announce()
+    check("it is announced on opening", [news.opened, Store.updateShown === Store.today()], [true, true])
+    check("its notes", news.linesOf(news.update.notes), [{ heading: true, item: false, text: "Fixes" },
+      { heading: false, item: true, text: "One thing." }, { heading: false, item: false, text: "<img src=x>" }])
+    press(launcher, "back")
+    launcher.used = false
+    launcher.announce()
+    check("once a day", [news.opened, Store.update !== null], [false, true])
+    Store.readUpdate(version("9.9.9", true))
+    launcher.openUpdate()
+    check("the installed one is updated", news.choices, ["install", "later", "skip"])
+    press(launcher, "right right accept")
+    check("a version can be skipped", [Store.update, Store.skippedUpdate, news.opened], [null, "9.9.9", false])
+    Store.readUpdate(version("9.9.10", true))
+    check("but not the next one", Store.update.version, "9.9.10")
+    launcher.mainMenu()
+    const notices = launcher.dialog.entries.findIndex(entry => entry.label === I18n.t("menu.updates"))
+    for (let i = 0; i < notices; i++) launcher.input("down")
+    press(launcher, "accept")
+    check("no notice when turned off", Store.update, null)
+    check("and the cursor stays where it was", launcher.dialog.entries[launcher.dialog.index].label, I18n.t("menu.updates"))
+    launcher.dialog.opened = false
+    Store.updateSearched = false
+    Store.findUpdate()
+    check("nor does it ask", Store.updateSearched, false)
+  }
+
+  function longNotes() {
+    Store.updates = true
+    Store.skippedUpdate = ""
+    Store.published = { version: "9.9.9", current: "1.0.0", installable: true, notes: "- A line.\n".repeat(60) }
+    launcher.openUpdate()
+  }
+  function notesMove() { for (let i = 0; i < 100; i++) launcher.input("down") }
+  function notesMoved() { for (let i = 0; i < 100; i++) launcher.input("up") }
+  function notesBack() {
+    launcher.input("back")
+    check("long notes are read to the end and back", launcher.announcement.opened, false)
+    Store.skippedUpdate = "9.9.9"
+    Store.toggleUpdates()
   }
 
   function artGoes() {

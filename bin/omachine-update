@@ -1,0 +1,27 @@
+#!/bin/bash
+
+# Prints the published version and its notes, when it is newer than this one, and whether
+# Omarchy can update this copy. GitHub is asked once a day, and only for that.
+
+here="$(dirname "$(realpath "$0")")"
+known="${XDG_CACHE_HOME:-$HOME/.cache}/omachine/latest-version.json"
+
+if [[ -z $(find "$known" -mmin -1440 2>/dev/null) ]]; then
+  mkdir -p "$(dirname "$known")"
+  if curl -q -sf --proto '=https' --max-time 10 --max-filesize 1M -A Omachine \
+    https://api.github.com/repos/RamiroVal/omachine/releases/latest 2>/dev/null \
+    | jq -ce '{ version: (.tag_name | capture("^v(?<number>[0-9]+\\.[0-9]+\\.[0-9]+)$").number),
+        notes: (.body // "" | tostring | .[:20000]) }' >"$known.$$" 2>/dev/null; then
+    mv -f "$known.$$" "$known"
+  else
+    rm -f "$known.$$"
+  fi
+fi
+
+plugin=false
+[[ -f $here/../.installed && -d $HOME/.config/omarchy/plugins/ramiroval.omachine/.git ]] && plugin=true
+current="$(jq -r .version "$here/../manifest.json")"
+jq -c --arg current "$current" --argjson installable "$plugin" '
+  def parts: split(".") | map(tonumber);
+  select((.version | parts) > ($current | parts)) | . + { $current, $installable }' "$known" 2>/dev/null
+exit 0

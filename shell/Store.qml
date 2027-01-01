@@ -20,6 +20,9 @@ Singleton {
   property bool downloadArt: true
   property bool sounds: true
   property bool idleArt: false
+  property bool updates: true
+  property string skippedUpdate: ""
+  property string updateShown: ""
   // Only written by hand, but saving must not lose it.
   property var screenshots: undefined
   property var recents: ({})
@@ -155,6 +158,7 @@ Singleton {
       artSearched = true
       artFinder.running = true
     }
+    if (openGames.length === 0) findUpdate()
   }
 
   property bool scanAgain: false
@@ -187,6 +191,32 @@ Singleton {
     onExited: if (Number(artCount.text) > 0) root.scan()
   }
 
+  property bool updateSearched: false
+  property var published: null
+  readonly property var update: updates && published && published.version !== skippedUpdate ? published : null
+  function findUpdate() {
+    if (!updates || updateSearched) return
+    updateSearched = true
+    updateFinder.running = true
+  }
+  function toggleUpdates() { updates = !updates; save(); findUpdate() }
+  function skipUpdate() { skippedUpdate = published.version; save() }
+  function readUpdate(text) {
+    try { published = JSON.parse(text) } catch (error) { published = null }
+  }
+  // Once a day, so that it isn't missed nor becomes a nuisance.
+  function today() { return new Date().toDateString() }
+  function announceUpdate() { updateShown = today(); save() }
+  Process {
+    id: updateFinder
+    command: [Quickshell.shellPath("../bin/omachine-update")]
+    stdout: StdioCollector { id: updateFound }
+    onExited: root.readUpdate(updateFound.text)
+  }
+  function installUpdate() {
+    leaveFor(["omarchy-launch-floating-terminal-with-presentation", "omarchy plugin update ramiroval.omachine"])
+  }
+
   FileView {
     id: config
     path: root.configPath
@@ -204,7 +234,7 @@ Singleton {
   }
 
   function save() {
-    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, idleArt: idleArt, language: I18n.chosen, clock: Clock.chosen, size: Theme.size, order: order, favorites: favorites, hidden: hiddenGames, versions: versions, separated: separated, recents: recents, screenshots: screenshots }, null, 2) + "\n")
+    config.setText(JSON.stringify({ sources: sources, closeStores: closeStores, downloadArt: downloadArt, sounds: sounds, idleArt: idleArt, updates: updates, skippedUpdate: skippedUpdate, updateShown: updateShown, language: I18n.chosen, clock: Clock.chosen, size: Theme.size, order: order, favorites: favorites, hidden: hiddenGames, versions: versions, separated: separated, recents: recents, screenshots: screenshots }, null, 2) + "\n")
   }
 
   function toggleSource(id) {
@@ -246,6 +276,9 @@ Singleton {
       downloadArt = stored.downloadArt !== false
       sounds = stored.sounds !== false
       idleArt = stored.idleArt === true
+      updates = stored.updates !== false
+      skippedUpdate = String(stored.skippedUpdate || "")
+      updateShown = String(stored.updateShown || "")
       screenshots = stored.screenshots
       recents = stored.recents || {}
       order = Object.keys(orders).includes(stored.order) ? stored.order : "name"
@@ -272,6 +305,14 @@ Singleton {
     leave()
   }
 
+  // Once Omarchy's shell is back, for what needs it.
+  property var afterwards: null
+  function leaveFor(command) { afterwards = command; leave() }
+  function follow() {
+    if (afterwards) Quickshell.execDetached(["uwsm-app", "--"].concat(afterwards))
+    afterwards = null
+  }
+
   property bool exiting: false
   property bool desktopReady: false
   property bool hurried: false
@@ -284,7 +325,7 @@ Singleton {
   Process {
     id: desktop
     command: [Quickshell.shellPath("../bin/omachine-console"), "leave"]
-    onExited: { root.desktopReady = true; if (root.hurried || !Theme.animated) root.quit() }
+    onExited: { root.follow(); root.desktopReady = true; if (root.hurried || !Theme.animated) root.quit() }
   }
   Timer { interval: 10000; running: root.exiting; onTriggered: root.quit() }
 
