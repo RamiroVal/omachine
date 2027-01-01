@@ -196,6 +196,12 @@ ShellRoot {
     press(launcher, "right down nextLetter discard back back right left")
     check("nothing breaks with all of them hidden", [launcher.section, launcher.view.game], [0, null])
     Store.games.forEach(Store.toggleHidden)
+    Store.showHidden = true
+    Store.toggleHidden(fox)
+    Store.toggleHidden(fox)
+    Store.toggleHidden(fox)
+    check("once none is hidden, the next one leaves too", Store.shownGames.includes(fox), false)
+    Store.toggleHidden(fox)
   }
   function unhidden() { check("they all come back", [Store.hiddenGames, launcher.view.game.title], [[], "The Paper Fox"]) }
 
@@ -237,6 +243,13 @@ ShellRoot {
     Store.launching = null
     Store.cameBack(lights.id, "closed")
     check("closing it on purpose isn't a problem", launcher.dialog.opened, false)
+
+    const recents = Store.recents
+    Store.play(lights)
+    Store.recents = recents
+    Store.cameBack(lights.id, "failed")
+    check("but it is when it fails to open later", launcher.dialog.opened, true)
+    press(launcher, "back")
 
     Store.openGames = [{ id: lights.id, title: lights.title }, { id: abacus.id, title: abacus.title }]
     launcher.input("close")
