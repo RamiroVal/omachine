@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "ramiroval.omachine",
   "name": "Omachine",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "author": "Ramiro Valenzuela",
   "license": "MIT",
   "description": "Your installed games, full screen and with a gamepad. Enabling it builds and installs the launcher.",

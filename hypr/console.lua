@@ -226,9 +226,11 @@ end
 
 function M.leave()
   -- A reload keeps the submap but forgets everything else, and would leave the keyboard dead.
-  if hl.get_current_submap() == MAP then hl.dispatch(hl.dsp.submap("reset")) end
-  if not M.active then return end
+  local stuck = hl.get_current_submap() == MAP
+  if stuck then hl.dispatch(hl.dsp.submap("reset")) end
+  if not M.active and not stuck then return end
   M.active = false
+  local origin = M.origin or 1
   if tools_open() then toggle_tools() end
   for _, window in ipairs(hl.get_windows()) do
     local from = M.moved[window.address]
@@ -237,12 +239,12 @@ function M.leave()
       move(window, from)
     elseif at == MINIMIZED then
       move(window, TOOLS)
-    elseif M.origin and at and at:match("^omachine") and is_game(window) then
-      move(window, M.origin)
+    elseif at and at:match("^omachine") and is_game(window) then
+      move(window, origin)
     end
   end
   M.moved, M.owners, M.expected = {}, {}, nil
-  if M.origin then hl.dispatch(hl.dsp.focus({ workspace = M.origin })) end
+  hl.dispatch(hl.dsp.focus({ workspace = origin }))
   M.origin = nil
 end
 

@@ -55,18 +55,23 @@ close_stores() {
 # uwsm-app only returns when what it opened ends.
 in_background() { setsid uwsm-app -- "$@" >/dev/null 2>&1 </dev/null & }
 
-# With another of Heroic's games still open, that one reopens them.
+# With another of Heroic's games still open, or opened right away, that one reopens them.
+# Steam shows its window over the game when it is opened twice.
 reopen_stores() {
-  local store
-  ((${#closed[@]})) && printf '%s\n' "${closed[@]}" >>"$open_games/stores"
+  local store taken="$open_games/stores.$$"
+  sleep 3
   grep -lq '"key":"group:' "$open_games"/[0-9]* 2>/dev/null && return
+  mv "$open_games/stores" "$taken" 2>/dev/null || return
   while read -r store; do
     case "$store" in
-    heroic) in_background heroic --no-gui ;;
-    steam) in_background steam -silent ;;
+    heroic) pgrep -u "$UID" -xo heroic >/dev/null || in_background heroic --no-gui ;;
+    steam)
+      pgrep -u "$UID" -x steam >/dev/null || grep -lq '"key":"steam:' "$open_games"/[0-9]* 2>/dev/null \
+        || in_background steam -silent
+      ;;
     esac
-  done < <(cat "$open_games/stores" 2>/dev/null)
-  rm -f "$open_games/stores"
+  done < <(sort -u "$taken")
+  rm -f "$taken"
 }
 
 # legendary exits right after starting the game, so wait for the whole cgroup.
@@ -203,8 +208,6 @@ play_heroic() {
 }
 
 "$here/omachine-games" aside
-others="$("$here/omachine-games" list)"
-[[ $others == "[]" ]] && rm -f "$open_games/stores"
 register
 note "opening $(field id)"
 if [[ $(field source) == steam ]]; then
@@ -213,8 +216,9 @@ if [[ $(field source) == steam ]]; then
 else
   [[ $(field closeStores) == true ]] && close_stores
   play_heroic
+  ((${#closed[@]})) && printf '%s\n' "${closed[@]}" >>"$open_games/stores"
   rm -f "$open_games/$$"
-  reopen_stores
+  reopen_stores >/dev/null 2>&1 </dev/null &
 fi
 rm -f "$open_games/$$"
 
