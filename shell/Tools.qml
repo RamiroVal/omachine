@@ -212,7 +212,7 @@ Rectangle {
     anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: Theme.px(8); topMargin: Theme.px(6) }
     height: Theme.px(54)
     focused: root.onControls
-    narrow: root.width < Theme.px(1240)
+    narrow: root.width < Theme.px(1300)
   }
 
   Rectangle {

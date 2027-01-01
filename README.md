@@ -129,8 +129,8 @@ It speaks Omarchy's language, or the system's (`LANG`) without one, and follows 
 live. Menu > Language picks another. For now there are English and Spanish; with any
 other language it is in English.
 
-Home shows the 12 games played last, and "See all" when there are more; the library
-has them all.
+Home shows the games played last, as many as fit and at least 12, and "See all" when
+there are more; the library has them all.
 
 The top bar shows the CPU and GPU temperature, the RAM in use, the gamepad (with
 its battery when wireless), the computer's battery if it has one, and the time.
