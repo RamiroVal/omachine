@@ -11,7 +11,8 @@ Singleton {
   property string chosen: ""
   readonly property var choices: ["", "12", "24"]
   readonly property bool twelve: chosen === "" ? barTwelve(omarchyConfig.text()) : chosen === "12"
-  readonly property string text: Qt.formatTime(clock.date, twelve ? "h:mm AP" : "HH:mm")
+  // Not a string: a minute that changes while quitting leaves it undefined, which warns.
+  readonly property var text: Qt.formatTime(clock.date, twelve ? "h:mm AP" : "HH:mm")
 
   function nameOf(choice) { return choice === "" ? I18n.t("clock.automatic") : I18n.t("clock.hours", choice) }
 
