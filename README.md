@@ -76,6 +76,10 @@ To update it:
 omarchy plugin update ramiroval.omachine
 ```
 
+When there is a new version, Omachine shows what it brings on opening, and updates only if
+you choose to. To know, it asks GitHub for the latest one at most once a day, without
+sending anything about you or your games. Turn it off under Menu > Tell about new versions.
+
 [Releases](https://github.com/RamiroVal/omachine/releases) says what each version changes.
 
 To uninstall it, in this order:
@@ -180,6 +184,7 @@ bin/          omachine, which opens or closes the launcher
               omachine-games, which lists, shows and closes the open games
               omachine-screenshot, which saves what is on screen
               omachine-steam, which hides Steam's window
+              omachine-update, which asks GitHub for the latest version
               omachine-tools, the tools; omachine-media, the media keys
 bin/look      Draws the launcher into an image, without using the screen
 hypr/         console.lua, what Hyprland does in console mode

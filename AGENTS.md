@@ -41,6 +41,7 @@ out of scope for now.
 | `shell/PadSocket.qml` | What the gamepad service sends, for the launcher and the tools |
 | `shell/Launcher.qml` | Input routing, menus, sections |
 | `shell/HomeView.qml`, `LibraryView.qml` | The two sections |
+| `shell/UpdateDialog.qml` | A new version and its notes |
 | `shell/IdleArt.qml` | The artwork shown while idle, when turned on |
 | `shell/tools.qml`, `Tools.qml`, `ToolsKeyboard.qml`, `Controls.qml` | Tools panel, a separate process |
 | `shell/osd.qml`, `Osd.qml` | Volume and brightness indicator, a separate process |
@@ -131,8 +132,9 @@ What may keep running:
 - Don't write build output inside the installed plugin's folder: Omarchy reloads
   its plugins whenever a file changes there.
 - Don't add symlinks to the repository: Omarchy rejects plugins that contain them.
-- Don't add network requests, telemetry or personal data. The only request today
-  is for missing artwork: it sends just the game's identifier and can be turned off.
+- Don't add network requests, telemetry or personal data. There are two
+  today, and both can be turned off: missing artwork, which sends just the game's
+  identifier, and the latest version, which sends nothing about the user.
 - Don't commit binaries, logs, local paths, or game artwork outside the README's
   screenshots.
 
